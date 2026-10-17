@@ -59,6 +59,18 @@ function buildPortera() {
     if (gl.animations && gl.animations.length) {
       S.mixer = new THREE.AnimationMixer(model);
       S.walk = S.mixer.clipAction(gl.animations[0]); S.walk.play();
+      // pose de reposo: el instante del paso en que los pies están más juntos
+      let lf = null, rf = null; model.traverse(o => { if (o.isBone && o.name === 'LeftFoot') lf = o; if (o.isBone && o.name === 'RightFoot') rf = o; });
+      S.idleT = 0;
+      if (lf && rf) {
+        const dur = gl.animations[0].duration; let best = 1e9;
+        for (let i = 0; i < 48; i++) {
+          const tt = i / 48 * dur; S.walk.time = tt; S.mixer.update(0); holder.updateMatrixWorld(true);
+          const a = lf.getWorldPosition(new V3()), b = rf.getWorldPosition(new V3()), d = Math.hypot(a.x - b.x, a.z - b.z);
+          if (d < best) { best = d; S.idleT = tt; }
+        }
+        S.walk.time = S.idleT; S.mixer.update(0);
+      }
     }
   }
 }
@@ -104,12 +116,13 @@ function animPortera(dt) {
   S.g.position.copy(S.pos);
   S.g.rotation.y = S.yaw;
   if (S.model) {
-    S.model.rotation.x = root.rotation.x * 0.6;
-    S.model.rotation.z = root.rotation.z * 0.8 + (S.state === 'stare' ? 0.08 : 0);
+    // sin balanceo lateral añadido: el paso ya lo da la animación
+    S.model.rotation.x = lerp(S.model.rotation.x, chase ? 0.1 : 0.02, Math.min(1, dt * 4));
+    S.model.rotation.z = S.state === 'stare' ? 0.06 : 0;
     if (S.mixer) {
-      // la animación de andar va al ritmo real; quieta, casi congelada (da más miedo)
-      const rate = sp > 0.05 ? sp / 1.15 : (S.state === 'kill' ? 0 : 0.06);
-      S.mixer.update(dt * rate);
+      if (sp > 0.05) S.mixer.update(dt * Math.min(1.7, sp / 1.15));
+      else if (!kill) { S.walk.time += (S.idleT - S.walk.time) * Math.min(1, dt * 6); S.mixer.update(0); }   // de pie, pies juntos
+      else S.mixer.update(0);
     }
   }
 }

@@ -5521,6 +5521,7 @@ function facadeTex(seed, o = {}) {
     }
   }
   const t = new THREE.CanvasTexture(c); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.magFilter = THREE.LinearFilter; t.minFilter = THREE.LinearMipmapLinearFilter; t.anisotropy = 4;
+  t.userData = t.userData || {}; if (ghost >= 0) t.userData.ghost = { ci: ghost % cols, f: Math.floor(ghost / cols), cols, floors };
   return t;
 }
 function streetTex(seed, lamps, len) {
@@ -5572,7 +5573,8 @@ function buildExterior() {
   antennas(25, 34, -40, 2, 12.4, 6, 9);
   box(ps1Mat(streetTex(8, [-26, -6], 48), { emissive: 0xbbbbbb, fogK: FK }), 8.15, 23.6, -0.2, -0.18, -44, 4.0, { faces: '+y', fit: [1, 0, 0, 1] });
   // NORTE (patio de manzana detrás del 6ºB): bloque alto con una figura en una ventana
-  box(fac(134, { floors: 5, cols: 9, brick: [64, 44, 34], ghost: true }), -40, 30, -0.15, 24, -26.4, -26, { faces: '+z' });
+  const ghostMat = fac(134, { floors: 5, cols: 9, brick: [64, 44, 34] }); WORLD.ghost = ghostMat.uniforms.map.value.userData.ghost;
+  box(ghostMat, -40, 30, -0.15, 24, -26.4, -26, { faces: '+z' });
   box(roof, -40, 30, 24, 24.4, -45, -26, { faces: '+y+z' });
   antennas(-20, 20, -40, -27, 24.4, 10, 13);
   box(ps1Mat(T.concrete, { color: 0x24221f, emissive: 0x222222, fogK: FK, tile: 4 }), -40, 30, -0.2, -0.18, -26, -10.2, { faces: '+y' });
@@ -6222,6 +6224,18 @@ function buildPortera() {
     if (gl.animations && gl.animations.length) {
       S.mixer = new THREE.AnimationMixer(model);
       S.walk = S.mixer.clipAction(gl.animations[0]); S.walk.play();
+      // pose de reposo: el instante del paso en que los pies están más juntos
+      let lf = null, rf = null; model.traverse(o => { if (o.isBone && o.name === 'LeftFoot') lf = o; if (o.isBone && o.name === 'RightFoot') rf = o; });
+      S.idleT = 0;
+      if (lf && rf) {
+        const dur = gl.animations[0].duration; let best = 1e9;
+        for (let i = 0; i < 48; i++) {
+          const tt = i / 48 * dur; S.walk.time = tt; S.mixer.update(0); holder.updateMatrixWorld(true);
+          const a = lf.getWorldPosition(new V3()), b = rf.getWorldPosition(new V3()), d = Math.hypot(a.x - b.x, a.z - b.z);
+          if (d < best) { best = d; S.idleT = tt; }
+        }
+        S.walk.time = S.idleT; S.mixer.update(0);
+      }
     }
   }
 }
@@ -6267,12 +6281,13 @@ function animPortera(dt) {
   S.g.position.copy(S.pos);
   S.g.rotation.y = S.yaw;
   if (S.model) {
-    S.model.rotation.x = root.rotation.x * 0.6;
-    S.model.rotation.z = root.rotation.z * 0.8 + (S.state === 'stare' ? 0.08 : 0);
+    // sin balanceo lateral añadido: el paso ya lo da la animación
+    S.model.rotation.x = lerp(S.model.rotation.x, chase ? 0.1 : 0.02, Math.min(1, dt * 4));
+    S.model.rotation.z = S.state === 'stare' ? 0.06 : 0;
     if (S.mixer) {
-      // la animación de andar va al ritmo real; quieta, casi congelada (da más miedo)
-      const rate = sp > 0.05 ? sp / 1.15 : (S.state === 'kill' ? 0 : 0.06);
-      S.mixer.update(dt * rate);
+      if (sp > 0.05) S.mixer.update(dt * Math.min(1.7, sp / 1.15));
+      else if (!kill) { S.walk.time += (S.idleT - S.walk.time) * Math.min(1, dt * 6); S.mixer.update(0); }   // de pie, pies juntos
+      else S.mixer.update(0);
     }
   }
 }

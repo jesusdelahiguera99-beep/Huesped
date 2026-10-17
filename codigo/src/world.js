@@ -437,6 +437,7 @@ function facadeTex(seed, o = {}) {
     }
   }
   const t = new THREE.CanvasTexture(c); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.magFilter = THREE.LinearFilter; t.minFilter = THREE.LinearMipmapLinearFilter; t.anisotropy = 4;
+  t.userData = t.userData || {}; if (ghost >= 0) t.userData.ghost = { ci: ghost % cols, f: Math.floor(ghost / cols), cols, floors };
   return t;
 }
 function streetTex(seed, lamps, len) {
@@ -488,7 +489,8 @@ function buildExterior() {
   antennas(25, 34, -40, 2, 12.4, 6, 9);
   box(ps1Mat(streetTex(8, [-26, -6], 48), { emissive: 0xbbbbbb, fogK: FK }), 8.15, 23.6, -0.2, -0.18, -44, 4.0, { faces: '+y', fit: [1, 0, 0, 1] });
   // NORTE (patio de manzana detrás del 6ºB): bloque alto con una figura en una ventana
-  box(fac(134, { floors: 5, cols: 9, brick: [64, 44, 34], ghost: true }), -40, 30, -0.15, 24, -26.4, -26, { faces: '+z' });
+  const ghostMat = fac(134, { floors: 5, cols: 9, brick: [64, 44, 34] }); WORLD.ghost = ghostMat.uniforms.map.value.userData.ghost;
+  box(ghostMat, -40, 30, -0.15, 24, -26.4, -26, { faces: '+z' });
   box(roof, -40, 30, 24, 24.4, -45, -26, { faces: '+y+z' });
   antennas(-20, 20, -40, -27, 24.4, 10, 13);
   box(ps1Mat(T.concrete, { color: 0x24221f, emissive: 0x222222, fogK: FK, tile: 4 }), -40, 30, -0.2, -0.18, -26, -10.2, { faces: '+y' });
