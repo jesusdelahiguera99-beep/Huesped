@@ -386,10 +386,22 @@ bd.rectangle((0, 0, 30, 64), fill=(212, 170, 50)); bd.rectangle((30, 0, 34, 64),
 bd.text((44, 22), '1,5V', font=font(SANS_B, 16), fill=(220, 200, 150)); bd.rectangle((118, 0, 128, 64), fill=(170, 170, 170))
 tex['battery'] = enc(noise(bb, 6), (128, 64))
 
+# ---------------- cara de la portera en el espejo del 4ºD ----------------
+im = Image.open(R + 'portera_ref.png').convert('RGB'); w, h = im.size
+fc = im.crop((int(w * 0.36), int(h * 0.035), int(w * 0.64), int(h * 0.245)))
+fc = fc.resize((230, 307), Image.LANCZOS)
+fc = ImageEnhance.Contrast(fc).enhance(1.3); fc = ImageEnhance.Brightness(fc).enhance(0.75)
+MW, MH = 420, 400
+bg = noise(Image.new('RGB', (MW, MH), (44, 45, 47)), 8)
+mask = Image.new('L', fc.size, 0); ImageDraw.Draw(mask).ellipse((18, 10, 212, 297), fill=255); mask = mask.filter(ImageFilter.GaussianBlur(22))
+bg.paste(fc, ((MW - 230) // 2 + 20, (MH - 307) // 2 + 10), mask)
+fc = bg
+tex['mirrorface'] = enc(noise(fc, 6), (420, 400))
+
 js = '/* texturas añadidas (Higgsfield + hechas a mano con gen_extra.py) */\nObject.assign(ASSET_DATA.tex, {\n' + ',\n'.join(f'  {k}: "{v}"' for k, v in tex.items()) + '\n});\n'
 open(OUT, 'w').write(js)
 import os
 os.makedirs(PREV, exist_ok=True)
-for k in ['aparador', 'battcard', 'battery', 'walnut', 'headboard', 'colcha', 'buzones2', 'portaldoor', 'transom', 'intercom', 'plaque', 'sampler', 'leaf', 'pot']:
+for k in ['mirrorface', 'aparador', 'battcard', 'battery', 'walnut', 'headboard', 'colcha', 'buzones2', 'portaldoor', 'transom', 'intercom', 'plaque', 'sampler', 'leaf', 'pot']:
     raw = base64.b64decode(tex[k].split(',')[1]); open(PREV + k + '.jpg', 'wb').write(raw)
 print('ok', len(js))

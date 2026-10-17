@@ -71,6 +71,8 @@ function buildPortera() {
         }
         S.walk.time = S.idleT; S.mixer.update(0);
       }
+      S.bones = {}; model.traverse(o => { if (o.isBone && ['Head', 'neck', 'Spine02', 'Spine01', 'LeftArm', 'RightArm'].includes(o.name)) S.bones[o.name] = o; });
+      S.lurch = 1; S.lurchT = 0; S.twT = 1; S.tw = 0; S.twK = 0;
     }
   }
 }
@@ -88,6 +90,7 @@ function teleportFar(minFloors = 2) {
 }
 
 /* ---------------- animación ---------------- */
+const HUNCH = -1;
 function animPortera(dt) {
   const { root, headP, arms } = S.parts;
   const sp = S.moving;
@@ -120,9 +123,24 @@ function animPortera(dt) {
     S.model.rotation.x = lerp(S.model.rotation.x, chase ? 0.1 : 0.02, Math.min(1, dt * 4));
     S.model.rotation.z = S.state === 'stare' ? 0.06 : 0;
     if (S.mixer) {
-      if (sp > 0.05) S.mixer.update(dt * Math.min(1.7, sp / 1.15));
-      else if (!kill) { S.walk.time += (S.idleT - S.walk.time) * Math.min(1, dt * 6); S.mixer.update(0); }   // de pie, pies juntos
+      if (sp > 0.05) {
+        // paso a trompicones: el ritmo de la animación va a tirones (arrastra una pierna y luego se lanza)
+        S.lurchT -= dt; if (S.lurchT <= 0) { const slow = S.lurch > 1; S.lurch = slow ? rnd(0.2, 0.45) : rnd(1.5, 2.0); S.lurchT = slow ? rnd(0.22, 0.4) : rnd(0.16, 0.3); }
+        S.mixer.update(dt * Math.min(1.7, sp / 1.15) * S.lurch);
+      }
+      else if (!kill) { S.walk.time += (S.idleT - S.walk.time) * Math.min(1, dt * 6); S.mixer.update(1e-6); }   // de pie, pies juntos
       else S.mixer.update(0);
+      // encorvada, con la cabeza torcida y algún espasmo de cuello (se suma a la animación)
+      if (S.bones && !kill) {
+        const B = S.bones, ch = chase ? 1 : 0;
+        S.twT -= dt; if (S.twT <= 0) { S.twT = rnd(0.7, 2.4); S.tw = 0.16; S.twK = rnd(-0.5, 0.5); }
+        if (S.tw > 0) S.tw -= dt;
+        const twist = S.tw > 0 ? S.twK : 0;
+        if (B.Spine02) B.Spine02.rotateX(HUNCH * (0.22 + 0.18 * ch));
+        if (B.Spine01) B.Spine01.rotateX(HUNCH * 0.1);
+        if (B.neck) B.neck.rotateX(-HUNCH * (0.12 + 0.12 * ch));
+        if (B.Head) { B.Head.rotateZ(0.42 + twist); B.Head.rotateY(twist * 0.5); }
+      }
     }
   }
 }

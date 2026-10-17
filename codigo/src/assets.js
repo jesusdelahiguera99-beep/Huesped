@@ -18,7 +18,7 @@ async function loadAssets() {
       const im = await loadImg(uri);
       const t = new THREE.Texture(im);
       t.magFilter = THREE.LinearFilter; t.minFilter = THREE.LinearMipmapLinearFilter; t.generateMipmaps = true; t.anisotropy = 8;
-      if (!['wood', 'note', 'elevator', 'metaldoor', 'meters', 'cardboard', 'crt', 'nightview', 'painting', 'photo'].includes(key)) { t.wrapS = t.wrapT = THREE.RepeatWrapping; }
+      if (!['wood', 'note', 'elevator', 'metaldoor', 'meters', 'cardboard', 'crt', 'nightview', 'painting', 'photo', 'mirrorface'].includes(key)) { t.wrapS = t.wrapT = THREE.RepeatWrapping; }
       t.needsUpdate = true; T[key] = t;
     } catch (e) { console.warn('textura', key, e); }
   });

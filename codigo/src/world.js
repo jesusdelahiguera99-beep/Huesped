@@ -93,7 +93,7 @@ function buildWorldMaterials() {
   M.photoM = ps1Mat(T.photo);
   M.recordM = ps1Mat(T.record);
   M.sign13 = ps1Mat(T.sign13, { emissive: 0x333333 });
-  M.faceMirror = ps1Mat(T.faceOpen, { emissive: 0x444444 });
+  M.faceMirror = T.mirrorface ? ps1Mat(T.mirrorface, { emissive: 0x2a2a2a }) : ps1Mat(T.faceOpen, { emissive: 0x444444 });
   WM.stair = { split: 1.05, lo: M.zocalo, hi: M.gotele };
 }
 
@@ -970,8 +970,8 @@ function buildApt4D(FN) {
   solid(M.woodPlain, -1.9, -0.3, y, y + 0.85, 3.4, 3.92);
   box(M.mirror, -1.6, -0.6, y + 1.05, y + 2.0, 3.9, 3.92, { faces: '-z' });
   box(M.woodPlain, -1.66, -0.54, y + 1.0, y + 2.06, 3.91, 3.925, { faces: '-z' });
-  const mf = boxMesh(M.faceMirror, -0.18, 0.18, -0.24, 0.24, -0.001, 0.001, { faces: '-z', fit: [1, 0, 0, 1] });
-  mf.position.set(-1.0, y + 1.6, 3.885); mf.visible = false; scene.add(mf);
+  const mf = boxMesh(M.faceMirror, -0.5, 0.5, -0.475, 0.475, -0.001, 0.001, { faces: '-z', fit: [1, 0, 0, 1] });
+  mf.position.set(-1.1, y + 1.525, 3.888); mf.visible = false; scene.add(mf);
   WORLD.mirrorFace = mf; WORLD.mirrorPos = new V3(-1.1, y + 1.5, 3.9);
   // sábana caída en el suelo
   box(M.sheet, -1.7, -0.6, y, y + 0.05, 2.7, 3.35, { faces: '+y' });
