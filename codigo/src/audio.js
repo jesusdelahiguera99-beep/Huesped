@@ -1,0 +1,504 @@
+/* =====================================================================
+   BLOQUE 13 — audio sintetizado (Web Audio). Todo se genera en vivo.
+   ===================================================================== */
+const SND = {
+  ctx: null, master: null, dry: null, wet: null, rev: null, vol: 0.9, started: false,
+  bufs: {}, loops: {}, listenerY: 0,
+};
+function audioInit() {
+  if (SND.ctx) { if (SND.ctx.state === 'suspended') SND.ctx.resume(); return; }
+  const AC = window.AudioContext || window.webkitAudioContext; if (!AC) return;
+  const ctx = SND.ctx = new AC();
+  const comp = ctx.createDynamicsCompressor();
+  comp.threshold.value = -14; comp.knee.value = 8; comp.ratio.value = 6; comp.attack.value = 0.004; comp.release.value = 0.25;
+  SND.master = ctx.createGain(); SND.master.gain.value = SND.vol;
+  SND.master.connect(comp); comp.connect(ctx.destination);
+  SND.dry = ctx.createGain(); SND.dry.connect(SND.master);
+  SND.rev = ctx.createConvolver(); SND.rev.buffer = makeIR(2.6, 2.4);
+  SND.wet = ctx.createGain(); SND.wet.gain.value = 0.55; SND.rev.connect(SND.wet); SND.wet.connect(SND.master);
+  // bus del susto: no pasa por el máster (que se apaga durante el susto)
+  const fxc = ctx.createDynamicsCompressor(); fxc.threshold.value = -6; fxc.knee.value = 4; fxc.ratio.value = 12; fxc.attack.value = 0.002; fxc.release.value = 0.2;
+  SND.fx = ctx.createGain(); SND.fx.gain.value = SND.vol; SND.fx.connect(fxc); fxc.connect(ctx.destination);
+  SND.bufs.white = noiseBuf(2, 'white'); SND.bufs.brown = noiseBuf(4, 'brown'); SND.bufs.pink = noiseBuf(3, 'pink'); SND.bufs.crush = crushBuf(2);
+  SND.steps = makeStepBank();
+  loadStepRecordings();
+  SND.started = true;
+}
+function setVolume(v) { SND.vol = v; if (SND.master && !SND.ducked) SND.master.gain.setTargetAtTime(v, SND.ctx.currentTime, 0.05); if (SND.fx) SND.fx.gain.setTargetAtTime(v, SND.ctx.currentTime, 0.05); }
+// apagar / devolver todo el sonido del mundo (el bus del susto sigue sonando)
+function duckWorld(on, tc = 0.01) { if (!SND.ctx) return; SND.ducked = on; SND.master.gain.cancelScheduledValues(now()); SND.master.gain.setTargetAtTime(on ? 0.0001 : SND.vol, now(), tc); }
+// ruido digital "machacado": muestras que se repiten a saltos (suena a señal rota)
+function crushBuf(sec) {
+  const ctx = SND.ctx, len = Math.floor(ctx.sampleRate * sec), b = ctx.createBuffer(1, len, ctx.sampleRate), d = b.getChannelData(0);
+  let v = 0, hold = 0;
+  for (let i = 0; i < len; i++) { if (hold-- <= 0) { hold = Math.floor(8 + Math.random() * Math.random() * 160); v = Math.round((Math.random() * 2 - 1) * 4) / 4; } d[i] = v; }
+  return b;
+}
+function hardClip(k) { const c = new Float32Array(2048); for (let i = 0; i < 2048; i++) { const x = i / 1024 - 1; c[i] = Math.max(-1, Math.min(1, x * k)) * 0.9; } const w = SND.ctx.createWaveShaper(); w.curve = c; w.oversample = '2x'; return w; }
+function makeIR(sec, decay) {
+  const ctx = SND.ctx, len = Math.floor(ctx.sampleRate * sec), b = ctx.createBuffer(2, len, ctx.sampleRate);
+  for (let ch = 0; ch < 2; ch++) {
+    const d = b.getChannelData(ch);
+    for (let i = 0; i < len; i++) { const t = i / len; d[i] = (Math.random() * 2 - 1) * Math.pow(1 - t, decay) * (i < 300 ? i / 300 : 1); }
+    // primeras reflexiones de escalera
+    for (let k = 1; k < 7; k++) { const at = Math.floor(ctx.sampleRate * (0.011 * k + Math.random() * 0.006)); if (at < len) d[at] += (Math.random() > .5 ? 1 : -1) * 0.5 / k; }
+  }
+  return b;
+}
+function noiseBuf(sec, type) {
+  const ctx = SND.ctx, len = Math.floor(ctx.sampleRate * sec), b = ctx.createBuffer(1, len, ctx.sampleRate), d = b.getChannelData(0);
+  let last = 0, b0 = 0, b1 = 0, b2 = 0;
+  for (let i = 0; i < len; i++) {
+    const w = Math.random() * 2 - 1;
+    if (type === 'brown') { last = (last + 0.02 * w) / 1.02; d[i] = last * 3.5; }
+    else if (type === 'pink') { b0 = 0.99765 * b0 + w * 0.099; b1 = 0.963 * b1 + w * 0.2965; b2 = 0.57 * b2 + w * 1.0526; d[i] = (b0 + b1 + b2 + w * 0.1848) * 0.2; }
+    else d[i] = w;
+  }
+  return b;
+}
+const now = () => SND.ctx ? SND.ctx.currentTime : 0;
+function nsrc(type = 'white', loop = false) {
+  const s = SND.ctx.createBufferSource(); s.buffer = SND.bufs[type]; s.loop = loop;
+  if (!loop) s.loopStart = 0;
+  return s;
+}
+function gainNode(v = 1) { const g = SND.ctx.createGain(); g.gain.value = v; return g; }
+function filt(type, f, q = 1) { const b = SND.ctx.createBiquadFilter(); b.type = type; b.frequency.value = f; b.Q.value = q; return b; }
+function envAD(g, t, a, d, peak) { g.gain.setValueAtTime(0.0001, t); g.gain.linearRampToValueAtTime(peak, t + a); g.gain.exponentialRampToValueAtTime(0.0001, t + a + d); }
+
+// Salida espacial: panner HRTF + filtro de oclusión por distancia de plantas.
+function spatial(pos, { vol = 1, rev = 0.35, ref = 1.4, roll = 1.25 } = {}) {
+  const ctx = SND.ctx;
+  const p = ctx.createPanner();
+  p.panningModel = 'HRTF'; p.distanceModel = 'inverse'; p.refDistance = ref; p.rolloffFactor = roll; p.maxDistance = 60;
+  setPannerPos(p, pos);
+  const occ = filt('lowpass', occlusionFreq(pos), 0.6);
+  const g = gainNode(vol);
+  g.connect(occ); occ.connect(p); p.connect(SND.dry);
+  const rs = gainNode(rev); occ.connect(rs); rs.connect(SND.rev);
+  return { input: g, panner: p, occ, gain: g, revSend: rs };
+}
+function setPannerPos(p, pos) {
+  if (p.positionX) { p.positionX.value = pos.x; p.positionY.value = pos.y; p.positionZ.value = pos.z; }
+  else p.setPosition(pos.x, pos.y, pos.z);
+}
+function occlusionFreq(pos) {
+  const dy = Math.abs(pos.y - SND.listenerY);
+  if (dy < 1.6) return 18000;
+  return clamp(2600 / (dy / 2), 350, 2600);
+}
+function flat(vol = 1, rev = 0) {
+  const g = gainNode(vol); g.connect(SND.dry);
+  if (rev) { const r = gainNode(rev); g.connect(r); r.connect(SND.rev); }
+  return { input: g, gain: g };
+}
+function updateListener(cam) {
+  if (!SND.ctx) return;
+  const L = SND.ctx.listener, p = cam.getWorldPosition(new V3()), f = new V3(0, 0, -1).applyQuaternion(cam.quaternion), u = new V3(0, 1, 0).applyQuaternion(cam.quaternion);
+  SND.listenerY = p.y;
+  if (L.positionX) {
+    L.positionX.value = p.x; L.positionY.value = p.y; L.positionZ.value = p.z;
+    L.forwardX.value = f.x; L.forwardY.value = f.y; L.forwardZ.value = f.z; L.upX.value = u.x; L.upY.value = u.y; L.upZ.value = u.z;
+  } else { L.setPosition(p.x, p.y, p.z); L.setOrientation(f.x, f.y, f.z, u.x, u.y, u.z); }
+}
+
+/* --------- pasos grabados (se decodifican al iniciar el audio) --------- */
+function loadStepRecordings() {
+  if (typeof STEP_DATA === 'undefined' || SND.rec) return;
+  SND.rec = {}; SND.lastRec = {}; for (const k of Object.keys(STEP_DATA)) SND.rec[k] = [];
+  for (const k of Object.keys(STEP_DATA)) STEP_DATA[k].forEach((b64) => {
+    const bin = atob(b64), u = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) u[i] = bin.charCodeAt(i);
+    const p = SND.ctx.decodeAudioData(u.buffer, (b) => SND.rec[k].push(b), () => { });
+    if (p && p.catch) p.catch(() => { });
+  });
+}
+/* --------- pasos: muestras sintetizadas (reserva) (tacón + punta + roce) --------- */
+function biquadArr(x, type, f, q, sr) {
+  const w = 2 * Math.PI * Math.min(f, sr * 0.45) / sr, cs = Math.cos(w), al = Math.sin(w) / (2 * q);
+  let b0, b1, b2;
+  if (type === 'lp') { b0 = (1 - cs) / 2; b1 = 1 - cs; b2 = (1 - cs) / 2; }
+  else if (type === 'hp') { b0 = (1 + cs) / 2; b1 = -(1 + cs); b2 = (1 + cs) / 2; }
+  else { b0 = al; b1 = 0; b2 = -al; }
+  const a0 = 1 + al, a1 = -2 * cs, a2 = 1 - al;
+  const y = new Float32Array(x.length); let x1 = 0, x2 = 0, y1 = 0, y2 = 0;
+  for (let i = 0; i < x.length; i++) { const v = (b0 * x[i] + b1 * x1 + b2 * x2 - a1 * y1 - a2 * y2) / a0; x2 = x1; x1 = x[i]; y2 = y1; y1 = v; y[i] = v; }
+  return y;
+}
+const STEP_SURF = {
+  stone: { hi: [2100, 0.9], low: 170, toe: [3600, 1.3], toeAt: [0.07, 0.1], grit: 5200, body: 0.8, res: 0 },
+  stairs: { hi: [1600, 0.8], low: 150, toe: [3000, 1.1], toeAt: [0.05, 0.075], grit: 4600, body: 1.15, res: 0 },
+  wood: { hi: [850, 1.1], low: 210, toe: [1600, 1.3], toeAt: [0.075, 0.11], grit: 2800, body: 1.0, res: 1 },
+};
+function makeStep(surf, run) {
+  const ctx = SND.ctx, sr = ctx.sampleRate, len = Math.floor(sr * 0.3), out = new Float32Array(len), R = Math.random, P = STEP_SURF[surf];
+  const add = (sig, at, g) => { const o = Math.floor(at * sr); for (let i = 0; i < sig.length && i + o < len; i++) out[i + o] += sig[i] * g; };
+  const burst = (dur, decay) => { const n = Math.floor(sr * dur), a = new Float32Array(n), atk = sr * 0.0012; for (let i = 0; i < n; i++) a[i] = (R() * 2 - 1) * Math.exp(-i / sr / decay) * (i < atk ? i / atk : 1); return a; };
+  // tacón: chasquido seco + golpe sordo del cuerpo
+  add(biquadArr(burst(0.05, 0.007), 'bp', P.hi[0] * (0.85 + R() * 0.3), P.hi[1], sr), 0, 1.0);
+  add(biquadArr(biquadArr(burst(0.1, 0.018), 'lp', P.low, 0.8, sr), 'lp', P.low, 0.8, sr), 0, 2.6 * P.body);
+  if (P.res) { const n = Math.floor(sr * 0.14), a = new Float32Array(n), f = 190 + R() * 90; for (let i = 0; i < n; i++) { const tt = i / sr; a[i] = Math.sin(2 * Math.PI * f * tt) * Math.exp(-tt / 0.035); } add(a, 0, 0.35); }
+  // punta del pie
+  const toeAt = run ? 0.028 + R() * 0.018 : P.toeAt[0] + R() * (P.toeAt[1] - P.toeAt[0]);
+  add(biquadArr(burst(0.035, 0.005), 'bp', P.toe[0] * (0.85 + R() * 0.3), P.toe[1], sr), toeAt, 0.45 + R() * 0.25);
+  add(biquadArr(burst(0.06, 0.012), 'lp', P.low * 1.3, 0.8, sr), toeAt, 1.0 * P.body);
+  // roce de la suela (arena, polvo)
+  const sn = Math.floor(sr * (run ? 0.09 : 0.055)), sc = new Float32Array(sn);
+  for (let i = 0; i < sn; i++) sc[i] = (R() * 2 - 1) * Math.sin(Math.PI * i / sn) * (0.6 + 0.4 * R());
+  add(biquadArr(sc, 'hp', P.grit, 0.7, sr), run ? 0.004 : 0.012, run ? 0.32 : 0.16);
+  let pk = 0; for (let i = 0; i < len; i++) pk = Math.max(pk, Math.abs(out[i]));
+  const b = ctx.createBuffer(1, len, sr), d = b.getChannelData(0);
+  for (let i = 0; i < len; i++) d[i] = out[i] / (pk || 1) * 0.9 * (i > len - 400 ? (len - i) / 400 : 1);
+  return b;
+}
+function makeStepBank() {
+  const bank = {};
+  for (const surf of Object.keys(STEP_SURF)) for (const run of [false, true]) { const k = surf + (run ? 'R' : 'W'); bank[k] = []; for (let i = 0; i < 6; i++) bank[k].push(makeStep(surf, run)); }
+  return bank;
+}
+
+/* --------- efectos cortos --------- */
+// reproduce un sonido grabado (puertas, armario); si aún no está cargado no suena nada
+function playRec(name, pos, vol = 0.8, rate = 1) {
+  if (!SND.ctx || !SND.rec || !SND.rec[name] || !SND.rec[name].length) return;
+  const out = pos ? spatial(pos, { vol, rev: 0.3 }) : flat(vol, 0.15);
+  const src = SND.ctx.createBufferSource(); src.buffer = SND.rec[name][0];
+  src.playbackRate.value = rate * (0.96 + Math.random() * 0.08); src.connect(out.input); src.start(now());
+}
+const SFX = {
+  step(pos, surf, vol, run = false, rate = 1) {
+    if (!SND.ctx) return; const t = now();
+    const recKey = surf === 'wood' ? 'wood' : 'stone';
+    const rec = SND.rec && SND.rec[recKey];
+    let buf, r = rate;
+    if (rec && rec.length) {
+      let i = Math.floor(Math.random() * rec.length); if (i === SND.lastRec[recKey]) i = (i + 1) % rec.length; SND.lastRec[recKey] = i;
+      buf = rec[i];
+      r *= (surf === 'stairs' ? 1.03 : 1) * (run ? 1.06 : 1) * (pos ? 1 : 1.1) * (0.95 + Math.random() * 0.1);
+    } else {
+      if (!SND.steps) SND.steps = makeStepBank();
+      const bank = SND.steps[(SND.steps[surf + 'W'] ? surf : 'stone') + (run ? 'R' : 'W')];
+      buf = bank[Math.floor(Math.random() * bank.length)]; r *= 0.94 + Math.random() * 0.12;
+    }
+    const out = pos ? spatial(pos, { vol, rev: surf === 'stairs' ? 0.3 : 0.2 }) : flat(vol, surf === 'stairs' ? 0.14 : 0.08);
+    const src = SND.ctx.createBufferSource(); src.buffer = buf; src.playbackRate.value = r;
+    let node = src;
+    if (!pos) { const hp = filt('highpass', 230, 0.7); node.connect(hp); node = hp; }     // pasos propios más ligeros
+    if (vol < 0.15) { const lp = filt('lowpass', 2600, 0.7); node.connect(lp); node = lp; }
+    node.connect(out.input);
+    src.start(t);
+  },
+  creak(pos, vol = 0.8, dur = 0.9) {
+    if (!SND.ctx) return; const t = now(); const out = spatial(pos, { vol, rev: 0.4 });
+    const o = SND.ctx.createOscillator(); o.type = 'sawtooth';
+    const base = 160 + Math.random() * 90;
+    o.frequency.setValueAtTime(base, t);
+    for (let k = 1; k <= 10; k++) o.frequency.linearRampToValueAtTime(base * (0.75 + Math.random() * 0.7), t + dur * k / 10);
+    const bp = filt('bandpass', 950, 9); const g = gainNode(0);
+    g.gain.setValueAtTime(0.0001, t); g.gain.linearRampToValueAtTime(0.7, t + 0.08); g.gain.setValueAtTime(0.7, t + dur * 0.7); g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+    // micro cortes (fricción)
+    const am = SND.ctx.createOscillator(); am.frequency.value = 23 + Math.random() * 15; const amg = gainNode(0.35); am.connect(amg); amg.connect(g.gain);
+    o.connect(bp); bp.connect(g); g.connect(out.input); o.start(t); o.stop(t + dur); am.start(t); am.stop(t + dur);
+  },
+  thump(pos, vol = 1, f = 70) {
+    if (!SND.ctx) return; const t = now(); const out = pos ? spatial(pos, { vol, rev: 0.6 }) : flat(vol, 0.5);
+    const o = SND.ctx.createOscillator(); o.frequency.setValueAtTime(f, t); o.frequency.exponentialRampToValueAtTime(f * 0.5, t + 0.25);
+    const g = gainNode(0); envAD(g, t, 0.004, 0.3, 1); o.connect(g); g.connect(out.input); o.start(t); o.stop(t + 0.35);
+    const s = nsrc('white'); const lp = filt('lowpass', 900); const sg = gainNode(0); envAD(sg, t, 0.002, 0.06, 0.6); s.connect(lp); lp.connect(sg); sg.connect(out.input); s.start(t, Math.random(), 0.1);
+  },
+  knock(pos, vol = 1) { for (let i = 0; i < 3; i++) setTimeout(() => SFX.thump(pos, vol * 0.8, 150), i * 190); },
+  click(pos, vol = 0.5) {
+    if (!SND.ctx) return; const t = now(); const out = pos ? spatial(pos, { vol, rev: 0.2 }) : flat(vol);
+    const s = nsrc('white'); const hp = filt('highpass', 2500); const g = gainNode(0); envAD(g, t, 0.001, 0.025, 1);
+    s.connect(hp); hp.connect(g); g.connect(out.input); s.start(t, Math.random(), 0.05);
+  },
+  keys(pos, vol = 0.6) {
+    if (!SND.ctx) return; const t0 = now(); const out = spatial(pos, { vol, rev: 0.45, ref: 1.2 });
+    const n = 4 + Math.floor(Math.random() * 4);
+    for (let i = 0; i < n; i++) {
+      const t = t0 + Math.random() * 0.28; const o = SND.ctx.createOscillator(); o.type = 'sine';
+      o.frequency.value = 2800 + Math.random() * 4200; const g = gainNode(0); envAD(g, t, 0.001, 0.06 + Math.random() * 0.15, 0.35);
+      o.connect(g); g.connect(out.input); o.start(t); o.stop(t + 0.3);
+    }
+    const s = nsrc('white'); const hp = filt('highpass', 5000); const g = gainNode(0); envAD(g, t0, 0.005, 0.2, 0.25); s.connect(hp); hp.connect(g); g.connect(out.input); s.start(t0, Math.random(), 0.3);
+  },
+  shuffle(pos, vol = 0.5) {
+    if (!SND.ctx) return; const t = now(); const out = spatial(pos, { vol, rev: 0.3 });
+    const s = nsrc('pink'); const bp = filt('bandpass', 1100, 0.8); const g = gainNode(0);
+    g.gain.setValueAtTime(0.0001, t); g.gain.linearRampToValueAtTime(0.9, t + 0.12); g.gain.exponentialRampToValueAtTime(0.0001, t + 0.32);
+    s.connect(bp); bp.connect(g); g.connect(out.input); s.start(t, Math.random() * 2, 0.4);
+  },
+  pickup() {
+    if (!SND.ctx) return; const t = now(); const out = flat(0.5, 0.1);
+    for (const [f, d] of [[620, 0], [930, 0.07]]) { const o = SND.ctx.createOscillator(); o.type = 'triangle'; o.frequency.value = f; const g = gainNode(0); envAD(g, t + d, 0.005, 0.18, 0.5); o.connect(g); g.connect(out.input); o.start(t + d); o.stop(t + d + 0.25); }
+  },
+  sting(vol = 0.9) { // golpe disonante
+    if (!SND.ctx) return; const t = now(); const out = flat(vol, 0.7);
+    for (const f of [311, 329.6, 466, 493.9, 987]) {
+      const o = SND.ctx.createOscillator(); o.type = 'sawtooth'; o.frequency.setValueAtTime(f, t); o.frequency.linearRampToValueAtTime(f * 0.97, t + 1.6);
+      const lp = filt('lowpass', 3200); const g = gainNode(0); g.gain.setValueAtTime(0.0001, t); g.gain.linearRampToValueAtTime(0.16, t + 0.03); g.gain.exponentialRampToValueAtTime(0.0001, t + 1.8);
+      o.connect(lp); lp.connect(g); g.connect(out.input); o.start(t); o.stop(t + 1.9);
+    }
+    SFX.thump(null, 1.1, 55);
+  },
+  scream(vol = 1.2) {
+    if (!SND.ctx) return; const t = now(); const out = flat(vol, 0.5);
+    const ws = SND.ctx.createWaveShaper(); const curve = new Float32Array(1024); for (let i = 0; i < 1024; i++) { const x = i / 512 - 1; curve[i] = Math.tanh(x * 6); } ws.curve = curve;
+    const o = SND.ctx.createOscillator(); o.type = 'sawtooth'; o.frequency.setValueAtTime(260, t); o.frequency.exponentialRampToValueAtTime(1150, t + 0.25); o.frequency.linearRampToValueAtTime(900, t + 1.3);
+    const lfo = SND.ctx.createOscillator(); lfo.frequency.value = 31; const lg = gainNode(90); lfo.connect(lg); lg.connect(o.frequency);
+    const s = nsrc('white'); const f1 = filt('bandpass', 1100, 3), f2 = filt('bandpass', 2600, 4);
+    const g = gainNode(0); g.gain.setValueAtTime(0.0001, t); g.gain.linearRampToValueAtTime(1, t + 0.02); g.gain.setValueAtTime(1, t + 0.9); g.gain.exponentialRampToValueAtTime(0.0001, t + 1.5);
+    o.connect(ws); s.connect(ws); ws.connect(f1); ws.connect(f2); f1.connect(g); f2.connect(g); g.connect(out.input);
+    o.start(t); o.stop(t + 1.6); lfo.start(t); lfo.stop(t + 1.6); s.start(t, 0, 1.6);
+    SFX.thump(null, 1.4, 45);
+  },
+  blackout() {
+    if (!SND.ctx) return; const t = now(); const out = flat(1, 0.8);
+    SFX.thump(null, 1.3, 50);
+    const o = SND.ctx.createOscillator(); o.type = 'sawtooth'; o.frequency.setValueAtTime(100, t); o.frequency.exponentialRampToValueAtTime(30, t + 1.4);
+    const lp = filt('lowpass', 400); const g = gainNode(0.0001); g.gain.setValueAtTime(0.3, t); g.gain.exponentialRampToValueAtTime(0.0001, t + 1.5);
+    o.connect(lp); lp.connect(g); g.connect(out.input); o.start(t); o.stop(t + 1.6);
+  },
+  powerOn() {
+    if (!SND.ctx) return; const t = now(); const out = flat(0.8, 0.6);
+    for (let i = 0; i < 3; i++) setTimeout(() => SFX.thump(null, 0.9, 90), i * 260);
+    const o = SND.ctx.createOscillator(); o.type = 'square'; o.frequency.value = 50; const lp = filt('lowpass', 300); const g = gainNode(0);
+    g.gain.setValueAtTime(0.0001, t + 0.8); g.gain.linearRampToValueAtTime(0.12, t + 1.2); g.gain.exponentialRampToValueAtTime(0.0001, t + 3.5);
+    o.connect(lp); lp.connect(g); g.connect(out.input); o.start(t); o.stop(t + 3.6);
+  },
+  buzzer(pos, dur = 2.5) {
+    if (!SND.ctx) return; const t = now(); const out = spatial(pos, { vol: 0.5, rev: 0.3 });
+    const o = SND.ctx.createOscillator(); o.type = 'square'; o.frequency.value = 120; const bp = filt('bandpass', 700, 2); const g = gainNode(0);
+    g.gain.setValueAtTime(0.0001, t); g.gain.linearRampToValueAtTime(0.5, t + 0.02); g.gain.setValueAtTime(0.5, t + dur); g.gain.linearRampToValueAtTime(0.0001, t + dur + 0.05);
+    o.connect(bp); bp.connect(g); g.connect(out.input); o.start(t); o.stop(t + dur + 0.1);
+  },
+  elevator(pos) {
+    if (!SND.ctx) return; const t = now(); const out = spatial(pos, { vol: 0.9, rev: 0.6, ref: 2 });
+    const o = SND.ctx.createOscillator(); o.type = 'sawtooth'; o.frequency.value = 48; const lp = filt('lowpass', 220); const g = gainNode(0);
+    g.gain.setValueAtTime(0.0001, t); g.gain.linearRampToValueAtTime(0.5, t + 0.8); g.gain.setValueAtTime(0.5, t + 3.6); g.gain.linearRampToValueAtTime(0.0001, t + 4.2);
+    o.connect(lp); lp.connect(g); g.connect(out.input); o.start(t); o.stop(t + 4.3);
+    for (const [f, d] of [[880, 4.4], [660, 4.75]]) { const b = SND.ctx.createOscillator(); b.frequency.value = f; const bg = gainNode(0); envAD(bg, t + d, 0.005, 0.9, 0.3); b.connect(bg); bg.connect(out.input); b.start(t + d); b.stop(t + d + 1); }
+  },
+  // jadeo: inspiración (aire entrando, más agudo y corto) o espiración (soplo con algo de voz)
+  pant(kind, B, vol) {
+    if (!SND.ctx) return; const t = now();
+    if (kind === 'recIn' || kind === 'recOut') {      // jadeo grabado: coger aire / soltarlo (fuerte si va muy cansado)
+      let key;
+      if (kind === 'recIn') key = 'breathIn';
+      else key = (B > 0.55 || !(SND.rec.breathSoft || []).length) && Math.random() < 0.4 + B * 0.6 ? 'breathOut' : 'breathSoft';
+      const arr = (SND.rec[key] && SND.rec[key].length) ? SND.rec[key] : SND.rec.breathOut;
+      let i = Math.floor(Math.random() * arr.length); if (arr.length > 1 && i === SND.lastRec[key]) i = (i + 1) % arr.length; SND.lastRec[key] = i;
+      const out = flat(vol, 0.05); const src = SND.ctx.createBufferSource(); src.buffer = arr[i];
+      const r = 0.95 + Math.random() * 0.1 + (B - 0.5) * 0.08; src.playbackRate.value = r; src.connect(out.input); src.start(t);
+      return arr[i].duration / r;
+    }
+    const out = flat(vol, 0.04);
+    const dur = kind === 'in' ? 0.26 + (1 - B) * 0.12 : 0.34 + (1 - B) * 0.2;
+    const g = gainNode(0), s = nsrc('pink'), s2 = nsrc('white');
+    const f1 = filt('bandpass', kind === 'in' ? 1500 : 700, kind === 'in' ? 1.6 : 1.2), f2 = filt('bandpass', kind === 'in' ? 3200 : 1250, 2.2), f3 = filt('bandpass', kind === 'in' ? 5200 : 2500, 2.5);
+    const hp = filt('highpass', kind === 'in' ? 500 : 180, 0.7);
+    s.connect(f1); s.connect(f2); s2.connect(f3); const mix = gainNode(1);
+    const g3 = gainNode(kind === 'in' ? 0.35 : 0.2); f3.connect(g3); g3.connect(mix); f1.connect(mix); f2.connect(mix);
+    mix.connect(hp); hp.connect(g); g.connect(out.input);
+    const pk = (kind === 'in' ? 0.55 : 0.8) * (0.6 + 0.4 * B);
+    if (kind === 'in') { g.gain.setValueAtTime(0.0001, t); g.gain.linearRampToValueAtTime(pk, t + dur * 0.7); g.gain.linearRampToValueAtTime(0.0001, t + dur); }
+    else { g.gain.setValueAtTime(0.0001, t); g.gain.linearRampToValueAtTime(pk, t + 0.04); g.gain.setTargetAtTime(0.0001, t + 0.06, dur * 0.35); }
+    // los filtros se mueven un poco: el aire no suena siempre igual
+    f1.frequency.setValueAtTime(f1.frequency.value * (0.9 + Math.random() * 0.2), t); f1.frequency.linearRampToValueAtTime(f1.frequency.value * (kind === 'in' ? 1.15 : 0.85), t + dur);
+    s.start(t, Math.random() * 2, dur + 0.3); s2.start(t, Math.random(), dur + 0.3);
+    // un hilo de voz al soltar el aire cuando va muy cansado
+    if (kind === 'out' && B > 0.5) {
+      const o = SND.ctx.createOscillator(); o.type = 'sawtooth'; o.frequency.setValueAtTime(118 + Math.random() * 14, t); o.frequency.linearRampToValueAtTime(96, t + dur);
+      const fv = filt('bandpass', 650, 3), gv = gainNode(0); o.connect(fv); fv.connect(gv); gv.connect(out.input);
+      gv.gain.setValueAtTime(0.0001, t); gv.gain.linearRampToValueAtTime(0.05 * (B - 0.5) * 2, t + 0.05); gv.gain.setTargetAtTime(0.0001, t + 0.08, dur * 0.25);
+      o.start(t); o.stop(t + dur + 0.2);
+    }
+  },
+  breathIn(vol = 0.3) {
+    if (!SND.ctx) return; const t = now(); const out = flat(vol, 0.05);
+    const s = nsrc('pink'); const bp = filt('bandpass', 600, 0.9); const g = gainNode(0);
+    g.gain.setValueAtTime(0.0001, t); g.gain.linearRampToValueAtTime(0.7, t + 0.35); g.gain.linearRampToValueAtTime(0.0001, t + 0.8);
+    s.connect(bp); bp.connect(g); g.connect(out.input); s.start(t, Math.random() * 2, 0.9);
+  },
+  heartbeat(vol = 0.6) {
+    if (!SND.ctx) return; const t = now(); const out = flat(vol, 0);
+    for (const d of [0, 0.16]) { const o = SND.ctx.createOscillator(); o.frequency.setValueAtTime(58, t + d); o.frequency.exponentialRampToValueAtTime(38, t + d + 0.12); const g = gainNode(0); envAD(g, t + d, 0.01, 0.14, d ? 0.6 : 1); o.connect(g); g.connect(out.input); o.start(t + d); o.stop(t + d + 0.2); }
+  },
+  distant() { // sonidos del edificio
+    if (!SND.ctx) return; const kind = Math.floor(Math.random() * 4);
+    const p = new V3(rnd(-6, 6), SND.listenerY + rnd(-7, 7), rnd(-8, 4));
+    if (kind === 0) { for (let i = 0; i < 3 + Math.random() * 4; i++) setTimeout(() => SFX.thump(p, 0.35, 120 + Math.random() * 60), i * (120 + Math.random() * 200)); }    // tuberías
+    else if (kind === 1) SFX.creak(p, 0.35, 1.4);
+    else if (kind === 2) { // coche en la calle
+      const t = now(); const out = flat(0.25, 0.2); const s = nsrc('brown'); const lp = filt('lowpass', 300); const pan = SND.ctx.createStereoPanner(); const g = gainNode(0);
+      pan.pan.setValueAtTime(-1, t); pan.pan.linearRampToValueAtTime(1, t + 4); g.gain.setValueAtTime(0.0001, t); g.gain.linearRampToValueAtTime(0.8, t + 2); g.gain.linearRampToValueAtTime(0.0001, t + 4);
+      lp.frequency.setValueAtTime(200, t); lp.frequency.linearRampToValueAtTime(700, t + 2); lp.frequency.linearRampToValueAtTime(200, t + 4);
+      s.connect(lp); lp.connect(g); g.connect(pan); pan.connect(out.input); s.start(t, 0, 4.1);
+    } else { // perro lejano
+      const out = flat(0.12, 0.6);
+      for (let i = 0; i < 2 + Math.floor(Math.random() * 3); i++) {
+        const t = now() + i * 0.45; const o = SND.ctx.createOscillator(); o.type = 'sawtooth'; o.frequency.setValueAtTime(420, t); o.frequency.exponentialRampToValueAtTime(260, t + 0.15);
+        const bp = filt('bandpass', 800, 2); const g = gainNode(0); envAD(g, t, 0.01, 0.16, 0.8); o.connect(bp); bp.connect(g); g.connect(out.input); o.start(t); o.stop(t + 0.2);
+      }
+    }
+  },
+  // EL susto: ráfaga distorsionada + chirrido metálico + grito + golpe grave + ruido digital
+  jumpscare(vol = 1) {
+    if (!SND.ctx) return; const ctx = SND.ctx, t = now();
+    const bus = gainNode(vol); bus.connect(SND.fx);
+    // 1. ráfaga de ruido saturado
+    { const s = nsrc('white'); const ws = hardClip(4); const hs = filt('highshelf', 2500); hs.gain.value = 6; const g = gainNode(0);
+      g.gain.setValueAtTime(0.0001, t); g.gain.linearRampToValueAtTime(0.75, t + 0.006); g.gain.setValueAtTime(0.75, t + 0.25); g.gain.exponentialRampToValueAtTime(0.0001, t + 1.1);
+      s.connect(ws); ws.connect(hs); hs.connect(g); g.connect(bus); s.start(t, Math.random(), 1.2); }
+    // 2. chirrido metálico: sierras desafinadas que caen de tono
+    { const ws = hardClip(3); const bp = filt('bandpass', 2200, 1.2); const g = gainNode(0);
+      g.gain.setValueAtTime(0.0001, t); g.gain.linearRampToValueAtTime(0.5, t + 0.01); g.gain.setValueAtTime(0.5, t + 0.45); g.gain.exponentialRampToValueAtTime(0.0001, t + 1.3);
+      for (const f of [1320, 1397, 1661, 2093, 2794]) { const o = ctx.createOscillator(); o.type = 'sawtooth'; o.frequency.setValueAtTime(f * 1.25, t); o.frequency.exponentialRampToValueAtTime(f * 0.62, t + 1.2); o.detune.value = rnd(-40, 40); o.connect(ws); o.start(t); o.stop(t + 1.35); }
+      ws.connect(bp); bp.connect(g); g.connect(bus); }
+    // 3. grito (voz rota)
+    { const ws = SND.ctx.createWaveShaper(); const curve = new Float32Array(1024); for (let i = 0; i < 1024; i++) { const x = i / 512 - 1; curve[i] = Math.tanh(x * 7); } ws.curve = curve;
+      const o = ctx.createOscillator(); o.type = 'sawtooth'; o.frequency.setValueAtTime(330, t); o.frequency.exponentialRampToValueAtTime(1250, t + 0.12); o.frequency.linearRampToValueAtTime(820, t + 1.0);
+      const lfo = ctx.createOscillator(); lfo.frequency.value = 37; const lg = gainNode(120); lfo.connect(lg); lg.connect(o.frequency);
+      const n = nsrc('white'); const f1 = filt('bandpass', 1150, 3), f2 = filt('bandpass', 2700, 4); const g = gainNode(0);
+      g.gain.setValueAtTime(0.0001, t); g.gain.linearRampToValueAtTime(0.9, t + 0.015); g.gain.setValueAtTime(0.9, t + 0.7); g.gain.exponentialRampToValueAtTime(0.0001, t + 1.2);
+      o.connect(ws); n.connect(ws); ws.connect(f1); ws.connect(f2); f1.connect(g); f2.connect(g); g.connect(bus);
+      o.start(t); o.stop(t + 1.3); lfo.start(t); lfo.stop(t + 1.3); n.start(t, Math.random(), 1.3); }
+    // 4. golpe grave (pecho)
+    { const o = ctx.createOscillator(); o.type = 'sine'; o.frequency.setValueAtTime(95, t); o.frequency.exponentialRampToValueAtTime(28, t + 0.9); const g = gainNode(0);
+      g.gain.setValueAtTime(0.0001, t); g.gain.linearRampToValueAtTime(1.3, t + 0.008); g.gain.exponentialRampToValueAtTime(0.0001, t + 1.2);
+      const ws = hardClip(1.6); o.connect(ws); ws.connect(g); g.connect(bus); o.start(t); o.stop(t + 1.25);
+      const s = nsrc('brown'); const lp = filt('lowpass', 180); const g2 = gainNode(0); g2.gain.setValueAtTime(0.0001, t); g2.gain.linearRampToValueAtTime(1.0, t + 0.01); g2.gain.exponentialRampToValueAtTime(0.0001, t + 0.6);
+      s.connect(lp); lp.connect(g2); g2.connect(bus); s.start(t, Math.random(), 0.7); }
+    // 5. ruido digital a tirones
+    SFX.staticBurst(0.9, 0.35, t);
+  },
+  // letra de subtítulo: un "blip" corto, como la radio
+  blip(vc, pos) {
+    if (!SND.ctx) return; const t = now();
+    const out = pos ? spatial(pos, { vol: vc.vol * 4, rev: 0.25, ref: 1.6, roll: 0.9 }) : flat(vc.vol, 0.04);
+    const o = SND.ctx.createOscillator(); o.type = vc.type || 'triangle';
+    o.frequency.setValueAtTime(vc.f + (Math.random() - 0.5) * 2 * vc.v, t);
+    const g = gainNode(0); g.gain.setValueAtTime(1, t); g.gain.exponentialRampToValueAtTime(0.001, t + vc.dur);
+    let node = o;
+    if (vc.muffle) { const lp = filt('lowpass', vc.muffle, 0.7); o.connect(lp); node = lp; }
+    node.connect(g); g.connect(out.input); o.start(t); o.stop(t + vc.dur + 0.01);
+  },
+  // aspiración que crece justo antes del golpe (ruido al revés)
+  swell(dur = 0.22) {
+    if (!SND.ctx) return; const t = now();
+    const s = nsrc('white'); const bp = filt('bandpass', 600, 1.2); bp.frequency.setValueAtTime(500, t); bp.frequency.exponentialRampToValueAtTime(4500, t + dur);
+    const g = gainNode(0); g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(0.5, t + dur); g.gain.setValueAtTime(0.0001, t + dur + 0.005);
+    s.connect(bp); bp.connect(g); g.connect(SND.fx); s.start(t, Math.random(), dur + 0.05);
+  },
+  // golpe de tensión orquestal: racimo grave de metales + chirrido de cuerdas agudo
+  stinger(vol = 1) {
+    if (!SND.ctx) return; const ctx = SND.ctx, t = now(); const bus = gainNode(vol); bus.connect(SND.fx);
+    const low = gainNode(0); low.gain.setValueAtTime(0.0001, t); low.gain.linearRampToValueAtTime(0.55, t + 0.012); low.gain.exponentialRampToValueAtTime(0.0001, t + 2.2);
+    const llp = filt('lowpass', 1400, 0.8); llp.frequency.setValueAtTime(2600, t); llp.frequency.exponentialRampToValueAtTime(300, t + 1.8); llp.connect(low); low.connect(bus);
+    for (const f of [55, 58.27, 82.41, 87.31, 110, 116.54]) for (const dt of [-9, 9]) { const o = ctx.createOscillator(); o.type = 'sawtooth'; o.frequency.value = f; o.detune.value = dt; o.connect(llp); o.start(t); o.stop(t + 2.3); }
+    const hi = gainNode(0); hi.gain.setValueAtTime(0.0001, t); hi.gain.linearRampToValueAtTime(0.16, t + 0.02); hi.gain.setValueAtTime(0.16, t + 0.5); hi.gain.exponentialRampToValueAtTime(0.0001, t + 1.9);
+    const hbp = filt('bandpass', 2600, 0.9); hbp.connect(hi); hi.connect(bus);
+    for (const f of [1760, 1864.7, 2489, 2637]) { const o = ctx.createOscillator(); o.type = 'sawtooth'; o.frequency.value = f; const v = ctx.createOscillator(); v.frequency.value = 6 + Math.random() * 3; const vg = gainNode(f * 0.012); v.connect(vg); vg.connect(o.frequency); v.start(t); v.stop(t + 2); o.connect(hbp); o.start(t); o.stop(t + 2); }
+  },
+  // estática áspera (parpadeos a negro)
+  staticBurst(dur = 0.15, vol = 0.4, at) {
+    if (!SND.ctx) return; const t = at !== undefined ? at : now();
+    const s = SND.ctx.createBufferSource(); s.buffer = SND.bufs.crush; const hp = filt('highpass', 700); const g = gainNode(0);
+    g.gain.setValueAtTime(0.0001, t); g.gain.linearRampToValueAtTime(vol, t + 0.004); g.gain.setValueAtTime(vol, t + dur * 0.8); g.gain.linearRampToValueAtTime(0.0001, t + dur);
+    s.connect(hp); hp.connect(g); g.connect(SND.fx); s.start(t, Math.random() * 1.0, dur + 0.05);
+  },
+  // pitido de oído tras el golpe
+  earRing(vol = 0.05, dur = 3.5) {
+    if (!SND.ctx) return; const t = now();
+    const o = SND.ctx.createOscillator(); o.type = 'sine'; o.frequency.value = 3150; const o2 = SND.ctx.createOscillator(); o2.type = 'sine'; o2.frequency.value = 3163;
+    const g = gainNode(0); g.gain.setValueAtTime(0.0001, t); g.gain.linearRampToValueAtTime(vol, t + 0.05); g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+    const pan = SND.ctx.createStereoPanner(); pan.pan.value = 0.35;
+    o.connect(g); o2.connect(g); g.connect(pan); pan.connect(SND.fx); o.start(t); o2.start(t); o.stop(t + dur + 0.1); o2.stop(t + dur + 0.1);
+  },
+  whisper(vol = 0.35) {
+    if (!SND.ctx) return; const t = now(); const out = flat(vol, 0.3);
+    const s = nsrc('white'); const bp = filt('bandpass', 2400, 3); const g = gainNode(0); const pan = SND.ctx.createStereoPanner(); pan.pan.value = Math.random() > .5 ? -0.8 : 0.8;
+    for (let i = 0; i < 8; i++) { g.gain.setValueAtTime(0.0001, t + i * 0.13); g.gain.linearRampToValueAtTime(0.6 * Math.random() + 0.2, t + i * 0.13 + 0.05); g.gain.linearRampToValueAtTime(0.0001, t + i * 0.13 + 0.12); }
+    s.connect(bp); bp.connect(g); g.connect(pan); pan.connect(out.input); s.start(t, Math.random(), 1.2);
+  },
+};
+
+/* --------- bucles continuos (ambiente, TV, voz, persecución) --------- */
+function loopNoise(pos, type, f, q, vol, ftype = 'bandpass') {
+  if (!SND.ctx) return null;
+  const out = pos ? spatial(pos, { vol, rev: 0.3 }) : flat(vol, 0.2);
+  const s = nsrc(type, true); const bf = filt(ftype, f, q); s.connect(bf); bf.connect(out.input); s.start();
+  return { src: s, out, filter: bf, stop() { try { out.gain.gain.setTargetAtTime(0, now(), 0.05); s.stop(now() + 0.3); } catch (e) { } } };
+}
+function startAmbience() {
+  if (!SND.ctx || SND.loops.amb) return;
+  const out = flat(0.0, 0.1); out.gain.gain.setTargetAtTime(0.5, now(), 2);
+  const s = nsrc('brown', true); const lp = filt('lowpass', 140); s.connect(lp); lp.connect(out.input); s.start();
+  const o = SND.ctx.createOscillator(); o.frequency.value = 50; const og = gainNode(0.035); o.connect(og); og.connect(out.input); o.start();
+  SND.loops.amb = { out, hum: og };
+  // drone de tensión (sube con el miedo)
+  const dr = flat(0, 0.6); const voices = [];
+  for (const f of [55, 58.27, 82.4, 110.2]) { const v = SND.ctx.createOscillator(); v.type = 'sawtooth'; v.frequency.value = f; v.detune.value = rnd(-12, 12); const lp2 = filt('lowpass', 260, 0.8); v.connect(lp2); lp2.connect(dr.input); v.start(); voices.push(lp2); }
+  const hi = SND.ctx.createOscillator(); hi.type = 'sawtooth'; hi.frequency.value = 1661; const vib = SND.ctx.createOscillator(); vib.frequency.value = 5.3; const vg = gainNode(14); vib.connect(vg); vg.connect(hi.frequency); vib.start();
+  const hbp = filt('bandpass', 1700, 6); const hg = gainNode(0); hi.connect(hbp); hbp.connect(hg); hg.connect(dr.input); hi.start();
+  SND.loops.drone = { out: dr, voices, hi: hg };
+  // "te va a pillar": racimo disonante que se abre y sube al acercarse ella
+  const rz = gainNode(0); rz.connect(SND.dry);
+  const trem = gainNode(0.7); trem.connect(rz);
+  const tlfo = SND.ctx.createOscillator(); tlfo.frequency.value = 4; const tlg = gainNode(0.3); tlfo.connect(tlg); tlg.connect(trem.gain); tlfo.start();
+  const rlp = filt('lowpass', 300, 2.5); rlp.connect(trem);
+  const saws = [];
+  for (const f of [207.65, 220, 233.08, 246.94, 415.3]) { const o = SND.ctx.createOscillator(); o.type = 'sawtooth'; o.frequency.value = f; o.connect(rlp); o.start(); saws.push({ o, f }); }
+  const rn = nsrc('white', true); const rbp = filt('bandpass', 500, 5); const rng = gainNode(0.5); rn.connect(rbp); rbp.connect(rng); rng.connect(trem); rn.start();
+  SND.loops.riser = { out: rz, lp: rlp, bp: rbp, lfo: tlfo, saws, lvl: 0 };
+}
+function setRiser(r, fast) {
+  const R = SND.loops.riser; if (!R) return; const t = now(), tc = fast ? 0.01 : 0.12;
+  R.lvl = r;
+  R.out.gain.setTargetAtTime(r * r * 0.32, t, tc);
+  R.lp.frequency.setTargetAtTime(250 + r * r * 4200, t, tc);
+  R.bp.frequency.setTargetAtTime(500 + r * 4500, t, tc);
+  R.lfo.frequency.setTargetAtTime(3 + r * 11, t, tc);
+  for (const s of R.saws) { s.o.frequency.setTargetAtTime(s.f * Math.pow(2, r * 7 / 12), t, tc); s.o.detune.setTargetAtTime((s.f % 7 - 3.5) * r * 9, t, tc); }
+  // efecto túnel: el resto del edificio se apaga
+  const a = SND.loops.amb; if (a) a.out.gain.gain.setTargetAtTime(0.5 * (1 - r * 0.85), t, 0.2);
+  if (SND.wet) SND.wet.gain.setTargetAtTime(0.55 * (1 - r * 0.6), t, 0.2);
+}
+function setTension(level, chase) {
+  const d = SND.loops.drone; if (!d) return; const t = now();
+  d.out.gain.gain.setTargetAtTime(0.03 + level * 0.32, t, 0.6);
+  for (const v of d.voices) v.frequency.setTargetAtTime(180 + level * 900, t, 0.5);
+  d.hi.gain.setTargetAtTime(chase ? 0.09 : level > 0.5 ? 0.03 : 0, t, 0.4);
+}
+// Voz de la portera: tararea una copla, o jadea al perseguir.
+function makeVoice() {
+  if (!SND.ctx) return null;
+  const sp = spatial(new V3(0, -50, 0), { vol: 0, rev: 0.5, ref: 1.2, roll: 1.4 });
+  const o = SND.ctx.createOscillator(); o.type = 'triangle'; o.frequency.value = 220;
+  const vib = SND.ctx.createOscillator(); vib.frequency.value = 5.1; const vg = gainNode(5); vib.connect(vg); vg.connect(o.frequency); vib.start();
+  const f1 = filt('bandpass', 520, 5), f2 = filt('bandpass', 1050, 7); const hum = gainNode(0);
+  o.connect(f1); o.connect(f2); f1.connect(hum); f2.connect(hum); hum.connect(sp.input); o.start();
+  const br = nsrc('pink', true); const bbp = filt('bandpass', 420, 1.4); const bg = gainNode(0); br.connect(bbp); bbp.connect(bg); bg.connect(sp.input); br.start();
+  const gr = SND.ctx.createOscillator(); gr.type = 'sawtooth'; gr.frequency.value = 62; const glp = filt('lowpass', 300); const gg = gainNode(0); gr.connect(glp); glp.connect(gg); gg.connect(sp.input); gr.start();
+  sp.gain.gain.value = 1;
+  const melody = [0, 3, 2, 0, -1, 0, null, 3, 5, 7, 5, 3, 2, 0, null, -2, -1, 0, 2, 0, -1, -4, -5, null];
+  const durs = [.6, .6, .4, .9, .5, 1.3, 1.2, .5, .5, .9, .4, .4, .5, 1.4, 1.5, .5, .5, .5, .7, .5, .6, .8, 1.6, 2.4];
+  return {
+    sp, o, hum, breath: bg, growl: gg, mode: 'off', ni: 0, nt: 0,
+    setPos(p) { setPannerPos(sp.panner, p); sp.occ.frequency.setTargetAtTime(occlusionFreq(p), now(), 0.1); },
+    setMode(m) {
+      if (m === this.mode) return; this.mode = m; const t = now();
+      this.hum.gain.setTargetAtTime(m === 'hum' ? 0.32 : 0, t, 0.15);
+      this.breath.gain.setTargetAtTime(m === 'chase' ? 0.55 : m === 'near' ? 0.15 : 0, t, 0.1);
+      this.growl.gain.setTargetAtTime(m === 'chase' ? 0.12 : 0, t, 0.2);
+    },
+    update(dt) {
+      if (this.mode !== 'hum') return;
+      this.nt -= dt; if (this.nt > 0) return;
+      const n = melody[this.ni % melody.length], d = durs[this.ni % durs.length]; this.ni++;
+      this.nt = d;
+      const t = now();
+      if (n === null) this.hum.gain.setTargetAtTime(0, t, 0.08);
+      else { this.hum.gain.setTargetAtTime(0.32, t, 0.06); this.o.frequency.setTargetAtTime(196 * Math.pow(2, n / 12), t, 0.06); }
+    },
+  };
+}

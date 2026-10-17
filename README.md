@@ -1,0 +1,37 @@
+# BLOQUE 13
+
+Juego de terror en primera persona, estilo PS2 / *Fears to Fathom*, que funciona en el navegador.
+
+**Madrid, noviembre de 1998.** Nico, repartidor de pizzas, lleva el último pedido de la noche al 6ºB del Bloque 13. Se va la luz. Para salir tiene que recuperar los tres fusibles (2ºA, 4ºD y 5ºC) mientras la portera, Rosario, recorre la escalera guiándose por el ruido.
+
+## Cómo jugar
+
+1. Descarga `index.html` (botón **Code → Download ZIP**, o abre el archivo y pulsa **Download raw file**).
+2. Ábrelo con Chrome, Edge o Firefox en un ordenador. No necesita internet ni instalar nada.
+3. Ponte auriculares: ella se guía por el sonido.
+
+| Tecla | Acción |
+|---|---|
+| WASD | Moverse |
+| Ratón | Mirar |
+| Shift | Correr (hace ruido) |
+| C | Agacharse |
+| F | Linterna |
+| E | Usar / esconderse en armarios |
+| Esc | Pausa |
+
+Consejo: no le alumbres la cara.
+
+## Qué hay en el repositorio
+
+- `index.html`: el juego completo en un solo archivo.
+- `codigo/src/`: el código fuente (Three.js r128, sombreado propio estilo PS1/PS2, IA de la portera, audio con Web Audio).
+- `codigo/build.sh`: une los archivos de `src/` en un único HTML.
+- `codigo/texturas/gen_extra.py`: genera parte de las texturas.
+
+## Créditos
+
+- Pasos: Veloren (GPL-3.0).
+- Puertas: CGEffex y bennstir; armario: Percy Duke (CC BY 3.0, vía Minetest Game).
+- Modelos 3D y parte de las texturas generados con Higgsfield.
+- Motor 3D: [Three.js](https://threejs.org) (MIT).

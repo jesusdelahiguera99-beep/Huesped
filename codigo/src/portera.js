@@ -1,0 +1,288 @@
+/* =====================================================================
+   BLOQUE 13 — la portera: modelo low poly, animación e IA por sonido.
+   ===================================================================== */
+const S = {
+  g: null, parts: {}, state: 'dormant', pos: new V3(0, -60, 0), yaw: 0, path: [], cur: -1, t: 0, stepAcc: 0, stepN: 0,
+  lastSeen: new V3(), lostT: 0, searchT: 0, seeAcc: 0, voice: null, cooldown: 0, sinceNear: 0, keysT: 6, pauseT: 0,
+  windup: 0, replanT: 0, moving: 0, sawHide: false, losT: 9, lookT: 0, headTw: 0, killT: 0, mode: 'walk', investigateP: null,
+};
+function buildPortera() {
+  const g = new THREE.Group();
+  const cyl = (rt, rb, h, seg, mat) => { const geo = new THREE.CylinderGeometry(rt, rb, h, seg, 2, false); geo.translate(0, h / 2, 0); return new THREE.Mesh(geo, mat); };
+  const root = new THREE.Group(); g.add(root);              // se inclina al perseguir
+  const skirt = cyl(0.2, 0.36, 1.12, 7, M.bata); skirt.position.y = 0.06; root.add(skirt);
+  const torso = cyl(0.15, 0.21, 0.6, 6, M.bata); torso.position.y = 1.16; root.add(torso);
+  const apron = boxMesh(M.apron, -0.16, 0.16, 0.0, 1.0, 0.0, 0.02, { fit: [0, 0, 1, 1] }); apron.position.set(0, 0.32, 0.27); apron.rotation.x = -0.13; root.add(apron);
+  const shoulders = boxMesh(M.bata, -0.26, 0.26, -0.06, 0.05, -0.1, 0.1); shoulders.position.y = 1.74; root.add(shoulders);
+  const neck = cyl(0.04, 0.055, 0.32, 5, M.skin); neck.position.y = 1.74; root.add(neck);
+  const headP = new THREE.Group(); headP.position.set(0, 2.03, 0.02); root.add(headP);
+  const head = boxMesh(M.skin, -0.1, 0.1, 0, 0.27, -0.11, 0.1); headP.add(head);
+  const faceM = boxMesh(M.face, -0.098, 0.098, 0.0, 0.25, 0.1, 0.106, { faces: '+z', fit: [0, 0, 1, 1] }); headP.add(faceM);
+  const hair = boxMesh(M.hair, -0.118, 0.118, 0.13, 0.31, -0.13, 0.06); headP.add(hair);
+  const bun = boxMesh(M.hair, -0.07, 0.07, 0.2, 0.33, -0.2, -0.08); headP.add(bun);
+  for (const sx of [-1, 1]) { const strand = boxMesh(M.hair, sx * 0.118 - 0.022, sx * 0.118 + 0.022, -0.22, 0.2, -0.06, 0.09); headP.add(strand); }
+  const strandF = boxMesh(M.hair, -0.085, -0.01, -0.12, 0.27, 0.1, 0.125); headP.add(strandF);   // mechón que tapa medio rostro
+  const eyes = [];
+  for (const sx of [-0.042, 0.048]) { const e = boxMesh(M.eye, -0.007, 0.007, -0.006, 0.006, 0, 0.004); e.position.set(sx, 0.152, 0.108); headP.add(e); eyes.push(e); }
+  const arms = [];
+  for (const sx of [-1, 1]) {
+    const sh = new THREE.Group(); sh.position.set(sx * 0.26, 1.71, 0); root.add(sh);
+    sh.add(boxMesh(M.bata, -0.04, 0.04, -0.52, 0.02, -0.045, 0.045));
+    const el = new THREE.Group(); el.position.y = -0.52; sh.add(el);
+    el.add(boxMesh(M.skin, -0.028, 0.028, -0.5, 0, -0.03, 0.03));
+    const hand = new THREE.Group(); hand.position.y = -0.5; el.add(hand);
+    hand.add(boxMesh(M.skin, -0.035, 0.035, -0.1, 0, -0.018, 0.022));
+    for (let i = 0; i < 4; i++) hand.add(boxMesh(M.skin, -0.033 + i * 0.019, -0.022 + i * 0.019, -0.24, -0.09, -0.01, 0.012));
+    arms.push({ sh, el, hand });
+  }
+  arms[1].hand.add(boxMesh(M.keys, -0.03, 0.03, -0.32, -0.2, 0.0, 0.03));   // manojo de llaves
+  for (const sx of [-1, 1]) root.add(boxMesh(M.dark, sx * 0.09 - 0.05, sx * 0.09 + 0.05, 0, 0.08, -0.06, 0.12));
+  g.traverse(o => { if (o.isMesh) o.frustumCulled = false; });
+  g.position.copy(S.pos); g.visible = false;
+  scene.add(g);
+  S.g = g; S.parts = { root, headP, arms, faceM, eyes, skirt, strandF };
+  M.faceOpen = ps1Mat(T.faceOpen, { emissive: 0x2a2a2a });
+  // modelo 3D animado de Higgsfield, si está disponible: sustituye al de piezas
+  if (MODELS.portera) {
+    const gl = MODELS.portera, model = convertModel(gl.scene, true, THREE.DoubleSide);
+    // el tamaño real de un modelo con esqueleto lo dan los huesos, no la malla en reposo
+    const holder = new THREE.Group(); holder.add(model); holder.updateMatrixWorld(true);
+    let sk = null; model.traverse(o => { if (o.isSkinnedMesh && !sk) sk = o; });
+    const bb = new THREE.Box3();
+    if (sk) sk.skeleton.bones.forEach(b => bb.expandByPoint(b.getWorldPosition(new V3()))); else bb.setFromObject(model);
+    const sz = bb.getSize(new V3()), ctr = bb.getCenter(new V3());
+    const k = 2.25 / Math.max(sz.y * (sk ? 1.04 : 1), 1e-3);
+    model.position.set(-ctr.x, -bb.min.y + (sk ? 0.02 : 0), -ctr.z); holder.scale.setScalar(k);
+    const lean = new THREE.Group(); lean.add(holder); g.add(lean);
+    root.visible = false;
+    S.model = lean; S.headH = 2.25 * 0.92;
+    if (gl.animations && gl.animations.length) {
+      S.mixer = new THREE.AnimationMixer(model);
+      S.walk = S.mixer.clipAction(gl.animations[0]); S.walk.play();
+    }
+  }
+}
+
+function porteraActivate() {
+  if (!S.voice) S.voice = makeVoice();
+  S.g.visible = true;
+}
+function setPorteraPos(p) { S.pos.copy(p); S.g.position.copy(p); S.cur = nearestNode(p, false).id; S.path = []; }
+function teleportFar(minFloors = 2) {
+  const pf = Math.round(P.pos.y / H);
+  const c = NODES.filter(n => Math.abs(n.floor - pf) >= minFloors && n.tag !== 'room');
+  const n = c.length ? pick(c) : pick(NODES);
+  setPorteraPos(n.p);
+}
+
+/* ---------------- animación ---------------- */
+function animPortera(dt) {
+  const { root, headP, arms } = S.parts;
+  const sp = S.moving;
+  S.t += dt * (0.6 + sp * 1.6);
+  const ph = S.t * Math.PI;
+  const kill = S.state === 'kill';
+  const chase = S.state === 'chase';
+  root.rotation.x = lerp(root.rotation.x, kill ? -0.05 : chase ? 0.28 : 0.06, dt * 4);
+  root.position.y = Math.abs(Math.sin(ph)) * 0.035 * Math.min(1, sp);
+  root.rotation.z = Math.sin(ph) * 0.05 * Math.min(1, sp) + Math.sin(S.t * 0.37) * 0.03;
+  // cabeza: torcida, con espasmos
+  S.headTw -= dt; if (S.headTw < 0) { S.headTw = rnd(0.8, 3.5); S.twitch = rnd(-0.5, 0.5); }
+  const tilt = S.state === 'kill' ? 0.14 : S.state === 'stare' ? 0.55 : 0.32;
+  headP.rotation.z = lerp(headP.rotation.z, tilt + (S.twitch || 0) * 0.4, dt * (Math.random() < 0.05 ? 30 : 5));
+  headP.rotation.x = lerp(headP.rotation.x, kill ? 0 : chase ? -0.35 : 0.12, dt * 4);
+  if (S.state === 'search') headP.rotation.y = Math.sin(S.t * 0.9) * 0.9; else headP.rotation.y = lerp(headP.rotation.y, 0, dt * 3);
+  // brazos: largos, colgando; al perseguir, extendidos hacia delante
+  for (let i = 0; i < 2; i++) {
+    const a = arms[i], s = i ? 1 : -1;
+    const swing = Math.sin(ph + i * Math.PI) * 0.3 * Math.min(1, sp);
+    a.sh.rotation.x = lerp(a.sh.rotation.x, kill ? -1.5 : chase ? -1.25 + swing * 0.3 : swing, dt * 6);
+    a.sh.rotation.z = lerp(a.sh.rotation.z, s * (kill ? 0.75 : chase ? 0.18 : 0.06), dt * 4);
+    a.el.rotation.x = lerp(a.el.rotation.x, chase ? -0.25 : -0.12 + Math.sin(S.t * 1.3 + i) * 0.05, dt * 5);
+    a.hand.rotation.x = Math.sin(S.t * 7 + i * 2) * (chase ? 0.25 : 0.06);
+  }
+  S.g.position.copy(S.pos);
+  S.g.rotation.y = S.yaw;
+  if (S.model) {
+    S.model.rotation.x = root.rotation.x * 0.6;
+    S.model.rotation.z = root.rotation.z * 0.8 + (S.state === 'stare' ? 0.08 : 0);
+    if (S.mixer) {
+      // la animación de andar va al ritmo real; quieta, casi congelada (da más miedo)
+      const rate = sp > 0.05 ? sp / 1.15 : (S.state === 'kill' ? 0 : 0.06);
+      S.mixer.update(dt * rate);
+    }
+  }
+}
+
+/* ---------------- percepción ---------------- */
+function porteraEye() { return new V3(S.pos.x, S.pos.y + 2.05, S.pos.z); }
+function hasLos() { return !segBlocked(porteraEye(), camera.position); }
+function seeRate() {
+  if (P.hidden) return 0;
+  const e = porteraEye(), pe = camera.position;
+  const d = e.distanceTo(pe); if (d > 20) return 0;
+  if (Math.abs(pe.y - e.y) > 2.8) return 0;
+  const fx = Math.sin(S.yaw), fz = Math.cos(S.yaw), dx = pe.x - e.x, dz = pe.z - e.z, hd = Math.hypot(dx, dz) || 1;
+  const dot = (dx * fx + dz * fz) / hd;
+  if (dot < 0.2 && d > 2.2) return 0;
+  if (segBlocked(e, pe)) return 0;
+  const lit = P.flOn ? 1 : stairLightsOn() ? 0.75 : 0.22;
+  if (!P.flOn && !stairLightsOn() && d > 6.5) return 0;
+  return lit * (P.crouch ? 0.55 : 1) * clamp(1.25 - d / 16, 0.15, 1.25) * (dot > 0.75 ? 1.4 : 0.75);
+}
+// ¿le está apuntando con la linterna a la cara?
+function beamOnHer() {
+  if (!P.flOn) return false;
+  const chest = new V3(S.pos.x, S.pos.y + 1.7, S.pos.z), pe = camera.position;
+  const d = chest.distanceTo(pe); if (d > 11) return false;
+  const fwd = new V3(0, 0, -1).applyQuaternion(camera.quaternion);
+  const to = chest.clone().sub(pe).normalize();
+  if (fwd.dot(to) < 0.975) return false;
+  return !segBlocked(chest, pe);
+}
+
+/* ---------------- movimiento ---------------- */
+function planTo(target) {
+  const tn = typeof target === 'number' ? NODES[target] : nearestNode(target, false);
+  if (!tn) return;
+  let fresh = false;
+  if (S.cur < 0) { S.cur = nearestNode(S.pos, false).id; fresh = true; }
+  const p = findPath(S.cur, tn.id);
+  S.path = p || [];
+  if (fresh && S.pos.distanceTo(NODES[S.cur].p) > 0.3) S.path.unshift(S.cur);
+  S.finalP = typeof target === 'number' ? null : target.clone();
+}
+function followPath(dt, speed) {
+  if (S.pauseT > 0) { S.pauseT -= dt; S.moving = 0; return false; }
+  let tgt = null, nextId = -1;
+  if (S.path.length) { nextId = S.path[0]; tgt = NODES[nextId].p; }
+  else if (S.finalP) tgt = S.finalP;
+  if (!tgt) { S.moving = 0; return true; }
+  // abrir puertas en el camino
+  if (nextId >= 0 && S.cur >= 0) {
+    const door = edgeDoor(S.cur, nextId);
+    if (door && !door.open) { door.locked = false; door.setOpen(true); S.pauseT = 0.7; return false; }
+  }
+  const dv = tgt.clone().sub(S.pos), dist = dv.length();
+  const step = speed * dt;
+  if (dist <= step + 0.02) {
+    S.pos.copy(tgt);
+    if (nextId >= 0) { S.cur = nextId; S.path.shift(); } else S.finalP = null;
+    S.moving = speed;
+    return !S.path.length && !S.finalP;
+  }
+  dv.multiplyScalar(step / dist); S.pos.add(dv);
+  const yawT = Math.atan2(dv.x, dv.z);
+  if (Math.hypot(dv.x, dv.z) > 1e-4) S.yaw = angLerp(S.yaw, yawT, dt * 6);
+  S.moving = speed; S.stepAcc += step;
+  return false;
+}
+function directMove(dt, speed, target) {
+  const dx = target.x - S.pos.x, dz = target.z - S.pos.z, d = Math.hypot(dx, dz);
+  if (d < 0.01) return;
+  const k = Math.min(speed * dt, d) / d;
+  const np = new V3(S.pos.x + dx * k, S.pos.y, S.pos.z + dz * k);
+  pushOut(np, 0.28, S.pos.y + 0.4, S.pos.y + 2.1);
+  const g = groundAt(np.x, np.z, S.pos.y + 0.3);
+  if (g.y > -1e8 && Math.abs(g.y - S.pos.y) < 0.8) np.y = g.y;
+  const moved = np.distanceTo(S.pos);
+  S.pos.copy(np); S.stepAcc += moved; S.moving = speed;
+  S.yaw = angLerp(S.yaw, Math.atan2(dx, dz), dt * 8);
+  S.cur = -1;
+}
+function angLerp(a, b, t) { let d = b - a; while (d > Math.PI) d -= Math.PI * 2; while (d < -Math.PI) d += Math.PI * 2; return a + d * Math.min(1, t); }
+
+/* ---------------- decisiones ---------------- */
+function chooseTarget() {
+  const pf = Math.round(P.pos.y / H);
+  let c;
+  if (S.cooldown > 0) c = NODES.filter(n => Math.abs(n.floor - pf) >= 2);
+  else if (S.sinceNear > 35 && Math.random() < 0.75) c = NODES.filter(n => Math.abs(n.floor - pf) <= 1 && (n.tag !== 'room' || Math.random() < 0.4));
+  else c = NODES.filter(n => n.tag !== 'room' || Math.random() < 0.25);
+  if (!c.length) c = NODES;
+  planTo(pick(c).id);
+}
+function hear(pos, radius) {
+  if (!['patrol', 'search', 'investigate'].includes(S.state)) return;
+  const dy = Math.abs(pos.y - S.pos.y);
+  const inStair = pos.x > 3.6 && S.pos.x > 3.6;
+  const d = Math.hypot(pos.x - S.pos.x, pos.z - S.pos.z) + dy * (inStair ? 0.8 : 1.6);
+  if (d > radius) return;
+  S.state = 'investigate'; S.investigateP = pos.clone();
+  planTo(pos.clone());
+  S.voice && S.voice.setMode('near');
+}
+function startChase() {
+  S.state = 'chase'; S.windup = 0.75; S.lostT = 0; S.pauseT = 0; S.seeAcc = 0; S.lastSeen.copy(P.pos);
+  SFX.sting(1.0); S.voice && S.voice.setMode('chase');
+  GAME.onChaseStart();
+}
+function porteraUpdate(dt) {
+  if (S.state === 'dormant') return;
+  S.cooldown = Math.max(0, S.cooldown - dt);
+  const dPlayer = S.pos.distanceTo(P.pos);
+  if (dPlayer < 9) S.sinceNear = 0; else S.sinceNear += dt;
+  if (S.state === 'stare') {
+    S.moving = 0; S.yaw = angLerp(S.yaw, Math.atan2(P.pos.x - S.pos.x, P.pos.z - S.pos.z), dt * 2);
+    animPortera(dt); voiceUpdate(dt); return;
+  }
+  if (S.state === 'kill') { S.moving = 0; animPortera(dt); voiceUpdate(dt); return; }
+
+  // ---- percepción ----
+  if (S.state !== 'chase') {
+    const r = seeRate();
+    if (r > 0) S.seeAcc += r * dt * 1.5; else S.seeAcc = Math.max(0, S.seeAcc - dt * 0.4);
+    if (S.seeAcc >= 1 || beamOnHer()) startChase();
+  }
+  // ---- comportamiento ----
+  if (S.state === 'patrol') {
+    if (!S.path.length && !S.finalP) {
+      if (S.pauseT <= 0 && Math.random() < 0.35) { S.pauseT = rnd(1.5, 4); }    // se para a "contar" puertas
+      chooseTarget();
+    }
+    followPath(dt, 1.12);
+    S.voice && S.voice.setMode('hum');
+  } else if (S.state === 'investigate') {
+    if (followPath(dt, 2.05)) { S.state = 'search'; S.searchT = rnd(4, 7); }
+  } else if (S.state === 'search') {
+    S.moving = 0; S.searchT -= dt; S.yaw += Math.sin(S.t * 0.8) * dt * 0.8;
+    if (S.searchT <= 0) { S.state = 'patrol'; S.path = []; S.finalP = null; }
+  } else if (S.state === 'chase') {
+    if (S.windup > 0) { S.windup -= dt; S.moving = 0; S.yaw = angLerp(S.yaw, Math.atan2(P.pos.x - S.pos.x, P.pos.z - S.pos.z), dt * 10); }
+    else {
+      if (S.knowT > 0) { S.knowT -= dt; if (!P.hidden) { S.lastSeen.copy(P.pos); S.lostT = 0; } }
+      const los = !P.hidden && hasLos();
+      if (los) { S.lastSeen.copy(P.pos); S.lostT = 0; S.losT = 0; } else { S.lostT += dt; S.losT += dt; }
+      const dy = Math.abs(P.pos.y - S.pos.y);
+      if (P.hidden && P.hiddenSeen) {           // la vio meterse en el armario
+        const hp = P.hidden.outP;
+        if (Math.hypot(hp.x - S.pos.x, hp.z - S.pos.z) < 1.1) { GAME.kill('armario'); return; }
+        if (Math.abs(hp.y - S.pos.y) < 1) directMove(dt, 3.0, hp); else { S.replanT -= dt; if (S.replanT <= 0) { planTo(hp.clone()); S.replanT = 0.6; } followPath(dt, 3.0); }
+      } else if (los && dy < 1.1) {
+        directMove(dt, 3.35, P.pos);
+      } else {
+        S.replanT -= dt; if (S.replanT <= 0) { planTo(S.lastSeen.clone()); S.replanT = 0.5; }
+        if (followPath(dt, 3.1) && !los) S.lostT += dt;
+      }
+      if (!P.hidden && dy < 1.2 && Math.hypot(P.pos.x - S.pos.x, P.pos.z - S.pos.z) < 0.85) { GAME.kill('chase'); return; }
+      if (S.lostT > 5.5) { S.state = 'search'; S.searchT = rnd(4, 6); S.voice && S.voice.setMode('near'); S.cooldown = 12; GAME.onChaseLost(); }
+    }
+  }
+  // ---- pasos y llaves ----
+  const stride = S.state === 'chase' ? 0.95 : 0.78;
+  if (S.stepAcc > stride) {
+    S.stepAcc = 0; S.stepN++;
+    const fp = S.pos.clone().add(new V3(0, 0.1, 0));
+    const onStairs = groundAt(S.pos.x, S.pos.z, S.pos.y + 0.2).surf === 'stairs';
+    if (S.state === 'chase') { SFX.step(fp, 'stone', 1.5, true, 0.85); if (S.stepN % 2) SFX.thump(fp, 0.5, 60); }
+    else { SFX.step(fp, onStairs ? 'stairs' : 'stone', 1.05, false, 0.82); if (S.stepN % 2) SFX.shuffle(fp, 0.7); }
+  }
+  S.keysT -= dt; if (S.keysT < 0) { S.keysT = rnd(5, 12); SFX.keys(porteraEye().add(new V3(0, -1.0, 0)), S.state === 'chase' ? 0.9 : 0.6); }
+  animPortera(dt); voiceUpdate(dt);
+}
+function voiceUpdate(dt) {
+  if (!S.voice) return;
+  S.voice.setPos(porteraEye());
+  if (S.state === 'stare' || S.state === 'dormant') S.voice.setMode('off');
+  S.voice.update(dt);
+}
