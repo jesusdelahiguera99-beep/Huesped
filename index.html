@@ -6237,6 +6237,8 @@ function buildPortera() {
         }
         S.walk.time = S.idleT; S.mixer.update(0);
       }
+      // brazos en reposo (para que cuelguen al andar en vez de balancearse)
+      S.armRest = {}; model.traverse(o => { if (o.isBone && ['LeftArm', 'RightArm', 'LeftForeArm', 'RightForeArm'].includes(o.name)) S.armRest[o.name] = { b: o, q: o.quaternion.clone() }; });
       S.bones = {}; model.traverse(o => { if (o.isBone && ['Head', 'neck', 'Spine02', 'Spine01', 'LeftArm', 'RightArm'].includes(o.name)) S.bones[o.name] = o; });
       S.lurch = 1; S.lurchT = 0; S.twT = 1; S.tw = 0; S.twK = 0;
     }
@@ -6256,7 +6258,7 @@ function teleportFar(minFloors = 2) {
 }
 
 /* ---------------- animación ---------------- */
-const HUNCH = -1;
+const HUNCH = 1;
 function animPortera(dt) {
   const { root, headP, arms } = S.parts;
   const sp = S.moving;
@@ -6290,22 +6292,23 @@ function animPortera(dt) {
     S.model.rotation.z = S.state === 'stare' ? 0.06 : 0;
     if (S.mixer) {
       if (sp > 0.05) {
-        // paso a trompicones: el ritmo de la animación va a tirones (arrastra una pierna y luego se lanza)
-        S.lurchT -= dt; if (S.lurchT <= 0) { const slow = S.lurch > 1; S.lurch = slow ? rnd(0.2, 0.45) : rnd(1.5, 2.0); S.lurchT = slow ? rnd(0.22, 0.4) : rnd(0.16, 0.3); }
-        S.mixer.update(dt * Math.min(1.7, sp / 1.15) * S.lurch);
+        // paso lento y pesado, como Lisa en P.T.; persiguiendo, más rápido pero igual de rígida
+        S.mixer.update(dt * Math.min(1.6, (sp / 1.15) * (chase ? 1 : 0.85)));
       }
       else if (!kill) { S.walk.time += (S.idleT - S.walk.time) * Math.min(1, dt * 6); S.mixer.update(1e-6); }   // de pie, pies juntos
       else S.mixer.update(0);
       // encorvada, con la cabeza torcida y algún espasmo de cuello (se suma a la animación)
       if (S.bones && !kill) {
         const B = S.bones, ch = chase ? 1 : 0;
-        S.twT -= dt; if (S.twT <= 0) { S.twT = rnd(0.7, 2.4); S.tw = 0.16; S.twK = rnd(-0.5, 0.5); }
+        S.twT -= dt; if (S.twT <= 0) { S.twT = rnd(2.0, 5.0); S.tw = 0.14; S.twK = rnd(-0.45, 0.45); }
+        // brazos colgando, casi sin balanceo
+        if (S.armRest) for (const k in S.armRest) { const a = S.armRest[k]; a.b.quaternion.slerp(a.q, 0.7); }
         if (S.tw > 0) S.tw -= dt;
         const twist = S.tw > 0 ? S.twK : 0;
         if (B.Spine02) B.Spine02.rotateX(HUNCH * (0.22 + 0.18 * ch));
         if (B.Spine01) B.Spine01.rotateX(HUNCH * 0.1);
-        if (B.neck) B.neck.rotateX(-HUNCH * (0.12 + 0.12 * ch));
-        if (B.Head) { B.Head.rotateZ(0.42 + twist); B.Head.rotateY(twist * 0.5); }
+        if (B.neck) B.neck.rotateX(-HUNCH * (0.02 + 0.1 * ch));            // cabeza algo gacha, mirando por debajo
+        if (B.Head) { B.Head.rotateZ(0.32 + twist); B.Head.rotateY(twist * 0.5); }
       }
     }
   }
@@ -6808,7 +6811,9 @@ const GAME = {
       S.model.rotation.set(0, 0, 0); animPortera(0.0001);
       if (!S.headBone) S.model.traverse(o => { if (o.isBone && o.name === 'Head') S.headBone = o; });
       if (S.headBone) ST.headQ0 = S.headBone.quaternion.clone();
+      ST.limbQ0 = S.bones ? ['LeftArm', 'RightArm', 'Spine02'].filter(k => S.bones[k]).map(k => ({ b: S.bones[k], q: S.bones[k].quaternion.clone(), k })) : [];
     }
+    ST.killSide = (Math.random() < 0.5 ? -1 : 1) * 0.5; ST.killRoll = 0;
     // un instante de silencio absoluto antes del golpe
     duckWorld(true, 0.012); setRiser(0, true); if (S.voice) S.voice.setMode('off');
     P.shake = 0; POST.tunnel.value = 0.5; ST.glOn = false; ST.glT = 0;
@@ -6972,7 +6977,7 @@ function updateKill(dt) {
   if (ST.killStage === 0 && k >= K_LUNGE) {
     ST.killStage = 1; SFX.jumpscare(1); P.shake = 0.8; flash(0xffffff, 0.35);
   }
-  if (ST.killStage === 1 && k >= K_HIT) { ST.killStage = 2; P.shake = 1.0; flash(0x8a0d12, 0.45); }
+  if (ST.killStage === 1 && k >= K_HIT) { ST.killStage = 2; P.shake = 1.0; flash(0x8a0d12, 0.45); ST.killRoll = -Math.sign(ST.killSide) * 0.22; }
   // parpadeos a negro con estática
   let black = 0, gl = 0;
   if (k < K_LUNGE) { gl = 0.06; black = 0.12; }
@@ -6997,7 +7002,10 @@ function updateKill(dt) {
   POST.glitch.value = gl * (0.75 + Math.random() * 0.25); POST.blackA.value = black;
   POST.tunnel.value = k < K_BLACK ? 0.5 + Math.min(0.5, k) : 1;
   placeKillPortera(dist);
+  // entra un poco desde un lado (como Lisa) y acaba justo delante
+  if (k > K_LUNGE) { const u = Math.min(1, (k - K_LUNGE) / (K_HIT - K_LUNGE)), off = ST.killSide * (1 - u) * (1 - u); S.pos.x += Math.cos(P.yaw) * off; S.pos.z -= Math.sin(P.yaw) * off; S.g.position.copy(S.pos); }
   placeCamera(dt, P.eyeH);
+  ST.killRoll *= Math.pow(0.02, dt); camera.rotation.z += ST.killRoll;
   POST.flash.value = Math.max(0, POST.flash.value - dt * 3);
   animPortera(dt * 0.3);
   // tirones de cabeza / cuerpo
@@ -7007,6 +7015,9 @@ function updateKill(dt) {
     // el cuerpo gira a tirones sobre sí mismo (la cara sigue delante); la cabeza da espasmos
     S.model.rotation.set(0.03, ST.jerkY, ST.jerkZ * 0.06);
     if (S.headBone && ST.headQ0) { S.headBone.quaternion.copy(ST.headQ0); S.headBone.rotateZ(ST.jerkZ); S.headBone.rotateX(ST.jerkX); }
+    // se abalanza con los brazos hacia ti, echada hacia delante
+    const ar = Math.min(1, (k - K_LUNGE) / 0.12);
+    for (const l of ST.limbQ0 || []) { l.b.quaternion.copy(l.q); if (l.k === 'Spine02') l.b.rotateX(HUNCH * 0.3 * ar); else l.b.rotateX(1.0 * ar); }
   }
   if (k > K_DEAD && MODE === 'kill') {
     MODE = 'dead';

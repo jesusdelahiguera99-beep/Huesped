@@ -323,7 +323,9 @@ const GAME = {
       S.model.rotation.set(0, 0, 0); animPortera(0.0001);
       if (!S.headBone) S.model.traverse(o => { if (o.isBone && o.name === 'Head') S.headBone = o; });
       if (S.headBone) ST.headQ0 = S.headBone.quaternion.clone();
+      ST.limbQ0 = S.bones ? ['LeftArm', 'RightArm', 'Spine02'].filter(k => S.bones[k]).map(k => ({ b: S.bones[k], q: S.bones[k].quaternion.clone(), k })) : [];
     }
+    ST.killSide = (Math.random() < 0.5 ? -1 : 1) * 0.5; ST.killRoll = 0;
     // un instante de silencio absoluto antes del golpe
     duckWorld(true, 0.012); setRiser(0, true); if (S.voice) S.voice.setMode('off');
     P.shake = 0; POST.tunnel.value = 0.5; ST.glOn = false; ST.glT = 0;
@@ -487,7 +489,7 @@ function updateKill(dt) {
   if (ST.killStage === 0 && k >= K_LUNGE) {
     ST.killStage = 1; SFX.jumpscare(1); P.shake = 0.8; flash(0xffffff, 0.35);
   }
-  if (ST.killStage === 1 && k >= K_HIT) { ST.killStage = 2; P.shake = 1.0; flash(0x8a0d12, 0.45); }
+  if (ST.killStage === 1 && k >= K_HIT) { ST.killStage = 2; P.shake = 1.0; flash(0x8a0d12, 0.45); ST.killRoll = -Math.sign(ST.killSide) * 0.22; }
   // parpadeos a negro con estática
   let black = 0, gl = 0;
   if (k < K_LUNGE) { gl = 0.06; black = 0.12; }
@@ -512,7 +514,10 @@ function updateKill(dt) {
   POST.glitch.value = gl * (0.75 + Math.random() * 0.25); POST.blackA.value = black;
   POST.tunnel.value = k < K_BLACK ? 0.5 + Math.min(0.5, k) : 1;
   placeKillPortera(dist);
+  // entra un poco desde un lado (como Lisa) y acaba justo delante
+  if (k > K_LUNGE) { const u = Math.min(1, (k - K_LUNGE) / (K_HIT - K_LUNGE)), off = ST.killSide * (1 - u) * (1 - u); S.pos.x += Math.cos(P.yaw) * off; S.pos.z -= Math.sin(P.yaw) * off; S.g.position.copy(S.pos); }
   placeCamera(dt, P.eyeH);
+  ST.killRoll *= Math.pow(0.02, dt); camera.rotation.z += ST.killRoll;
   POST.flash.value = Math.max(0, POST.flash.value - dt * 3);
   animPortera(dt * 0.3);
   // tirones de cabeza / cuerpo
@@ -522,6 +527,9 @@ function updateKill(dt) {
     // el cuerpo gira a tirones sobre sí mismo (la cara sigue delante); la cabeza da espasmos
     S.model.rotation.set(0.03, ST.jerkY, ST.jerkZ * 0.06);
     if (S.headBone && ST.headQ0) { S.headBone.quaternion.copy(ST.headQ0); S.headBone.rotateZ(ST.jerkZ); S.headBone.rotateX(ST.jerkX); }
+    // se abalanza con los brazos hacia ti, echada hacia delante
+    const ar = Math.min(1, (k - K_LUNGE) / 0.12);
+    for (const l of ST.limbQ0 || []) { l.b.quaternion.copy(l.q); if (l.k === 'Spine02') l.b.rotateX(HUNCH * 0.3 * ar); else l.b.rotateX(1.0 * ar); }
   }
   if (k > K_DEAD && MODE === 'kill') {
     MODE = 'dead';
