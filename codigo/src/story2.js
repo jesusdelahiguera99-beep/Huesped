@@ -224,9 +224,9 @@ function storyExtras(dt, pf) {
     const onNb = P.pos.x < -12.2 && P.pos.y < yR - 0.05;
     if (ST.roofChase) {
       if (S.pos.x < -11.7 && S.state !== 'dormant') { S.pos.x = -11.7; S.g.position.copy(S.pos); }
-      if (onNb && S.state === 'chase' && (S.pos.x < -10.6 || Math.hypot(S.pos.x + 11.5, S.pos.z + 2.55) < 1.6)) {
+      if (onNb && S.state === 'chase' && (S.pos.x < -10.6 || Math.hypot(S.pos.x + 11.5, S.pos.z + 7.5) < 1.6)) {
         S.state = 'edge'; S.path = []; S.moving = 0;
-        if (!ST.edgeSaid) { ST.edgeSaid = true; setTimeout(() => sub('Se ha parado en el borde. No pasa. No puede salir de su edificio.', 3.5), 600); setObjective('La caseta del edificio de al lado: la puerta está abierta.'); }
+        if (!ST.edgeSaid) { ST.edgeSaid = true; setTimeout(() => sub('Se ha parado en el borde. No pasa. No puede salir de su edificio.', 3.5), 600); setObjective('Cruza el tablón. La caseta del edificio de al lado tiene la puerta abierta.'); }
       }
       if (S.state === 'edge') {
         S.yaw = angLerp(S.yaw, Math.atan2(P.pos.x - S.pos.x, P.pos.z - S.pos.z), dt * 3);

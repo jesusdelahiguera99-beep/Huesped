@@ -190,7 +190,7 @@ function buildBasement(FN) {
   const ceil = (a, b, c, d) => { box(M.bsCeil, a, b, yc, yc + 0.02, c, d, { faces: '-y' }); collider(a, b, yc, yc + 0.02, c, d, { move: false }); };
   ceil(X0, X1, Z0, SZ0); ceil(X0, SX0, SZ0, Z1); ceil(SX1, X1, SZ0, Z1); ceil(SX0, SX1, -4.15, Z1);
   // muros perimetrales
-  const pw = (run, c, a, b, f) => wall(run, c, a, b, y, [], M.bsWall, { faces: f });
+  const pw = (run, c, a, b, f) => wall(run, c, a, b, y, [], M.bsWall, { faces: f, h: 2.75 });
   pw('x', Z0 - 0.075, X0 - 0.15, X1 + 0.15, '+z'); pw('x', Z1 + 0.075, X0 - 0.15, X1 + 0.15, '-z');
   pw('z', X0 - 0.075, Z0, Z1, '+x'); pw('z', X1 + 0.075, Z0, Z1, '-x');
   // ---- escalera de bajada (desde el Bajo A) ----
@@ -213,14 +213,14 @@ function buildBasement(FN) {
   const BX0 = -10.3, BX1 = -0.6, BZ0 = SZ0, BZ1 = 2.3, BZM = -3.05;
   const dn = { N2: -6.375, N3: -4.05, N4: -1.75 }, ds = { S1: -9.075, S2: -6.625, S3: -4.175, S4: -1.775 };
   const hole = (c) => ({ a: c - 0.475, b: c + 0.475, top: 2.1 });
-  wall('x', BZ0 - 0.075, BX0, BX1, y, [{ a: SX0, b: SX1, top: 2.75 }, hole(dn.N2), hole(dn.N3), hole(dn.N4)], M.brick);
-  wall('x', BZ1 + 0.075, BX0, BX1, y, [hole(ds.S1), hole(ds.S2), hole(ds.S3), hole(ds.S4)], M.brick);
-  wall('z', BX0 - 0.075, BZ0, BZ1 + 0.15, y, [], M.brick);
-  wall('z', BX1 + 0.075, BZ0, BZ1 + 0.15, y, [], M.brick);
-  wall('x', BZM, BX0, BX1, y, [], M.brick);
-  wall('z', -7.625, -4.15, BZM, y, [], M.brick);
-  for (const x of [-5.2, -2.9]) wall('z', x, BZ0, BZM, y, [], M.brick);
-  for (const x of [-7.85, -5.4, -2.95]) wall('z', x, BZM, BZ1, y, [], M.brick);
+  wall('x', BZ0 - 0.075, BX0, BX1, y, [{ a: SX0, b: SX1, top: 2.75 }, hole(dn.N2), hole(dn.N3), hole(dn.N4)], M.brick, { h: 2.75 });
+  wall('x', BZ1 + 0.075, BX0, BX1, y, [hole(ds.S1), hole(ds.S2), hole(ds.S3), hole(ds.S4)], M.brick, { h: 2.75 });
+  wall('z', BX0 - 0.075, BZ0, BZ1 + 0.15, y, [], M.brick, { h: 2.75 });
+  wall('z', BX1 + 0.075, BZ0, BZ1 + 0.15, y, [], M.brick, { h: 2.75 });
+  wall('x', BZM, BX0, BX1, y, [], M.brick, { h: 2.75 });
+  wall('z', -7.625, -4.15, BZM, y, [], M.brick, { h: 2.75 });
+  for (const x of [-5.2, -2.9]) wall('z', x, BZ0, BZM, y, [], M.brick, { h: 2.75 });
+  for (const x of [-7.85, -5.4, -2.95]) wall('z', x, BZM, BZ1, y, [], M.brick, { h: 2.75 });
   // suelos de los trasteros abiertos y nodos
   const cn = {};
   const corr = (x, z, tag) => node(x, y, z, -1, tag || 'c');
@@ -292,7 +292,7 @@ function buildBasement(FN) {
   interact(new V3(-9.085, y + 1.45, BZM + 0.2), 1.5, () => ITEMS.casa ? null : 'Coger la llave', () => GAME.takeHouseKey());
   noteObj('trastero', -8.12, y + 0.45, -2.6, `<p><b>MOROSOS — DERRAMA DEL ASCENSOR</b></p><p>2ºA ......... NO<br>4ºD ......... NO<br>5ºC ......... NO<br>6ºB ......... NO</p><p>Les quito los fusibles. Y si siguen sin pagar, les quito otra cosa.</p><p class="close">— R.</p>`);
   // ---- cuarto de calderas ----
-  wall('z', 1.075, Z0, Z1, y, [{ a: -1.475, b: -0.525, top: 2.1 }], M.bsWall);
+  wall('z', 1.075, Z0, Z1, y, [{ a: -1.475, b: -0.525, top: 2.1 }], M.bsWall, { h: 2.75 });
   const cd = makeDoor('z', 1.075, -1.0, y, { mat: M.metalDoor, locked: false, openDir: 1 });
   box(M.signCal, 1.0, 1.0, y + 2.15, y + 2.4, -1.25, -0.75, { faces: '-x', fit: [0, 0, 1, 1] });
   const bn = node(2.3, y, -1.0, -1, 'room'); link(E[2], bn, cd); XW.bsZone.push(bn);
@@ -387,11 +387,11 @@ function buildRoof() {
   // pretil
   const par = (x0, x1, z0, z1) => { box(M.roofWall, x0, x1, y, y + py, z0, z1); box(M.marble, x0 - 0.02, x1 + 0.02, y + py, y + py + 0.04, z0 - 0.02, z1 + 0.02); collider(x0, x1, y, y + py, z0, z1); };
   par(-12.15, 3.85, 3.95, 4.15);
-  par(-12.15, -11.95, -10.1, -3.05); par(-12.15, -11.95, -2.05, 4.15);         // hueco con la escalerilla (z -3.05..-2.05)
+  par(-12.15, -11.95, -10.1, -8.0); par(-12.15, -11.95, -7.0, 4.15);         // hueco con el tablón (z -8..-7)
   par(-12.15, 8.15, -10.1, -9.9);
   par(7.95, 8.15, -9.9, -4.15);
   // fachada exterior de nuestra medianera por encima del tejado de al lado
-  box(M.roofWall, -12.3, -12.15, 19.2, y + py, -10.1, 4.15, { faces: '-x' });
+  box(M.facade, -12.3, -12.15, -0.15, y + py, -10.1, 4.15, { faces: '-x', tile: 4 });
   // forro exterior de la caseta de la escalera
   box(M.roofWall, 3.83, 3.85, y, y + H, -4.15, 4.15, { faces: '-x' });
   box(M.roofWall, 3.85, 5.5, y, y + H, -4.17, -4.15, { faces: '-z' }); box(M.roofWall, 6.5, 8.15, y, y + H, -4.17, -4.15, { faces: '-z' }); box(M.roofWall, 5.5, 6.5, y + 2.05, y + H, -4.17, -4.15, { faces: '-z' });
@@ -433,33 +433,36 @@ function buildRoof() {
     }
   }
   // luz de luna y resplandor de la ciudad
-  addLight(-6, y + 6, -2, 0x5a6c9c, 22, { i: 0.55, band: [y - 0.3, y + 8], group: 'misc' });
-  addLight(3, y + 5, -8, 0x485880, 14, { i: 0.4, band: [y - 0.3, y + 8], group: 'misc' });
-  // ---- tejado del edificio de al lado (1,4 m más bajo) ----
-  const ny = 19.6;
-  const nfac = ps1Mat(facadeTex(203, { floors: 6, cols: 8, brick: [62, 42, 32] }), { emissive: 0xffffff, fogK: 0.22, tile: 15 });
-  box(nfac, -30, -12.3, -0.15, ny, 4.0, 4.15, { faces: '+z' });
-  box(M.roofTile, -30, -12.3, ny - 0.4, ny, -6.0, 4.15, { faces: '+y' }); floorRect(-30, -12.3, -6.0, 4.15, ny, 'stone');
+  addLight(-6, y + 6, -2, 0x5a6c9c, 22, { i: 0.55, band: [y - 0.03, y + 8], group: 'misc' });
+  addLight(3, y + 5, -8, 0x485880, 14, { i: 0.4, band: [y - 0.03, y + 8], group: 'misc' });
+  // ---- edificio de al lado, al otro lado de un patio de luces de 3 m (tejado 1,4 m más bajo) ----
+  const ny = 19.6, NX = -15.2;
+  const nfac = ps1Mat(facadeTex(203, { floors: 5, cols: 8, brick: [62, 42, 32] }), { emissive: 0xffffff, fogK: 0.22, tile: 15 });
+  const nfac2 = ps1Mat(facadeTex(207, { floors: 5, cols: 6, brick: [70, 50, 38] }), { emissive: 0xffffff, fogK: 0.22, tile: 15 });
+  box(nfac, -30, NX, -0.15, ny, 4.0, 4.15, { faces: '+z' });
+  box(nfac2, NX, NX + 0.15, -0.15, ny, -10.1, 4.15, { faces: '+x' });
+  box(M.roofWall, -30, NX + 0.15, -0.15, ny, -10.25, -10.1, { faces: '-z' });
+  box(M.roofTile, -30, NX, ny - 0.4, ny, -10.1, 4.15, { faces: '+y' }); floorRect(-30, NX, -10.1, 4.15, ny, 'stone');
   const npar = (x0, x1, z0, z1) => { box(M.roofWall, x0, x1, ny, ny + 1.0, z0, z1); collider(x0, x1, ny, ny + 1.0, z0, z1); };
-  npar(-30, -12.3, 3.95, 4.15); npar(-30, -12.3, -6.0, -5.8); npar(-30, -29.8, -6, 4.15);
-  collider(-12.3, -12.15, ny - 0.5, y + 1.5, -6, -3.05); collider(-12.3, -12.15, ny - 0.5, y + 1.5, -2.05, 4.15);   // nuestra fachada (salvo la escalerilla)
-  // escalerilla de hierro para bajar
-  floorRamp(-13.1, -11.95, -3.0, -2.1, 'x', -11.95, y, -13.1, ny, 'stairs');
-  for (let i = 0; i < 4; i++) { const x = -12.05 - i * 0.28; box(M.metal, x - 0.12, x, ny + 1.4 - i * 0.35 - 0.04, ny + 1.4 - i * 0.35, -3.0, -2.1); }
-  for (const z of [-3.02, -2.08]) { const r = boxMesh(M.metal, -0.02, 0.02, 0, 1.6, -0.02, 0.02); r.position.set(-12.0, ny, z); r.rotation.z = -0.62; scene.add(r); }
-  // su caseta, con la puerta abierta y luz dentro
-  const sx0 = -20.5, sx1 = -17.4, sz0 = -4.0, sz1 = -0.6, sh2 = 2.6;
+  npar(-30, NX, 3.95, 4.15); npar(-30, NX, -10.1, -9.9); npar(-30, -29.8, -10.1, 4.15);
+  npar(NX - 0.2, NX, -9.9, -7.95); npar(NX - 0.2, NX, -7.05, 3.95);
+  // el tablón sobre el patio (con barandillas invisibles para no caerse)
+  const plank = boxMesh(ps1Mat(T.woodPlain, { tile: 0.6, color: 0x8a7050 }), -1.82, 1.82, -0.03, 0.03, -0.32, 0.32);
+  plank.position.set(-13.6, (y + ny) / 2 - 0.02, -7.5); plank.rotation.z = Math.atan2(y - ny, -11.95 - NX - 0.1); scene.add(plank);
+  floorRamp(NX - 0.1, -11.95, -7.82, -7.18, 'x', -11.95, y, NX - 0.1, ny, 'wood');
+  collider(NX - 0.1, -11.95, ny - 2, y + 3, -7.95, -7.82, { los: false }); collider(NX - 0.1, -11.95, ny - 2, y + 3, -7.18, -7.05, { los: false });
+  // su caseta, con la puerta abierta y luz dentro (puerta hacia el tablón)
+  const sx0 = -21.0, sx1 = -17.9, sz0 = -9.3, sz1 = -5.7, sh2 = 2.6, dz0 = -7.95, dz1 = -7.05;
   const nw = ps1Mat(damp(12, '#9a8f80'), { tile: 1.2 });
-  box(nw, sx0, sx1, ny, ny + sh2, sz0, sz0 + 0.12); box(nw, sx0, sx1, ny, ny + sh2, sz1 - 0.12, sz1); box(nw, sx0, sx0 + 0.12, ny, ny + sh2, sz0, sz1);
-  box(nw, sx1 - 0.12, sx1, ny, ny + sh2, sz0, -2.75); box(nw, sx1 - 0.12, sx1, ny, ny + sh2, -1.85, sz1); box(nw, sx1 - 0.12, sx1, ny + 2.05, ny + sh2, -2.75, -1.85);
+  const kb = (a, b, c, d, e, f) => { box(nw, a, b, c, d, e, f); collider(a, b, c, d, e, f); };
+  kb(sx0, sx1, ny, ny + sh2, sz0, sz0 + 0.12); kb(sx0, sx1, ny, ny + sh2, sz1 - 0.12, sz1); kb(sx0, sx0 + 0.12, ny, ny + sh2, sz0, sz1);
+  kb(sx1 - 0.12, sx1, ny, ny + sh2, sz0, dz0); kb(sx1 - 0.12, sx1, ny, ny + sh2, dz1, sz1); box(nw, sx1 - 0.12, sx1, ny + 2.05, ny + sh2, dz0, dz1);
   box(nw, sx0, sx1, ny + sh2, ny + sh2 + 0.1, sz0, sz1);
-  collider(sx0, sx1, ny, ny + sh2, sz0, sz0 + 0.12); collider(sx0, sx1, ny, ny + sh2, sz1 - 0.12, sz1); collider(sx0, sx0 + 0.12, ny, ny + sh2, sz0, sz1);
-  collider(sx1 - 0.12, sx1, ny, ny + sh2, sz0, -2.75); collider(sx1 - 0.12, sx1, ny, ny + sh2, -1.85, sz1);
   box(M.warm, sx0 + 0.13, sx1 - 0.13, ny + 0.01, ny + 0.02, sz0 + 0.13, sz1 - 0.13, { faces: '+y' });
-  const nd = boxMesh(M.metalDoor, 0, 0.9, 0, 2.05, -0.035, 0.035, { fit: [0, 0, 1, 1] }); nd.position.set(sx1, ny, -1.85); nd.rotation.y = -1.9; scene.add(nd);
-  addLight(sx1 - 0.6, ny + 1.6, -2.3, 0xffc070, 7.5, { i: 1.4, band: [ny - 0.3, ny + 3], group: 'misc', flick: 0.06 });
-  addLight(sx1 + 1.2, ny + 1.0, -2.3, 0xffb060, 4.5, { i: 0.8, band: [ny - 0.3, ny + 3], group: 'misc' });
-  XW.exitBox = { x0: sx0 + 0.2, x1: sx1 - 0.1, z0: -2.75, z1: -1.85, y: ny };
+  const nd = boxMesh(M.metalDoor, 0, 0.9, 0, 2.05, -0.035, 0.035, { fit: [0, 0, 1, 1] }); nd.position.set(sx1, ny, dz1); nd.rotation.y = -1.9; scene.add(nd);
+  addLight(sx1 - 0.6, ny + 1.6, -7.5, 0xffc070, 7.5, { i: 1.4, band: [ny - 0.03, ny + 3], group: 'misc', flick: 0.06 });
+  addLight(sx1 + 1.2, ny + 1.0, -7.5, 0xffb060, 4.5, { i: 0.8, band: [ny - 0.03, ny + 3], group: 'misc' });
+  XW.exitBox = { x0: sx0 + 0.2, x1: sx1 - 0.1, z0: dz0, z1: dz1, y: ny };
 }
 // nodos de la azotea: se crean al llegar arriba (antes, la portera no debe ir allí)
 function buildRoofNodes() {
