@@ -324,11 +324,11 @@ const SFX = {
     for (const d of [0, 0.16]) { const o = SND.ctx.createOscillator(); o.frequency.setValueAtTime(58, t + d); o.frequency.exponentialRampToValueAtTime(38, t + d + 0.12); const g = gainNode(0); envAD(g, t + d, 0.01, 0.14, d ? 0.6 : 1); o.connect(g); g.connect(out.input); o.start(t + d); o.stop(t + d + 0.2); }
   },
   // sonidos del edificio: cada pocos segundos, algo incómodo en algún sitio
-  distant(intense) {
+  distant(intense, force) {
     if (!SND.ctx) return;
     const ctx = SND.ctx, t = now();
-    const kinds = intense ? [0, 1, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 5, 10] : [0, 1, 2, 3, 4, 6, 7, 9, 11, 12];
-    const kind = kinds[Math.floor(Math.random() * kinds.length)];
+    const kinds = intense ? [0, 1, 3, 4, 5, 6, 7, 8, 10, 12, 5, 10] : [0, 1, 2, 3, 4, 6, 7, 12];
+    const kind = force !== undefined ? force : kinds[Math.floor(Math.random() * kinds.length)];
     const above = new V3(rnd(-8, 4), SND.listenerY + H * (Math.random() < 0.6 ? 1 : -1), rnd(-6, 3));
     const p = new V3(rnd(-6, 6), SND.listenerY + rnd(-7, 7), rnd(-8, 4));
     const cam = (typeof camera !== 'undefined') ? camera : null;
