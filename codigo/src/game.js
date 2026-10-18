@@ -14,6 +14,7 @@ const P = { pos: new V3(-9, 0, 2.4), vel: new V3(), yaw: 0, pitch: 0, eyeH: 1.62
 const KEYS = {};
 const BREATH_ON = false;
 let MODE = 'menu';
+const AMBIENT_SFX = false;
 const ST = { phase: 0, fuses: {}, fuseCount: 0, panelSeen: false, frontTried: false, pizzaLeft: false, noteRead: false, knocked: false,
   checkpoint: null, deaths: 0, chases: 0, playT: 0, fear: 0, hbT: 0, distantT: 14, whisperT: 25, knockT: 40, stareArmed: false, stareT: 0,
   elevT: -1, mirrorDone: false, best: null, subT: 0, killT: 0, killKind: '', tvLoop: null, lostLines: 0 };
@@ -477,8 +478,9 @@ function updateStory(dt) {
   // el ascensor se mueve sin luz
   if (ST.elevT > 0) { ST.elevT -= dt; if (ST.elevT <= 0) { SFX.elevator(new V3(2.5, pf * H + 1.5, -5)); setTimeout(() => sub('NICO: ¿El ascensor? ...Si no hay luz.'), 2500); } }
   // sonidos del edificio
-  ST.distantT -= dt; if (ST.distantT < 0) { const intense = ST.pizzaLeft; ST.distantT = intense ? rnd(5, 12) : rnd(9, 20); SFX.distant(intense); }
-  if (ST.phase === 1) {
+  // sonidos ambiente sintetizados: desactivados hasta tener las grabaciones nuevas aprobadas
+  if (AMBIENT_SFX) ST.distantT -= dt; if (ST.distantT < 0) { const intense = ST.pizzaLeft; ST.distantT = intense ? rnd(5, 12) : rnd(9, 20); SFX.distant(intense); }
+  if (AMBIENT_SFX && ST.phase === 1) {
     ST.knockT -= dt;
     if (ST.knockT < 0) {
       ST.knockT = rnd(35, 70);
