@@ -81,6 +81,7 @@ function buildPortera() {
 
 function porteraActivate() {
   if (!S.voice) S.voice = makeVoice();
+  if (S.voice && typeof ST !== 'undefined' && ST.pizzaLeft) S.voice.setLisa(true);
   S.g.visible = true;
 }
 function setPorteraPos(p) { S.pos.copy(p); S.g.position.copy(p); S.cur = nearestNode(p, false).id; S.path = []; }
@@ -309,8 +310,9 @@ function porteraUpdate(dt) {
     S.stepAcc = 0; S.stepN++;
     const fp = S.pos.clone().add(new V3(0, 0.1, 0));
     const onStairs = groundAt(S.pos.x, S.pos.z, S.pos.y + 0.2).surf === 'stairs';
-    if (S.state === 'chase') { SFX.step(fp, 'stone', 1.5, true, 0.85); if (S.stepN % 2) SFX.thump(fp, 0.5, 60); }
-    else { SFX.step(fp, onStairs ? 'stairs' : 'stone', 1.05, false, 0.82); if (S.stepN % 2) SFX.shuffle(fp, 0.7); }
+    const sv = (typeof ST !== 'undefined' && ST.pizzaLeft) ? 1.35 : 1;
+    if (S.state === 'chase') { SFX.step(fp, 'stone', 1.5 * sv, true, 0.85); if (S.stepN % 2) SFX.thump(fp, 0.5 * sv, 60); }
+    else { SFX.step(fp, onStairs ? 'stairs' : 'stone', 1.05 * sv, false, 0.82); if (S.stepN % 2) SFX.shuffle(fp, 0.7 * sv); }
   }
   S.keysT -= dt; if (S.keysT < 0) { S.keysT = rnd(5, 12); SFX.keys(porteraEye().add(new V3(0, -1.0, 0)), S.state === 'chase' ? 0.9 : 0.6); }
   animPortera(dt); voiceUpdate(dt);
@@ -318,6 +320,7 @@ function porteraUpdate(dt) {
 function voiceUpdate(dt) {
   if (!S.voice) return;
   S.voice.setPos(porteraEye());
-  if (S.state === 'stare' || S.state === 'dormant') S.voice.setMode('off');
+  if (S.state === 'stare' || S.state === 'dormant' || S.state === 'rush') S.voice.setMode('off');
+  else if (S.voice.lisa && S.voice.mode === 'off' && S.state !== 'kill') S.voice.setMode(S.state === 'chase' ? 'chase' : (S.state === 'investigate' || S.state === 'search') ? 'near' : 'hum');
   S.voice.update(dt);
 }

@@ -433,6 +433,23 @@ const SFX = {
     const w = nsrc('brown'); const wb = filt('bandpass', 260, 1.2); const wg = gainNode(0); envAD(wg, t, 0.001, 0.12, 1.2); w.connect(wb); wb.connect(wg); wg.connect(out.input); w.start(t, Math.random(), 0.2);
     for (let k = 0; k < 5; k++) { const tk = t + 0.01 + k * rnd(0.018, 0.035); const r = nsrc('white'); const rb = filt('bandpass', rnd(2200, 4200), 6); const rg = gainNode(0); envAD(rg, tk, 0.0005, 0.02, 0.35 / (k + 1)); r.connect(rb); rb.connect(rg); rg.connect(out.input); r.start(tk, Math.random(), 0.05); }
   },
+  // grito agudísimo como el de Lisa: arranca en ~1,2 kHz, salta a ~2,1 y sube a 2,5 kHz, y se corta cayendo
+  lisaScream(pos, vol = 1) {
+    if (!SND.ctx) return; const ctx = SND.ctx, t = now() + 0.01; const out = spatial(pos, { vol: vol * 3.0, rev: 0.5, ref: 5, roll: 0.7 });
+    const o = ctx.createOscillator(); o.type = 'triangle';
+    o.frequency.setValueAtTime(1200, t); o.frequency.exponentialRampToValueAtTime(1550, t + 0.2); o.frequency.setValueAtTime(2100, t + 0.22);
+    o.frequency.linearRampToValueAtTime(2500, t + 0.9); o.frequency.linearRampToValueAtTime(2350, t + 1.15); o.frequency.exponentialRampToValueAtTime(1300, t + 1.32);
+    const vib = ctx.createOscillator(); vib.frequency.value = 5.5; const vg = gainNode(22); vib.connect(vg); vg.connect(o.frequency);
+    const j = nsrc('white'); const jl = filt('lowpass', 40); const jg = gainNode(30); j.connect(jl); jl.connect(jg); jg.connect(o.frequency);
+    const h2 = ctx.createOscillator(); h2.frequency.setValueAtTime(2400, t); h2.frequency.exponentialRampToValueAtTime(3100, t + 0.2); h2.frequency.setValueAtTime(4200, t + 0.22); h2.frequency.linearRampToValueAtTime(5000, t + 0.9); h2.frequency.linearRampToValueAtTime(4700, t + 1.15); h2.frequency.exponentialRampToValueAtTime(2600, t + 1.32);
+    const h2g = gainNode(0.12);
+    const g = gainNode(0); g.gain.setValueAtTime(0.0001, t); g.gain.linearRampToValueAtTime(0.7, t + 0.03); g.gain.setValueAtTime(0.7, t + 0.19); g.gain.linearRampToValueAtTime(0.35, t + 0.215); g.gain.linearRampToValueAtTime(1.0, t + 0.26); g.gain.setValueAtTime(1.0, t + 1.12); g.gain.exponentialRampToValueAtTime(0.0001, t + 1.36);
+    const lp = filt('lowpass', 5200, 0.7);
+    o.connect(g); h2.connect(h2g); h2g.connect(g); g.connect(lp); lp.connect(out.input);
+    const n = nsrc('white'); const nb = filt('bandpass', 3200, 0.8); const ng = gainNode(0); ng.gain.setValueAtTime(0.0001, t); ng.gain.linearRampToValueAtTime(0.18, t + 0.25); ng.gain.setValueAtTime(0.18, t + 1.1); ng.gain.linearRampToValueAtTime(0.0001, t + 1.36);
+    n.connect(nb); nb.connect(ng); ng.connect(out.input);
+    for (const x of [o, h2, vib]) { x.start(t); x.stop(t + 1.4); } j.start(t, Math.random(), 1.4); n.start(t, Math.random(), 1.4);
+  },
   // botón de la luz de la escalera: clic al pulsar y al soltar
   button(pos, vol = 0.6) {
     if (!SND.ctx) return; const t = now(); const out = pos ? spatial(pos, { vol, rev: 0.15 }) : flat(vol);
@@ -603,16 +620,60 @@ function makeVoice() {
   sp.gain.gain.value = 1;
   const melody = [0, 3, 2, 0, -1, 0, null, 3, 5, 7, 5, 3, 2, 0, null, -2, -1, 0, 2, 0, -1, -4, -5, null];
   const durs = [.6, .6, .4, .9, .5, 1.3, 1.2, .5, .5, .9, .4, .4, .5, 1.4, 1.5, .5, .5, .5, .7, .5, .6, .8, 1.6, 2.4];
+  const lisaOut = gainNode(1.8); lisaOut.connect(sp.input);
   return {
-    sp, o, hum, breath: bg, growl: gg, mode: 'off', ni: 0, nt: 0,
+    sp, o, hum, breath: bg, growl: gg, mode: 'off', ni: 0, nt: 0, lisa: false, lt: 1, lisaOut,
     setPos(p) { setPannerPos(sp.panner, p); sp.occ.frequency.setTargetAtTime(occlusionFreq(p), now(), 0.1); },
+    // tras dejar la pizza deja de tararear: llora, gime y se ríe a la vez (como Lisa en P.T.), y se oye desde lejos
+    setLisa(on) {
+      if (this.lisa === on) return; this.lisa = on; const m = this.mode; this.mode = '';
+      sp.panner.refDistance = on ? 2.2 : 1.2; sp.panner.rolloffFactor = on ? 1.0 : 1.4; this.setMode(m);
+    },
     setMode(m) {
       if (m === this.mode) return; this.mode = m; const t = now();
-      this.hum.gain.setTargetAtTime(m === 'hum' ? 0.32 : 0, t, 0.15);
-      this.breath.gain.setTargetAtTime(m === 'chase' ? 0.55 : m === 'near' ? 0.15 : 0, t, 0.1);
-      this.growl.gain.setTargetAtTime(m === 'chase' ? 0.12 : 0, t, 0.2);
+      this.hum.gain.setTargetAtTime(m === 'hum' && !this.lisa ? 0.32 : 0, t, 0.15);
+      this.breath.gain.setTargetAtTime(m === 'chase' ? (this.lisa ? 0.2 : 0.55) : m === 'near' && !this.lisa ? 0.15 : 0, t, 0.1);
+      this.growl.gain.setTargetAtTime(m === 'chase' && !this.lisa ? 0.12 : 0, t, 0.2);
+      if (this.lisa) this.lt = Math.min(this.lt, 0.4);
+    },
+    // una sílaba de voz aguda y quebrada: tono que se desliza, temblor y aire
+    syl(t0, d, f0, f1, amp, breath, buzzy) {
+      const ctx = SND.ctx, o = ctx.createOscillator(); o.type = buzzy ? 'sawtooth' : 'triangle';
+      o.frequency.setValueAtTime(f0, t0); o.frequency.linearRampToValueAtTime(f1, t0 + d);
+      const j = nsrc('white'); const jl = filt('lowpass', 28); const jg = gainNode(f0 * 0.03); j.connect(jl); jl.connect(jg); jg.connect(o.frequency);
+      const h2 = ctx.createOscillator(); h2.frequency.setValueAtTime(f0 * 2, t0); h2.frequency.linearRampToValueAtTime(f1 * 2, t0 + d); const h2g = gainNode(0.14);
+      const bp = filt('bandpass', buzzy ? 1400 : 1300, buzzy ? 2.5 : 1.1); const g = gainNode(0);
+      g.gain.setValueAtTime(0.0001, t0); g.gain.linearRampToValueAtTime(amp, t0 + Math.min(0.04, d * 0.3)); g.gain.setValueAtTime(amp * 0.8, t0 + d * 0.7); g.gain.linearRampToValueAtTime(0.0001, t0 + d);
+      o.connect(bp); h2.connect(h2g); h2g.connect(bp); bp.connect(g); g.connect(this.lisaOut);
+      const n = nsrc('pink'); const nb = filt('bandpass', 2300, 1); const ng = gainNode(0); envAD(ng, t0, 0.02, d, amp * breath); n.connect(nb); nb.connect(ng); ng.connect(this.lisaOut);
+      o.start(t0); o.stop(t0 + d + 0.02); h2.start(t0); h2.stop(t0 + d + 0.02); j.start(t0, Math.random(), d + 0.05); n.start(t0, Math.random(), d + 0.05);
+    },
+    phrase(kind, k) {
+      let t = now() + 0.02;
+      if (kind === 'sob') {            // sollozo: sílabas cortas que caen y una toma de aire
+        const n = 3 + Math.floor(Math.random() * 4);
+        for (let i = 0; i < n; i++) { const d = rnd(0.12, 0.26), f = rnd(1300, 1560) - i * 40; this.syl(t, d, f, f * rnd(0.72, 0.85), k * (1 - i * 0.1), 0.5); t += d + rnd(0.07, 0.17); }
+        const n2 = nsrc('pink'); const nb = filt('bandpass', 1800, 1.5); const ng = gainNode(0); envAD(ng, t, 0.06, 0.2, k * 0.45); n2.connect(nb); nb.connect(ng); ng.connect(this.lisaOut); n2.start(t, Math.random(), 0.3); t += 0.3;
+      } else if (kind === 'wail') {    // gemido largo que sube y se quiebra
+        const d = rnd(0.7, 1.2), f = rnd(1000, 1150); this.syl(t, d * 0.6, f, f * 1.45, k, 0.35); this.syl(t + d * 0.6, d * 0.4, f * 1.45, f * 0.9, k * 0.8, 0.5); t += d;
+      } else if (kind === 'laugh') {   // risa entrecortada, medio llanto
+        const n = 4 + Math.floor(Math.random() * 4);
+        for (let i = 0; i < n; i++) { const d = rnd(0.08, 0.13), f = rnd(1250, 1450) - i * 25; this.syl(t, d, f, f * 0.92, k * (0.9 - i * 0.06), 0.9, true); t += d + rnd(0.05, 0.08); }
+      } else {                          // gimoteo muy agudo
+        for (let i = 0; i < 2 + Math.floor(Math.random() * 2); i++) { const d = rnd(0.1, 0.18), f = rnd(1500, 1700); this.syl(t, d, f, f * 1.08, k * 0.6, 0.4); t += d + rnd(0.1, 0.2); }
+      }
+      return t - now();
     },
     update(dt) {
+      if (this.lisa) {
+        if (this.mode === 'off' || !this.mode) return;
+        this.lt -= dt; if (this.lt > 0) return;
+        const chase = this.mode === 'chase', r = Math.random();
+        const kind = chase ? (r < 0.45 ? 'laugh' : r < 0.8 ? 'sob' : 'wail') : (r < 0.45 ? 'sob' : r < 0.7 ? 'wail' : r < 0.85 ? 'whimper' : 'laugh');
+        const len = this.phrase(kind, chase ? 1.0 : 0.75);
+        this.lt = len + (chase ? rnd(0.15, 0.6) : rnd(0.8, 2.8));
+        return;
+      }
       if (this.mode !== 'hum') return;
       this.nt -= dt; if (this.nt > 0) return;
       const n = melody[this.ni % melody.length], d = durs[this.ni % durs.length]; this.ni++;
