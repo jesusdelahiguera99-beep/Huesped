@@ -325,7 +325,7 @@ const GAME = {
       if (S.headBone) ST.headQ0 = S.headBone.quaternion.clone();
       ST.limbQ0 = S.bones ? ['LeftArm', 'RightArm', 'Spine02'].filter(k => S.bones[k]).map(k => ({ b: S.bones[k], q: S.bones[k].quaternion.clone(), k })) : [];
     }
-    ST.killSide = (Math.random() < 0.5 ? -1 : 1) * 0.5; ST.killRoll = 0;
+    ST.killSide = -1.1; ST.killRoll = 0;   // entra siempre por la izquierda, desde abajo
     // un instante de silencio absoluto antes del golpe
     duckWorld(true, 0.012); setRiser(0, true); if (S.voice) S.voice.setMode('off');
     P.shake = 0; POST.tunnel.value = 0.5; ST.glOn = false; ST.glT = 0;
@@ -471,7 +471,7 @@ function placeKillPortera(dist) {
   S.yaw = Math.atan2(-fwd.x, -fwd.z);
 }
 // El susto (≈2 s): giro + silencio → se abalanza con el grito → parpadeos → negro y pitido
-const K_LUNGE = 0.16, K_HIT = 0.32, K_FL = K_HIT + 0.26, K_BLACK = K_HIT + 0.83, K_DEAD = K_HIT + 1.8;
+const K_LUNGE = 0.16, K_HIT = 0.29, K_FL = K_HIT + 0.26, K_BLACK = K_HIT + 0.83, K_DEAD = K_HIT + 1.8;
 function updateKill(dt) {
   const k = ST.killT += dt;
   // giro de cámara hacia ella (muy rápido) y mirada a su cara
@@ -515,7 +515,7 @@ function updateKill(dt) {
   POST.tunnel.value = k < K_BLACK ? 0.5 + Math.min(0.5, k) : 1;
   placeKillPortera(dist);
   // entra un poco desde un lado (como Lisa) y acaba justo delante
-  if (k > K_LUNGE) { const u = Math.min(1, (k - K_LUNGE) / (K_HIT - K_LUNGE)), off = ST.killSide * (1 - u) * (1 - u); S.pos.x += Math.cos(P.yaw) * off; S.pos.z -= Math.sin(P.yaw) * off; S.g.position.copy(S.pos); }
+  if (k > K_LUNGE) { const u = Math.min(1, (k - K_LUNGE) / (K_HIT - K_LUNGE)), off = ST.killSide * (1 - u) * (1 - u); S.pos.x += Math.cos(P.yaw) * off; S.pos.z -= Math.sin(P.yaw) * off; S.pos.y -= 0.35 * (1 - u) * (1 - u); S.g.position.copy(S.pos); }
   placeCamera(dt, P.eyeH);
   ST.killRoll *= Math.pow(0.02, dt); camera.rotation.z += ST.killRoll;
   POST.flash.value = Math.max(0, POST.flash.value - dt * 3);

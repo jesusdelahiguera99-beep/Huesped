@@ -558,7 +558,7 @@ const renderer = new THREE.WebGLRenderer({ canvas, antialias: false, powerPrefer
 renderer.setPixelRatio(1);
 renderer.setClearColor(0x000000, 1);
 const scene = new THREE.Scene();
-const camera = new THREE.PerspectiveCamera(72, 4 / 3, 0.05, 40);
+const camera = new THREE.PerspectiveCamera(72, 4 / 3, 0.05, 140);
 camera.rotation.order = 'YXZ';
 scene.add(camera);
 let RES_H = 480, rt = null;

@@ -458,7 +458,7 @@ function streetTex(seed, lamps, len) {
 function skyTex() {
   const c = document.createElement('canvas'); c.width = 64; c.height = 256; const g = c.getContext('2d');
   const gr = g.createLinearGradient(0, 256, 0, 0);
-  gr.addColorStop(0, '#2c1c12'); gr.addColorStop(0.18, '#22171a'); gr.addColorStop(0.4, '#0e0d16'); gr.addColorStop(1, '#030408');
+  gr.addColorStop(0, '#4a3324'); gr.addColorStop(0.2, '#3a2a26'); gr.addColorStop(0.3, '#262230'); gr.addColorStop(0.55, '#141522'); gr.addColorStop(1, '#06070c');
   g.fillStyle = gr; g.fillRect(0, 0, 64, 256);
   for (let i = 0; i < 6; i++) { g.fillStyle = 'rgba(90,60,40,.12)'; g.fillRect(0, 150 + Math.random() * 60, 64, 4 + Math.random() * 6); }
   const t = new THREE.CanvasTexture(c); t.wrapS = THREE.RepeatWrapping; return t;
@@ -479,13 +479,18 @@ function buildExterior() {
     }
   };
   // OESTE: calle lateral y bloque de enfrente (6 plantas)
-  box(fac(21, { floors: 5, cols: 8 }), -27, -26.6, -0.15, 18, -44, 3.9, { faces: '+x' });
-  box(roof, -40, -26.6, 18, 18.4, -44, 3.9, { faces: '+y+x' });
+  box(fac(21, { floors: 5, cols: 8 }), -27, -26.6, -0.15, 18, -44, 30, { faces: '+x' });
+  box(roof, -40, -26.6, 18, 18.4, -44, 30, { faces: '+y+x' });
   antennas(-34, -27.5, -40, 2, 18.4, 7, 5);
   box(ps1Mat(streetTex(3, [-30, -12, 2], 48), { emissive: 0xbbbbbb, fogK: FK, side: THREE.DoubleSide }), -26.6, -12.15, -0.2, -0.18, -44, 4.0, { faces: '+y', fit: [0, 0, 1, 1] });
   // ESTE: otro bloque más bajo (4 plantas) y más lejos
-  box(fac(77, { floors: 4, cols: 7, brick: [70, 52, 40] }), 23.6, 24, -0.15, 12, -44, 3.9, { faces: '-x' });
-  box(roof, 23.6, 40, 12, 12.4, -44, 3.9, { faces: '+y-x' });
+  box(fac(77, { floors: 4, cols: 7, brick: [70, 52, 40] }), 23.6, 24, -0.15, 12, -44, 30, { faces: '-x' });
+  box(roof, 23.6, 40, 12, 12.4, -44, 30, { faces: '+y-x' });
+  // la acera de enfrente sigue a los lados (para que no se vea el vacío en diagonal)
+  box(fac(91, { floors: 5, cols: 8, brick: [62, 40, 30] }), 12, 23.6, -0.15, 15, 16.4, 16.8, { faces: '-z' });
+  box(fac(92, { floors: 5, cols: 8, brick: [66, 46, 34] }), -27, -24, -0.15, 15, 16.4, 16.8, { faces: '-z' });
+  box(roof, 12, 23.6, 15, 15.3, 16.4, 30, { faces: '+y-z' });
+  box(ps1Mat(T.concrete, { color: 0x1c1b1a, emissive: 0x1a1a1a, fogK: FK, tile: 4 }), -60, 60, -0.27, -0.25, -60, 60, { faces: '+y' });
   antennas(25, 34, -40, 2, 12.4, 6, 9);
   box(ps1Mat(streetTex(8, [-26, -6], 48), { emissive: 0xbbbbbb, fogK: FK }), 8.15, 23.6, -0.2, -0.18, -44, 4.0, { faces: '+y', fit: [1, 0, 0, 1] });
   // NORTE (patio de manzana detrás del 6ºB): bloque alto con una figura en una ventana
