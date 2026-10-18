@@ -663,7 +663,7 @@ function buildBuilding() {
     // claridad azulada de la calle por la ventana del fondo
     if (f > 0) addLight(-11.5, y + 1.6, -3, 0x56689a, 5.5, { i: 1.05, band, group: 'moon', floor: f });
     // ascensor
-    const elevOpen = f === 3;
+    const elevOpen = false;   // todas las plantas con las puertas del ascensor cerradas (antes el 3º estaba abierto)
     if (!elevOpen) box(M.elev, 2.0, 3.0, y, y + 2.1, -4.12, -4.04, { faces: '+z', fit: [0, 0, 1, 1] });
     else {
       box(M.elev, 2.0, 2.28, y, y + 2.1, -4.12, -4.04, { faces: '+z', fit: [0, 0, 0.28, 1] });
