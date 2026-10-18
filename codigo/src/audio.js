@@ -327,7 +327,7 @@ const SFX = {
   distant(intense) {
     if (!SND.ctx) return;
     const ctx = SND.ctx, t = now();
-    const kinds = intense ? [0, 1, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 13, 5, 10] : [0, 1, 2, 3, 4, 6, 7, 9, 11, 12, 13];
+    const kinds = intense ? [0, 1, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 5, 10] : [0, 1, 2, 3, 4, 6, 7, 9, 11, 12];
     const kind = kinds[Math.floor(Math.random() * kinds.length)];
     const above = new V3(rnd(-8, 4), SND.listenerY + H * (Math.random() < 0.6 ? 1 : -1), rnd(-6, 3));
     const p = new V3(rnd(-6, 6), SND.listenerY + rnd(-7, 7), rnd(-8, 4));

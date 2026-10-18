@@ -281,7 +281,7 @@ const GAME = {
   table6BText() { if (!ST.knocked) return null; if (!ST.pizzaLeft) return 'Dejar la pizza'; if (!ST.noteRead) return 'Leer la nota'; return null; },
   useTable6B() {
     if (!ST.pizzaLeft) {
-      ST.pizzaLeft = true; if (S.voice) S.voice.setLisa(true); if (pizzaVM) { camera.remove(pizzaVM); pizzaVM = null; }
+      ST.pizzaLeft = true; if (pizzaVM) { camera.remove(pizzaVM); pizzaVM = null; }
       const tp = WORLD.table6B;
       pizzaTable = boxMesh(M.pizzaM, -0.18, 0.18, 0, 0.06, -0.18, 0.18, { fitFaces: { '+y': [0, 0, 1, 1] } }); pizzaTable.position.set(tp.x + 0.25, tp.y, tp.z); pizzaTable.rotation.y = 0.3; scene.add(pizzaTable);
       note6B = boxMesh(M.noteM, -0.11, 0.11, 0, 0.012, -0.15, 0.15, { fit: [0, 0, 1, 1] }); note6B.position.set(tp.x - 0.35, tp.y, tp.z + 0.05); note6B.rotation.y = -0.2; scene.add(note6B);
@@ -419,7 +419,7 @@ function updateStory(dt) {
   // subiendo por primera vez: al llegar al 3º, un grito agudísimo detrás de la puerta del 3ºB (una sola vez, sin mover la cámara)
   if (!ST.floor3Done && ST.phase === 0 && !ST.pizzaLeft && P.pos.x > 3.6 && P.pos.y > 3 * H - 0.25 && P.pos.y < 3 * H + 1.2) {
     ST.floor3Done = true; const d = ROOMDOORS['3B'];
-    SFX.lisaScream(d.pos.clone().add(new V3(0, 0.4, 0)), 1); ST.fear = Math.max(ST.fear, 0.7);
+    SFX.lisaScream(d.pos.clone().add(new V3(0, 0.4, 0)), 1);   // sin tocar la tensión: ni temblor, ni zumbido
     setTimeout(() => sub('NICO: ...¿Qué ha sido eso? ...Sexto. Entrega la pizza y vete.'), 2600);
     d.lockedText = 'Silencio. Ni un ruido al otro lado. Ni respiración.';
   }

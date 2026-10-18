@@ -81,7 +81,6 @@ function buildPortera() {
 
 function porteraActivate() {
   if (!S.voice) S.voice = makeVoice();
-  if (S.voice && typeof ST !== 'undefined' && ST.pizzaLeft) S.voice.setLisa(true);
   S.g.visible = true;
 }
 function setPorteraPos(p) { S.pos.copy(p); S.g.position.copy(p); S.cur = nearestNode(p, false).id; S.path = []; }
