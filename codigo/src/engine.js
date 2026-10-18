@@ -682,6 +682,7 @@ function renderShadow() {
 }
 function renderFrame() {
   renderShadow();
+  renderMirrors();
   renderer.setRenderTarget(rt); renderer.render(scene, camera);
   renderer.setRenderTarget(null); renderer.render(postScene, postCam);
 }

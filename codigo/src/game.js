@@ -102,6 +102,7 @@ document.addEventListener('mouseup', () => { drag = null; });
 document.addEventListener('pointerlockchange', () => { if (!isLocked() && MODE === 'play' && !ST.ignoreUnlock) pauseGame(); ST.ignoreUnlock = false; });
 document.addEventListener('keydown', (e) => {
   KEYS[e.code] = true;
+  if (MODE === 'lock') { lockKey(e); return; }
   if (e.code === 'Escape') { if (MODE === 'play' && !isLocked()) pauseGame(); else if (MODE === 'pause') resumeGame(); else if (MODE === 'note') closeNote(); return; }
   if (e.repeat) return;
   if (e.code === 'KeyE' || e.code === 'Enter') {
@@ -258,6 +259,12 @@ const GAME = {
   },
   tryFrontDoor(d) {
     if (ST.phase === 0) { sub('NICO: Primero la pizza. El 6ºB.'); return true; }
+    if (ST.phase >= 2) {
+      SFX.click(d.pos.clone(), 0.6); makeNoise(d.pos, 3.5);
+      sub('La cerradura zumba... pero no abre. Por fuera alguien ha echado una cadena con candado.', 3.5);
+      if (!ST.elevCalled) setTimeout(elevArrive, 1800);
+      return true;
+    }
     if (ST.phase === 1) {
       SFX.click(d.pos.clone(), 0.6); makeNoise(d.pos, 3.5);
       sub('La cerradura es eléctrica. Sin luz no abre.');
@@ -356,7 +363,7 @@ function blackout() {
   setObjective('Sal del edificio. Baja al portal sin hacer ruido.');
   P.fl = true;
   // el edificio cambia
-  for (const k of ['2A', '4D', '5C']) { const d = ROOMDOORS[k]; d.locked = false; }   // abiertas pero CERRADAS: hay que encontrarlas
+  for (const k of ['2A', '5C']) { const d = ROOMDOORS[k]; d.locked = false; }   // abiertas pero CERRADAS: hay que encontrarlas (el 4ºD sigue con llave)
   WORLD.tvOn = true; WORLD.tvLight.on = true; ST.tvLoop = loopNoise(WORLD.tvPos, 'white', 2600, 0.6, 0.35);
   for (const fl of WORLD.candles) fl.visible = true; WORLD.candleLight.on = true;
   ST.stareArmed = true;
@@ -371,25 +378,21 @@ function powerOn() {
   WORLD.tvOn = false; WORLD.tvLight.on = false; if (ST.tvLoop) ST.tvLoop.stop();
   for (const fl of WORLD.candles) fl.visible = false; WORLD.candleLight.on = false;
   const fd = WORLD.frontDoor;
-  setTimeout(() => { SFX.buzzer(fd.pos.clone(), 2.2); fd.locked = false; setTimeout(() => fd.setOpen(true), 900); }, 1200);
-  // ella lo sabe
-  setTimeout(() => {
-    porteraActivate();
-    const n = WORLD.floorNodes[1].La; setPorteraPos(n.p);
-    SFX.scream(0.7);
-    startChase(); S.windup = 1.2; S.lastSeen.copy(P.pos); S.knowT = 14;
-  }, 2600);
+  setTimeout(() => SFX.buzzer(fd.pos.clone(), 2.2), 1200);
+  // ella se aparta un rato: el portal no abre (cadena) y el ascensor baja solo
+  if (S.state !== 'dormant') { teleportFar(3); S.state = 'patrol'; S.path = []; S.cooldown = 25; }
+  ST.elevAuto = 0;
   checkpoint();
 }
 function endGame() {
   MODE = 'end'; UI.hud.classList.remove('on'); UI.prompt.innerHTML = '';
   if (isLocked()) { ST.ignoreUnlock = true; document.exitPointerLock(); }
   const mins = Math.floor(ST.playT / 60), secs = Math.floor(ST.playT % 60);
-  UI.endTxt.innerHTML = `<p>Nico salió a la calle a las 01:${String(13 + mins).padStart(2, '0')}. No volvió a repartir en el Bloque 13.</p>
-  <p>Desde la acera vio una silueta en el portal. Alta. La cabeza torcida. No le siguió.</p>
-  <p>Todavía.</p>
+  UI.endTxt.innerHTML = `<p>Nico bajó los siete pisos del edificio de al lado a oscuras y salió a la calle a las ${String(1 + Math.floor((13 + mins) / 60)).padStart(2, '0')}:${String((13 + mins) % 60).padStart(2, '0')}. No volvió a repartir en el Bloque 13.</p>
+  <p>Desde la acera se veía la azotea. Junto al pretil, una silueta alta, con la cabeza torcida, tarareaba una copla.</p>
+  <p>Nadie se va de su casa sin pagar. Todavía le debe la vuelta.</p>
   <p style="color:#8a8378;font-size:20px">Tiempo: ${mins} min ${secs} s · Veces atrapado: ${ST.deaths} · Persecuciones: ${ST.chases}</p>
-  <p style="color:#a3121b">Capítulo 2: LA AZOTEA</p>`;
+  <p style="color:#a3121b">Capítulo 2: LA DERRAMA</p>`;
   UI.end.classList.add('on'); UI.fade.style.opacity = 0;
   setTension(0, false); setRiser(0, true); POST.tunnel.value = 0; POST.glitch.value = 0; if (S.voice) S.voice.setMode('off');
 }
@@ -404,9 +407,9 @@ function respawn() {
   const cp = ST.checkpoint || { pos: new V3(-9, 0, 2.4), yaw: 0 };
   P.pos.copy(cp.pos); P.yaw = cp.yaw; P.pitch = 0; P.vel.set(0, 0, 0); P.stam = 1; P.exhausted = false; P.hidden = null; P.crouch = false;
   S.parts.faceM.material = M.face; S.parts.strandF.visible = true;
-  if (ST.phase === 2) { const n = WORLD.floorNodes[3].La; setPorteraPos(n.p); startChase(); S.windup = 2.0; S.knowT = 14; }
+  if (respawnExtras()) { }
   else { teleportFar(2); S.state = 'patrol'; S.cooldown = 18; S.seeAcc = 0; }
-  S.voice && S.voice.setMode('hum');
+  S.voice && S.state !== 'dormant' && S.voice.setMode('hum');
   UI.fade.style.transition = 'none'; UI.fade.style.opacity = 1;
   requestAnimationFrame(() => { UI.fade.style.transition = 'opacity 1.2s'; UI.fade.style.opacity = 0; });
   MODE = 'play'; lockPointer();
@@ -462,20 +465,8 @@ function updateStory(dt) {
     POST.glitch.value = ST.rushHit > 0.66 ? 0.6 : 0;
     if (ST.rushHit <= 0) { POST.blackA.value = 0; POST.glitch.value = 0; }
   }
-  // espejo del 4ºD
-  if (ST.phase === 1 && !ST.mirrorDone && pf === 4 && WORLD.mirrorPos && camera.position.distanceTo(WORLD.mirrorPos) < 2.8) {
-    const fwd = new V3(0, 0, -1).applyQuaternion(camera.quaternion), to = WORLD.mirrorPos.clone().sub(camera.position).normalize();
-    if (fwd.dot(to) > 0.93) {
-      ST.mirrorDone = true; WORLD.mirrorFace.visible = true; SFX.sting(0.8); SFX.whisper(0.5); P.shake = 0.4;
-      setTimeout(() => { WORLD.mirrorFace.visible = false; }, 420);
-      setTimeout(() => {
-        if (S.state === 'chase') return;
-        setPorteraPos(WORLD.floorNodes[4].c[-8.5].p); S.state = 'investigate'; S.investigateP = new V3(-1.5, 12, -0.5); planTo(S.investigateP.clone()); S.voice && S.voice.setMode('near');
-        sub('Ya está ahí.', 2.5);
-      }, 1600);
-    }
-  }
   // el ascensor se mueve sin luz
+  if (ST.elevT > 0 && ST.phase !== 1) ST.elevT = -1;
   if (ST.elevT > 0) { ST.elevT -= dt; if (ST.elevT <= 0) { SFX.elevator(new V3(2.5, pf * H + 1.5, -5)); setTimeout(() => sub('NICO: ¿El ascensor? ...Si no hay luz.'), 2500); } }
   // sonidos del edificio
   // mueble arrastrado en el piso de arriba (grabación)
@@ -492,8 +483,7 @@ function updateStory(dt) {
     }
     if (S.state !== 'dormant' && S.state !== 'chase' && S.pos.distanceTo(P.pos) < 6) { ST.whisperT -= dt; if (ST.whisperT < 0) { ST.whisperT = rnd(14, 30); SFX.whisper(0.3); } }
   }
-  // salida
-  if (ST.phase === 2 && P.pos.z > 5.6) endGame();
+  storyExtras(dt, pf);
   // muerte: animación
 }
 // coloca a la portera a una distancia de la cara, mirando a la cámara
@@ -567,8 +557,8 @@ function updateKill(dt) {
   }
   if (k > K_DEAD && MODE === 'kill') {
     MODE = 'dead';
-    UI.deadTxt.textContent = ST.killKind === 'armario' ? 'TE HA VISTO' : 'TE HA ALCANZADO';
-    UI.deadSub.textContent = ST.killKind === 'armario' ? 'Te vio meterte en el armario. Ella cuenta las puertas.' : pick(['La portera nunca olvida una cara.', 'Nadie se va de su casa sin pagar.', 'Corriendo se oye todo.']);
+    UI.deadTxt.textContent = ST.killKind === 'armario' ? 'TE HA VISTO' : ST.killKind === 'espejo' ? 'TE HAS DADO LA VUELTA' : 'TE HA ALCANZADO';
+    UI.deadSub.textContent = ST.killKind === 'armario' ? 'Te vio meterte en el armario. Ella cuenta las puertas.' : ST.killKind === 'espejo' ? 'Si la ves en un espejo, no te des la vuelta. Ya está ahí.' : pick(['La portera nunca olvida una cara.', 'Nadie se va de su casa sin pagar.', 'Corriendo se oye todo.']);
     UI.dead.classList.add('on'); UI.hud.classList.remove('on');
     if (isLocked()) { ST.ignoreUnlock = true; document.exitPointerLock(); }
     setTension(0, false);
@@ -613,7 +603,8 @@ function updateHUD(dt) {
   ST.subT -= dt; if (ST.subT <= 0 && UI.subs.innerHTML) UI.subs.innerHTML = '';
   UI.stam.style.width = (P.stam * 100).toFixed(0) + '%';
   UI.batt.style.width = (P.batt * 100).toFixed(0) + '%';
-  UI.fuses.textContent = ST.phase >= 1 ? 'FUSIBLES ' + ['2A', '4D', '5C'].map(k => ST.fuses[k] ? '■' : '□').join(' ') : '';
+  const keys = [ITEMS.sotano && 'SÓTANO', ITEMS.casa && 'CASA', ITEMS.llave4D && '4ºD'].filter(Boolean);
+  UI.fuses.textContent = ST.phase === 1 ? 'FUSIBLES ' + ['2A', '4D', '5C'].map(k => ST.fuses[k] ? '■' : '□').join(' ') + (keys.length ? '   LLAVES: ' + keys.join(' · ') : '') : '';
   UI.dot.style.display = P.hidden ? 'none' : 'block';
 }
 function pauseGame() { if (MODE !== 'play') return; MODE = 'pause'; UI.pause.classList.add('on'); for (const k in KEYS) KEYS[k] = false; if (SND.ctx) SND.ctx.suspend(); }
@@ -654,7 +645,7 @@ $('retryBtn').addEventListener('click', () => { UI.hud.classList.add('on'); resp
 $('againBtn').addEventListener('click', () => location.reload());
 
 NOTES['6B'] = `<p>Para el chico de la pizza:</p><p>El dinero está en la mesa. Quédese con la vuelta.</p><p>Baje por la escalera despacio y sin hacer ruido. Si la oye cantar, no corra: escóndase en un armario.</p><p>Y por lo que más quiera, no le alumbre la cara.</p><p class="close">— Pilar, 6ºB</p>`;
-NOTES['panel'] = `<p><b>AVISO DE LA PORTERÍA</b></p><p>Fusibles retirados por impago de la comunidad:</p><p style="font-size:30px;letter-spacing:3px">2ºA · 4ºD · 5ºC</p><p>Quien quiera luz, que pague.</p><p class="close">— Rosario</p>`;
+NOTES['panel'] = `<p><b>AVISO DE LA PORTERÍA</b></p><p>Fusibles retirados por impago de la comunidad:</p><p style="font-size:30px;letter-spacing:3px">2ºA · 4ºD · 5ºC</p><p>Quien quiera luz, que pague. Las llaves de los pisos las guardo yo.</p><p class="close">— Rosario</p>`;
 
 async function init() {
   buildTextures();
@@ -679,7 +670,7 @@ function loop(nowT) {
   else if (MODE === 'menu' || MODE === 'intro') {
     camera.position.set(-9.2 + Math.sin(t * 0.13) * 0.4, 1.6, 2.6); camera.rotation.set(-0.05, Math.sin(t * 0.08) * 0.5 + 0.15, 0);
     WORLD.stairTimer = 45;
-  } else if (MODE === 'note' || MODE === 'pause') { placeCamera(0, P.hidden ? 1.52 : P.eyeH); }
+  } else if (MODE === 'note' || MODE === 'pause' || MODE === 'lock') { placeCamera(0, P.hidden ? 1.52 : P.eyeH); }
   updateWorld(dt, t);
   updateLights(t, camera.position);
   updateFlashlight(dt, t);

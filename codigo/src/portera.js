@@ -86,8 +86,8 @@ function porteraActivate() {
 function setPorteraPos(p) { S.pos.copy(p); S.g.position.copy(p); S.cur = nearestNode(p, false).id; S.path = []; }
 function teleportFar(minFloors = 2) {
   const pf = Math.round(P.pos.y / H);
-  const c = NODES.filter(n => Math.abs(n.floor - pf) >= minFloors && n.tag !== 'room');
-  const n = c.length ? pick(c) : pick(NODES);
+  const c = NODES.filter(n => Math.abs(n.floor - pf) >= minFloors && n.tag !== 'room' && n.tag !== 'roof' && nodeOK(n) && n.floor >= 0);
+  const n = c.length ? pick(c) : pick(NODES.filter(n => n.floor >= 0 && n.floor <= TOP));
   setPorteraPos(n.p);
 }
 
@@ -182,6 +182,7 @@ function planTo(target) {
   let fresh = false;
   if (S.cur < 0) { S.cur = nearestNode(S.pos, false).id; fresh = true; }
   const p = findPath(S.cur, tn.id);
+  if (!p && findPath(S.cur, tn.id, true)) { S.path = []; S.finalP = null; return; }   // detrás de una puerta que todavía no puede abrir
   S.path = p || [];
   if (fresh && S.pos.distanceTo(NODES[S.cur].p) > 0.3) S.path.unshift(S.cur);
   S.finalP = typeof target === 'number' ? null : target.clone();
@@ -227,13 +228,14 @@ function directMove(dt, speed, target) {
 function angLerp(a, b, t) { let d = b - a; while (d > Math.PI) d -= Math.PI * 2; while (d < -Math.PI) d += Math.PI * 2; return a + d * Math.min(1, t); }
 
 /* ---------------- decisiones ---------------- */
+function nodeOK(n) { return !(n.zoneDoor && n.zoneDoor.locked) && (n.tag !== 'roof' || ST.phase >= 3); }
 function chooseTarget() {
   const pf = Math.round(P.pos.y / H);
   let c;
   if (S.cooldown > 0) c = NODES.filter(n => Math.abs(n.floor - pf) >= 2);
   else if (S.sinceNear > 35 && Math.random() < 0.75) c = NODES.filter(n => Math.abs(n.floor - pf) <= 1 && (n.tag !== 'room' || Math.random() < 0.4));
   else c = NODES.filter(n => n.tag !== 'room' || Math.random() < 0.25);
-  if (!c.length) c = NODES;
+  c = c.filter(nodeOK); if (!c.length) c = NODES.filter(nodeOK);
   planTo(pick(c).id);
 }
 function hear(pos, radius) {
@@ -262,6 +264,7 @@ function porteraUpdate(dt) {
   }
   if (S.state === 'kill') { S.moving = 0; animPortera(dt); voiceUpdate(dt); return; }
   if (S.state === 'rush') { animPortera(dt); return; }
+  if (S.state === 'mirror' || S.state === 'edge') { S.moving = 0; animPortera(dt); voiceUpdate(dt); return; }
 
   // ---- percepción ----
   if (S.state !== 'chase') {
@@ -319,7 +322,8 @@ function porteraUpdate(dt) {
 function voiceUpdate(dt) {
   if (!S.voice) return;
   S.voice.setPos(porteraEye());
-  if (S.state === 'stare' || S.state === 'dormant' || S.state === 'rush') S.voice.setMode('off');
+  if (S.state === 'stare' || S.state === 'dormant' || S.state === 'rush' || S.state === 'mirror') S.voice.setMode('off');
+  else if (S.state === 'edge') S.voice.setMode('hum');
   else if (S.voice.lisa && S.voice.mode === 'off' && S.state !== 'kill') S.voice.setMode(S.state === 'chase' ? 'chase' : (S.state === 'investigate' || S.state === 'search') ? 'near' : 'hum');
   S.voice.update(dt);
 }

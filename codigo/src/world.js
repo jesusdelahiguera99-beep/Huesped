@@ -503,7 +503,7 @@ function buildExterior() {
     else { box(fm, x0, x1, -0.15, h, 4.0, 4.15, { faces: '+z' }); box(sroof, x0, x1, h, h + 0.4, -6, 4.15, { faces: '+y+z' }); }
   };
   seg(-80, -50, 15, 211, 1); seg(-50, -20, 21, 212, 1, { brick: [70, 50, 38] }); seg(-20, 14, 15, 213, 1, { brick: [56, 38, 30] }); seg(20, 48, 18, 214, 1, { brick: [66, 44, 32] }); seg(48, 80, 12, 215, 1);
-  seg(-80, -36, 15, 201, -1); seg(-30, -12.15, 14, 203, -1, { brick: [62, 42, 32] }); seg(12, 30, 18, 204, -1, { brick: [74, 54, 42] }); seg(36, 80, 15, 205, -1);
+  seg(-80, -36, 15, 201, -1); seg(12, 30, 18, 204, -1, { brick: [74, 54, 42] }); seg(36, 80, 15, 205, -1);   // el bloque pegado al nuestro (x -30..-12.3) lo levanta world2
   box(sfac(221, { floors: 5, cols: 8 }), 13.6, 14, -0.15, 15, 16, 46, { faces: '+x' });
   box(sfac(222, { floors: 6, cols: 8, brick: [60, 42, 34] }), 20, 20.4, -0.15, 18, 16, 46, { faces: '-x' });
   box(sfac(223, { floors: 7, cols: 4 }), 14, 20, -0.15, 21, 46, 46.4, { faces: '-z' });
@@ -641,7 +641,7 @@ function buildBuilding() {
   solid(M.rail, 6.1, 8, yT, yT + 1.0, -2.06, -1.94);
   slab(4, 8.15, -4.15, 4.15, yT + H);
   // puerta de la azotea (cerrada)
-  makeDoor('x', -4.075, 6, yT, { mat: M.metalDoor, locked: true, lockedText: 'La azotea. Cerrada con candado.', openDir: -1 });
+  WORLD.roofDoor = makeDoor('x', -4.075, 6, yT, { mat: M.metalDoor, locked: true, lockedText: 'La azotea. Cerrada con candado.', openDir: -1 });
   box(M.white, 4, 8, yT + H - 0.3, yT + H, -4, -2, { faces: '-y' });
 
   // ---- pasillos de cada planta ----
@@ -664,7 +664,7 @@ function buildBuilding() {
     if (f > 0) addLight(-11.5, y + 1.6, -3, 0x56689a, 5.5, { i: 1.05, band, group: 'moon', floor: f });
     // ascensor
     const elevOpen = false;   // todas las plantas con las puertas del ascensor cerradas (antes el 3º estaba abierto)
-    if (!elevOpen) box(M.elev, 2.0, 3.0, y, y + 2.1, -4.12, -4.04, { faces: '+z', fit: [0, 0, 1, 1] });
+    if (!elevOpen && f !== 0) box(M.elev, 2.0, 3.0, y, y + 2.1, -4.12, -4.04, { faces: '+z', fit: [0, 0, 1, 1] });   // en el bajo, puertas correderas (world2)
     else {
       box(M.elev, 2.0, 2.28, y, y + 2.1, -4.12, -4.04, { faces: '+z', fit: [0, 0, 0.28, 1] });
       box(M.elev, 2.72, 3.0, y, y + 2.1, -4.12, -4.04, { faces: '+z', fit: [0.72, 0, 1, 1] });
@@ -674,10 +674,11 @@ function buildBuilding() {
       box(M.dark, 2.0, 3.0, y - 0.65, y - 0.6, -6.0, -4.13, { faces: '+y' });
       box(M.metal, 2.0, 3.0, y + 1.15, y + 1.25, -5.95, -4.16, { faces: '-y+z' });   // cabina atascada
     }
-    collider(2.0, 3.0, y, y + 2.1, -4.15, -4.0);
+    const ec = collider(2.0, 3.0, y, y + 2.1, -4.15, -4.0); if (f === 0) WORLD.elevCol0 = ec;
     box(M.button, 3.18, 3.26, y + 1.15, y + 1.27, -4.0, -3.98, { faces: '+z' });
     interact(new V3(3.22, y + 1.2, -3.9), 1.3, () => 'Llamar al ascensor', () => {
       SFX.click(new V3(3.22, y + 1.2, -3.9), 0.5);
+      if (GAME.callElevator && GAME.callElevator(f)) return;
       if (elevOpen) sub('NICO: Está atascado entre dos plantas. Ahí dentro no hay nadie... creo.'); else sub('AVERIADO. Lleva así desde el verano.');
     });
     // pulsador del minutero
@@ -709,6 +710,8 @@ function buildBuilding() {
   buildExterior();
   // ---- viviendas abiertas ----
   buildApt6B(floorNodes); buildApt2A(floorNodes); buildApt4D(floorNodes); buildApt5C(floorNodes);
+  WORLD.floorNodes = floorNodes;
+  buildExtras(floorNodes);
   WORLD.floorNodes = floorNodes;
 }
 const LOCKED_LINES = {
@@ -802,7 +805,7 @@ function buildGround(FN) {
   bed(-2.95, -1.45, 1.95, 3.85, y);
   mesita(-1.4, -0.95, 3.45, 3.9, y, true);
   wardrobe(-5.55, -0.8, y, '+x');
-  noteObj('garita', -4.4, 0.77, 1.0, `<p><b>LIBRO DE LA PORTERÍA — 1998</b></p><p>3ºC: se marchó sin pagar la derrama.<br>5ºA: se marchó.<br>1ºB: se marchó.<br>2ºA: la niña llora por la noche.</p><p>Nadie se va de mi casa sin pagar. Nadie. Lo apunto todo.</p><p class="close">— Rosario, portera</p>`);
+  noteObj('garita', -4.4, 0.77, 1.0, `<p><b>LIBRO DE LA PORTERÍA — 1998</b></p><p>3ºC: se marchó sin pagar la derrama.<br>5ºA: se marchó.<br>1ºB: se marchó.<br>2ºA: la niña llora por la noche.</p><p>Copia de las llaves de todos los pisos: en mi casa (Bajo B), en el cajón.<br>La de mi casa, abajo, en mi trastero.</p><p>Nadie se va de mi casa sin pagar. Nadie. Lo apunto todo.</p><p class="close">— Rosario, portera</p>`);
   addBattery(-4.95, 0.77, 0.85);
   const gn = roomNodes(c[-2.5], -2.5, -1.9, -0.8, 1.2, y, 0, gd);
 
@@ -982,7 +985,6 @@ function buildApt2A(FN) {
   solid(M.woodPlain, -11.9, -11.35, y, y + 0.8, -9.2, -8.2);
   box(M.recordM, -11.85, -11.4, y + 0.8, y + 0.82, -8.95, -8.45, { faces: '+y', fit: [0, 0, 1, 1] });
   wardrobe(-5.45, -9.3, y, '-x');
-  addFuse(-7.75, ty, -7.45, '2A');
   noteObj('2A', -9.9, ty, -7.2, `<p>Querida Ana:</p><p>¡Feliz cumpleaños! Ya eres mayor, 9 años. Esta noche no tengas miedo si oyes a alguien cantar en la escalera. Es la señora Rosario, que hace la ronda.</p><p>No le abras. Mamá.</p>`);
   roomNodes(FN[f].c[-8.5], -8.5, -4.1, -5.0, -8.8, y, f, d);
 }
@@ -1002,9 +1004,6 @@ function buildApt4D(FN) {
   const mf = boxMesh(M.faceMirror, -0.5, 0.5, -0.475, 0.475, -0.001, 0.001, { faces: '-z', fit: [1, 0, 0, 1] });
   mf.position.set(-1.1, y + 1.525, 3.888); mf.visible = false; scene.add(mf);
   WORLD.mirrorFace = mf; WORLD.mirrorPos = new V3(-1.1, y + 1.5, 3.9);
-  // sábana caída en el suelo
-  box(M.sheet, -1.7, -0.6, y, y + 0.05, 2.7, 3.35, { faces: '+y' });
-  addFuse(-0.75, y + 0.85, 3.6, '4D');
   addBattery(1.78, y + 0.56, 3.62);
   wardrobe(-4.45, 3.4, y, '+x');
   noteObj('4D', -1.5, y + 0.85, 3.62, `<p>Hemos tapado los espejos.</p><p>Desde que Rosario se cayó por la escalera la vemos en ellos, detrás de nosotros, sonriendo.</p><p>Si la ves en un espejo, no te des la vuelta. Ya está ahí.</p>`);
@@ -1027,10 +1026,9 @@ function buildApt5C(FN) {
   const ach = sofa(-9.05, -7.95, 0.9, 1.8, y, '-z', { pillow: false });
   ach.put(M.sheet, 0.15, ach.L - 0.15, 0.45, 0.5, 0.2, ach.D + 0.04, [0.04, 0, 0.02]);       // manta
   ach.put(M.sheet, 0.15, ach.L - 0.15, 0.1, 0.5, ach.D + 0.02, ach.D + 0.05, [0.06, 0, 0]);
-  addFuse(-8.3, y + 1.3, 3.6, '5C');
   wardrobe(-11.5, 0.2, y, '+x');
   solid(M.woodPlain, -6.0, -5.1, y, y + 1.9, 2.6, 3.9);
-  noteObj('5C', -5.6, y + 1.9, 3.2, `<p>Papá no se levanta del sillón desde el martes. La tele no se apaga aunque quitemos el enchufe.</p><p>Por la noche alguien sube las escaleras tarareando una copla. Se para delante de cada puerta. Cuenta.</p>`);
+  noteObj('5C', -5.6, y + 1.9, 3.2, `<p>Papá no se levanta del sillón desde el martes. La tele no se apaga aunque quitemos el enchufe.</p><p>El fusible lo guardó en su caja de caudales. La combinación dice que la apuntó «en la tele, donde nunca se me olvide».</p><p>Por la noche alguien sube las escaleras tarareando una copla. Se para delante de cada puerta. Cuenta.</p>`);
   roomNodes(FN[f].c[-8.5], -8.5, -1.9, -0.8, 1.9, y, f, d);
 }
 
@@ -1045,6 +1043,7 @@ function updateWorld(dt, t) {
   M.stairLamp.uniforms.emissive.value.setScalar(sOn ? 1 : 0); M.stairLamp.uniforms.color.value.setScalar(sOn ? 1 : 0.35);
   M.emerg.uniforms.emissive.value.setRGB(0.23, WORLD.power === 'off' ? 0.55 : 0.2, 0.28);
   updateDoors(dt);
+  updateExtras(dt, t);
   // tele con nieve
   if (WORLD.tvScreen && WORLD.tvOn) {
     tvT += dt; if (tvT > 0.05) {
@@ -1093,7 +1092,7 @@ function nearestNode(p, needLos = true) {
   if (!best && needLos) return nearestNode(p, false);
   return best;
 }
-function findPath(fromId, toId) {
+function findPath(fromId, toId, ignoreBlock) {
   const dist = new Float64Array(NODES.length).fill(Infinity), prev = new Int32Array(NODES.length).fill(-1), done = new Uint8Array(NODES.length);
   dist[fromId] = 0;
   for (let k = 0; k < NODES.length; k++) {
@@ -1101,7 +1100,7 @@ function findPath(fromId, toId) {
     for (let i = 0; i < NODES.length; i++) if (!done[i] && dist[i] < bd) { bd = dist[i]; u = i; }
     if (u < 0 || u === toId) break;
     done[u] = 1;
-    for (const e of NODES[u].n) { const nd = bd + NODES[u].p.distanceTo(NODES[e.to].p); if (nd < dist[e.to]) { dist[e.to] = nd; prev[e.to] = u; } }
+    for (const e of NODES[u].n) { if (!ignoreBlock && e.door && e.door.locked && e.door.aiBlock) continue; const nd = bd + NODES[u].p.distanceTo(NODES[e.to].p); if (nd < dist[e.to]) { dist[e.to] = nd; prev[e.to] = u; } }
   }
   if (prev[toId] < 0 && fromId !== toId) return null;
   const path = []; for (let v = toId; v >= 0 && v !== fromId; v = prev[v]) path.unshift(v);

@@ -42,6 +42,18 @@ canvas#c{position:fixed;inset:0;width:100%;height:100%;display:block;image-rende
   box-shadow:0 0 0 2px #000,10px 12px 0 rgba(0,0,0,.6);image-rendering:pixelated;pointer-events:none}
 #note p{margin:0 0 10px}
 #note .close{font-size:17px;color:#6b5f4b;text-align:right;margin-top:6px}
+#lock{position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);width:min(560px,92vw);display:none;text-align:center;
+  background:linear-gradient(#3a3631,#24211d);border:3px solid #8a826f;box-shadow:0 0 0 3px #000,12px 14px 0 rgba(0,0,0,.6);padding:20px 22px 14px;pointer-events:auto;color:#e6dcc4}
+#lock .lt{font-size:30px;letter-spacing:3px;color:#e0a040}
+#lock .lh{font-size:20px;color:#bdb39c;margin:6px 0 14px;line-height:1.15}
+#lock .dials{display:flex;justify-content:center;gap:12px;margin:8px 0 10px}
+#lock .dial{width:64px;cursor:pointer}
+#lock .dial i{display:block;font-style:normal;font-size:22px;color:#8a826f;height:24px}
+#lock .dial b{display:block;font-weight:normal;font-size:56px;line-height:64px;background:#d8cfb6;color:#1c1813;border:3px solid #111;box-shadow:inset 0 -8px 0 rgba(0,0,0,.18)}
+#lock .dial.on b{background:#f3e7c4;outline:3px solid #e0a040}
+#lock .lk{font-size:18px;color:#8a826f;margin-top:4px}
+#lock.bad{animation:shake .35s}
+@keyframes shake{0%,100%{transform:translate(-50%,-50%)}25%{transform:translate(-53%,-50%)}75%{transform:translate(-47%,-50%)}}
 /* pantallas */
 .screen{position:fixed;inset:0;display:none;align-items:center;justify-content:center;flex-direction:column;
   background:radial-gradient(ellipse at center,rgba(20,8,8,.82),rgba(0,0,0,.97));text-align:center;padding:24px;pointer-events:auto}
@@ -84,6 +96,7 @@ canvas#c{position:fixed;inset:0;width:100%;height:100%;display:block;image-rende
 </div>
 <div id="slats" class="layer"></div>
 <div id="note"></div>
+<div id="lock"></div>
 <div id="flashc" class="layer"></div>
 <div id="fade" class="layer"></div>
 
