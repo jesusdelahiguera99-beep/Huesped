@@ -416,21 +416,43 @@ function updateStory(dt) {
   ST.playT += dt;
   const pf = Math.round((P.pos.y + 0.4) / H);
   // la primera vez que la ves: al fondo del pasillo del 6º
+  // al salir del 6ºB tras el apagón: ella está a la IZQUIERDA (junto al ascensor) y se te echa encima de golpe
   if (ST.stareArmed && pf === 6 && P.pos.z > -4.05 && P.pos.z < -1.9 && P.pos.x < 3.8) {
-    ST.stareArmed = false; porteraActivate(); setPorteraPos(new V3(-10.4, 18, -3)); S.state = 'stare'; ST.stareT = 0;
-    S.yaw = Math.atan2(P.pos.x - S.pos.x, P.pos.z - S.pos.z);
+    ST.stareArmed = false; porteraActivate(); setPorteraPos(new V3(Math.min(3.1, P.pos.x + 4.6), 18, -2.75)); S.state = 'stare'; ST.stareT = 0;
+    S.yaw = Math.atan2(P.pos.x - S.pos.x, P.pos.z - S.pos.z); if (S.voice) S.voice.setMode('off');
   }
   if (S.state === 'stare') {
     ST.stareT += dt;
-    const d = S.pos.distanceTo(P.pos);
-    const lit = beamOnHer();
-    if (lit && !ST.stareLit) { ST.stareLit = true; ST.stareT = Math.max(ST.stareT, 4.2); SFX.sting(0.8); P.shake = 0.5; }
-    if (ST.stareT > 5.5 || d < 4.5) {
-      flash(0x000000, 1); U.flOn.value = 0; SFX.thump(null, 1, 50);
-      setPorteraPos(WORLD.hallNode.p); S.state = 'patrol'; S.path = []; S.cooldown = 25;
-      setTimeout(() => sub('NICO: ...¿Señora? ...Ha sido el cansancio. Ha sido el cansancio.'), 900);
-      if (ST.stareLit) setTimeout(() => sub('No le alumbres la cara. Eso decía la nota.', 3.4), 4200);
+    const to = S.pos.clone().add(new V3(0, 1.6, 0)).sub(camera.position).normalize();
+    const seen = new V3(0, 0, -1).applyQuaternion(camera.quaternion).dot(to) > 0.8;
+    if (!ST.rushCue && ST.stareT > 2.0 && !seen) { ST.rushCue = true; SFX.creak(S.pos.clone().add(new V3(0, 1, 0)), 0.7, 1.2); }   // un crujido para que mires
+    if ((seen && ST.stareT > 0.35) || ST.stareT > 5.0) { S.state = 'rush'; ST.rushT = 0; SFX.sting(0.7); }
+  }
+  if (S.state === 'rush') {
+    ST.rushT += dt;
+    const dx = P.pos.x - S.pos.x, dz = P.pos.z - S.pos.z, d = Math.hypot(dx, dz);
+    const sp = 8 + ST.rushT * 26, step = Math.min(sp * dt, Math.max(0, d - 0.6));
+    S.pos.x += dx / d * step; S.pos.z += dz / d * step; S.g.position.copy(S.pos); S.yaw = Math.atan2(dx, dz); S.moving = Math.min(sp, 4);
+    if (S.bones) { for (const k of ['LeftArm', 'RightArm']) if (S.bones[k]) S.bones[k].rotateX(1.0); }   // brazos hacia ti
+    POST.glitch.value = 0.15 + ST.rushT * 0.8;
+    if (d < 0.75 || ST.rushT > 0.75) {
+      SFX.jumpscare(0.85); P.shake = 1.0; ST.rushHit = 0.8; ST.rushFace = true;
+      // la cámara se gira de golpe hacia ella: su cara pegada a la tuya un instante
+      P.yaw = Math.atan2(-(S.pos.x - P.pos.x), -(S.pos.z - P.pos.z)); P.pitch = 0;
+      S.state = 'stare'; S.moving = 0; ST.stareT = -99;
+      setTimeout(() => sub('NICO: ¿¡Qué...!? ...No. No. Ha sido el cansancio. Ha sido el cansancio.'), 1300);
+      setTimeout(() => sub('Escóndete. Y no hagas ruido.', 3.2), 5200);
     }
+  }
+  if (ST.rushHit > 0) {
+    ST.rushHit -= dt;
+    if (ST.rushFace) {
+      if (ST.rushHit > 0.66) { const f = new V3(-Math.sin(P.yaw), 0, -Math.cos(P.yaw)); S.pos.set(P.pos.x + f.x * 0.7, P.pos.y + P.eyeH - (S.headH || 2.1) - 0.06, P.pos.z + f.z * 0.7); S.yaw = Math.atan2(-f.x, -f.z); S.g.position.copy(S.pos); }
+      else { ST.rushFace = false; setPorteraPos(WORLD.hallNode.p); S.state = 'patrol'; S.path = []; S.cooldown = 25; }
+    }
+    POST.blackA.value = ST.rushHit > 0.66 ? 0 : ST.rushHit > 0.2 ? 1 : Math.max(0, ST.rushHit / 0.2);
+    POST.glitch.value = ST.rushHit > 0.66 ? 0.6 : 0;
+    if (ST.rushHit <= 0) { POST.blackA.value = 0; POST.glitch.value = 0; }
   }
   // espejo del 4ºD
   if (ST.phase === 1 && !ST.mirrorDone && pf === 4 && WORLD.mirrorPos && camera.position.distanceTo(WORLD.mirrorPos) < 2.8) {
@@ -448,7 +470,7 @@ function updateStory(dt) {
   // el ascensor se mueve sin luz
   if (ST.elevT > 0) { ST.elevT -= dt; if (ST.elevT <= 0) { SFX.elevator(new V3(2.5, pf * H + 1.5, -5)); setTimeout(() => sub('NICO: ¿El ascensor? ...Si no hay luz.'), 2500); } }
   // sonidos del edificio
-  ST.distantT -= dt; if (ST.distantT < 0) { ST.distantT = rnd(9, 22); SFX.distant(); }
+  ST.distantT -= dt; if (ST.distantT < 0) { const intense = ST.pizzaLeft; ST.distantT = intense ? rnd(5, 12) : rnd(9, 20); SFX.distant(intense); }
   if (ST.phase === 1) {
     ST.knockT -= dt;
     if (ST.knockT < 0) {
@@ -548,9 +570,11 @@ function updateAudio(dt) {
   let target = 0;
   if (MODE === 'play' && S.state !== 'dormant') {
     const d = S.pos.distanceTo(P.pos) + Math.abs(S.pos.y - P.pos.y) * 1.5;
-    target = S.state === 'chase' ? 1 : S.state === 'stare' ? 0.75 : clamp(1 - d / 15, 0, 1) * 0.85;
+    target = S.state === 'chase' || S.state === 'rush' ? 1 : S.state === 'stare' ? 0.75 : clamp(1 - d / 15, 0, 1) * 0.85;
     if (P.hidden && S.state !== 'chase') target *= 0.8;
   }
+  // en cuanto dejas la pizza, el edificio ya no está tranquilo
+  if (MODE === 'play' && ST.pizzaLeft && ST.phase < 2) target = Math.max(target, ST.phase === 0 ? 0.32 : 0.22);
   ST.fear += (target - ST.fear) * Math.min(1, dt * (target > ST.fear ? 2.5 : 0.6));
   POST.fear.value = ST.fear * 0.85;
   setTension(ST.fear, S.state === 'chase');
@@ -566,7 +590,7 @@ function updateAudio(dt) {
     ST.near = (ST.near || 0) + (nt - (ST.near || 0)) * Math.min(1, dt * (nt > (ST.near || 0) ? 4 : 1.5));
     setRiser(ST.near);
     POST.tunnel.value = ST.near * 0.7;
-    POST.glitch.value = ST.near > 0.6 && Math.random() < (ST.near - 0.6) * 0.5 ? (ST.near - 0.5) * 0.4 : 0;
+    if (!(ST.rushHit > 0) && S.state !== 'rush') POST.glitch.value = ST.near > 0.6 && Math.random() < (ST.near - 0.6) * 0.5 ? (ST.near - 0.5) * 0.4 : 0;
   }
   const hbFear = Math.max(ST.fear, (ST.near || 0) * 1.1);
   if (hbFear > 0.42 && MODE === 'play') { ST.hbT -= dt; if (ST.hbT <= 0) { ST.hbT = lerp(1.0, 0.3, clamp((hbFear - 0.42) / 0.68, 0, 1)); SFX.heartbeat(0.25 + Math.min(1, hbFear) * 0.55); } }

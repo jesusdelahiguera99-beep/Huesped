@@ -4904,22 +4904,78 @@ const SFX = {
     if (!SND.ctx) return; const t = now(); const out = flat(vol, 0);
     for (const d of [0, 0.16]) { const o = SND.ctx.createOscillator(); o.frequency.setValueAtTime(58, t + d); o.frequency.exponentialRampToValueAtTime(38, t + d + 0.12); const g = gainNode(0); envAD(g, t + d, 0.01, 0.14, d ? 0.6 : 1); o.connect(g); g.connect(out.input); o.start(t + d); o.stop(t + d + 0.2); }
   },
-  distant() { // sonidos del edificio
-    if (!SND.ctx) return; const kind = Math.floor(Math.random() * 4);
+  // sonidos del edificio: cada pocos segundos, algo incómodo en algún sitio
+  distant(intense) {
+    if (!SND.ctx) return;
+    const ctx = SND.ctx, t = now();
+    const kinds = intense ? [0, 1, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 5, 10] : [0, 1, 2, 3, 4, 6, 7, 9, 11, 12];
+    const kind = kinds[Math.floor(Math.random() * kinds.length)];
+    const above = new V3(rnd(-8, 4), SND.listenerY + H * (Math.random() < 0.6 ? 1 : -1), rnd(-6, 3));
     const p = new V3(rnd(-6, 6), SND.listenerY + rnd(-7, 7), rnd(-8, 4));
+    const cam = (typeof camera !== 'undefined') ? camera : null;
+    const behind = () => { if (!cam) return p; const f = new V3(0, 0, -1).applyQuaternion(cam.quaternion); return cam.position.clone().addScaledVector(f, -1.4).add(new V3(rnd(-0.4, 0.4), -0.1, 0)); };
     if (kind === 0) { for (let i = 0; i < 3 + Math.random() * 4; i++) setTimeout(() => SFX.thump(p, 0.35, 120 + Math.random() * 60), i * (120 + Math.random() * 200)); }    // tuberías
-    else if (kind === 1) SFX.creak(p, 0.35, 1.4);
-    else if (kind === 2) { // coche en la calle
-      const t = now(); const out = flat(0.25, 0.2); const s = nsrc('brown'); const lp = filt('lowpass', 300); const pan = SND.ctx.createStereoPanner(); const g = gainNode(0);
+    else if (kind === 1) SFX.creak(p, 0.35, 1.4);                                                    // madera que cruje
+    else if (kind === 2) { // coche lejano
+      const out = flat(0.18, 0.2); const sN = nsrc('brown'); const lp = filt('lowpass', 300); const pan = ctx.createStereoPanner(); const g = gainNode(0);
       pan.pan.setValueAtTime(-1, t); pan.pan.linearRampToValueAtTime(1, t + 4); g.gain.setValueAtTime(0.0001, t); g.gain.linearRampToValueAtTime(0.8, t + 2); g.gain.linearRampToValueAtTime(0.0001, t + 4);
       lp.frequency.setValueAtTime(200, t); lp.frequency.linearRampToValueAtTime(700, t + 2); lp.frequency.linearRampToValueAtTime(200, t + 4);
-      s.connect(lp); lp.connect(g); g.connect(pan); pan.connect(out.input); s.start(t, 0, 4.1);
-    } else { // perro lejano
-      const out = flat(0.12, 0.6);
-      for (let i = 0; i < 2 + Math.floor(Math.random() * 3); i++) {
-        const t = now() + i * 0.45; const o = SND.ctx.createOscillator(); o.type = 'sawtooth'; o.frequency.setValueAtTime(420, t); o.frequency.exponentialRampToValueAtTime(260, t + 0.15);
-        const bp = filt('bandpass', 800, 2); const g = gainNode(0); envAD(g, t, 0.01, 0.16, 0.8); o.connect(bp); bp.connect(g); g.connect(out.input); o.start(t); o.stop(t + 0.2);
+      sN.connect(lp); lp.connect(g); g.connect(pan); pan.connect(out.input); sN.start(t, 0, 4.1);
+    } else if (kind === 3) { // arrastran un mueble en el piso de arriba
+      const out = spatial(above, { vol: 1.2, rev: 0.5, ref: 3 }); const sN = nsrc('brown', false); const bp = filt('bandpass', 260, 3); const g = gainNode(0); const d = rnd(0.8, 1.6);
+      bp.frequency.setValueAtTime(220, t); bp.frequency.linearRampToValueAtTime(rnd(380, 600), t + d);
+      g.gain.setValueAtTime(0.0001, t); g.gain.linearRampToValueAtTime(0.9, t + 0.1); for (let k = 0.15; k < d; k += 0.09) g.gain.setValueAtTime(0.5 + Math.random() * 0.5, t + k); g.gain.linearRampToValueAtTime(0.0001, t + d);
+      sN.connect(bp); bp.connect(g); g.connect(out.input); sN.start(t, Math.random(), d + 0.1);
+    } else if (kind === 4) { // pasos lentos y pesados arriba, que se paran
+      for (let i = 0; i < 4 + Math.floor(Math.random() * 3); i++) setTimeout(() => SFX.thump(above, 0.45, 70 + Math.random() * 15), i * 760);
+    } else if (kind === 5) { // un niño sollozando tras una pared
+      const out = spatial(p, { vol: 0.5, rev: 0.7, ref: 2 });
+      for (let i = 0; i < 3; i++) {
+        const t0 = t + i * rnd(0.55, 0.8), d = rnd(0.3, 0.5); const o = ctx.createOscillator(); o.type = 'sawtooth';
+        o.frequency.setValueAtTime(rnd(360, 420), t0); o.frequency.linearRampToValueAtTime(rnd(300, 340), t0 + d);
+        const vib = ctx.createOscillator(); vib.frequency.value = 7; const vg = gainNode(9); vib.connect(vg); vg.connect(o.frequency);
+        const f1 = filt('bandpass', 850, 6), f2 = filt('bandpass', 2300, 8); const g = gainNode(0); envAD(g, t0, 0.06, d, 0.5);
+        o.connect(f1); o.connect(f2); f1.connect(g); f2.connect(g); g.connect(out.input); o.start(t0); o.stop(t0 + d + 0.1); vib.start(t0); vib.stop(t0 + d + 0.1);
       }
+    } else if (kind === 6) { // tubería metálica que gime
+      const out = spatial(p, { vol: 0.7, rev: 0.6, ref: 2.5 }); const o = ctx.createOscillator(); o.type = 'sawtooth'; const d = rnd(1.5, 2.6);
+      o.frequency.setValueAtTime(rnd(80, 110), t); o.frequency.exponentialRampToValueAtTime(rnd(45, 60), t + d);
+      const bp = filt('bandpass', 420, 9); bp.frequency.setValueAtTime(380, t); bp.frequency.linearRampToValueAtTime(620, t + d); const g = gainNode(0);
+      g.gain.setValueAtTime(0.0001, t); g.gain.linearRampToValueAtTime(0.6, t + d * 0.3); g.gain.linearRampToValueAtTime(0.0001, t + d);
+      o.connect(bp); bp.connect(g); g.connect(out.input); o.start(t); o.stop(t + d + 0.1);
+    } else if (kind === 7) { const d = DOORS[Math.floor(Math.random() * DOORS.length)]; if (d && d.pos.distanceTo(cam ? cam.position : p) < 14) setTimeout(() => SFX.knock(d.pos.clone(), 0.5), 0); else SFX.knock(p, 0.4); }   // golpes en una puerta
+    else if (kind === 8) SFX.whisper(0.28);                                                             // susurro al oído
+    else if (kind === 9) { // un teléfono antiguo suena lejos y se corta
+      const out = spatial(above, { vol: 0.25, rev: 0.6, ref: 3 }); const n = Math.random() < 0.5 ? 1 : 2;
+      for (let r = 0; r < n; r++) {
+        const t0 = t + r * 3; const o1 = ctx.createOscillator(), o2 = ctx.createOscillator(); o1.frequency.value = 440; o2.frequency.value = 480;
+        const am = ctx.createOscillator(); am.type = 'square'; am.frequency.value = 22; const ag = gainNode(0.5); const g = gainNode(0); am.connect(ag); ag.connect(g.gain);
+        g.gain.setValueAtTime(0.0001, t0); g.gain.setValueAtTime(0.5, t0 + 0.01); g.gain.setValueAtTime(0.5, t0 + (r === n - 1 ? rnd(0.4, 1.0) : 1.1)); g.gain.linearRampToValueAtTime(0.0001, t0 + (r === n - 1 ? 1.05 : 1.2));
+        const bp = filt('bandpass', 900, 1.5); o1.connect(bp); o2.connect(bp); bp.connect(g); g.connect(out.input);
+        for (const o of [o1, o2, am]) { o.start(t0); o.stop(t0 + 1.3); }
+      }
+    } else if (kind === 10) { // alguien respira detrás de ti
+      const out = spatial(behind(), { vol: 0.5, rev: 0.1, ref: 0.8, roll: 1.5 });
+      for (let i = 0; i < 2; i++) { const t0 = t + i * 1.6; const sN = nsrc('pink'); const bp = filt('bandpass', i ? 700 : 500, 1.2); const g = gainNode(0); envAD(g, t0, 0.5, 0.8, 0.35); sN.connect(bp); bp.connect(g); g.connect(out.input); sN.start(t0, Math.random(), 1.5); }
+    } else if (kind === 11) { // pitido agudo que aparece y se va
+      const out = flat(0.03, 0); const o = ctx.createOscillator(); o.frequency.value = rnd(5800, 7200); const g = gainNode(0); const d = rnd(2.5, 4);
+      g.gain.setValueAtTime(0.0001, t); g.gain.linearRampToValueAtTime(0.4, t + d * 0.5); g.gain.linearRampToValueAtTime(0.0001, t + d);
+      const pan = ctx.createStereoPanner(); pan.pan.value = Math.random() < 0.5 ? -0.7 : 0.7; o.connect(g); g.connect(pan); pan.connect(out.input); o.start(t); o.stop(t + d + 0.1);
+    } else { // caja de música desafinada, lejos, que se queda a medias
+      const out = spatial(above, { vol: 0.35, rev: 0.8, ref: 3 }); const notes = [0, 3, 7, 5, 3, 2]; const nn = 3 + Math.floor(Math.random() * 3);
+      for (let i = 0; i < nn; i++) {
+        const t0 = t + i * rnd(0.32, 0.5), f = 740 * Math.pow(2, notes[i] / 12) * 0.982; const o = ctx.createOscillator(); o.frequency.value = f; const o2 = ctx.createOscillator(); o2.frequency.value = f * 3.01;
+        const g = gainNode(0); envAD(g, t0, 0.003, 1.0, 0.3); o.connect(g); const g2 = gainNode(0.25); o2.connect(g2); g2.connect(g); g.connect(out.input); o.start(t0); o2.start(t0); o.stop(t0 + 1.1); o2.stop(t0 + 1.1);
+      }
+    }
+  },
+  // botón de la luz de la escalera: clic al pulsar y al soltar
+  button(pos, vol = 0.6) {
+    if (!SND.ctx) return; const t = now(); const out = pos ? spatial(pos, { vol, rev: 0.15 }) : flat(vol);
+    for (const [dt_, a] of [[0, 1], [0.085, 0.6]]) {
+      const sN = nsrc('white'); const bp = filt('bandpass', dt_ ? 4200 : 3200, 1.4); const g = gainNode(0); envAD(g, t + dt_, 0.0008, 0.018, a);
+      sN.connect(bp); bp.connect(g); g.connect(out.input); sN.start(t + dt_, Math.random(), 0.04);
+      const o = SND.ctx.createOscillator(); o.frequency.setValueAtTime(dt_ ? 240 : 170, t + dt_); const og = gainNode(0); envAD(og, t + dt_, 0.001, 0.03, a * 0.35); o.connect(og); og.connect(out.input); o.start(t + dt_); o.stop(t + dt_ + 0.05);
     }
   },
   // EL susto: ráfaga distorsionada + chirrido metálico + grito + golpe grave + ruido digital
@@ -5031,6 +5087,12 @@ function startAmbience() {
   for (const f of [207.65, 220, 233.08, 246.94, 415.3]) { const o = SND.ctx.createOscillator(); o.type = 'sawtooth'; o.frequency.value = f; o.connect(rlp); o.start(); saws.push({ o, f }); }
   const rn = nsrc('white', true); const rbp = filt('bandpass', 500, 5); const rng = gainNode(0.5); rn.connect(rbp); rbp.connect(rng); rng.connect(trem); rn.start();
   SND.loops.riser = { out: rz, lp: rlp, bp: rbp, lfo: tlfo, saws, lvl: 0 };
+  // capa incómoda continua: dos graves casi iguales que "laten" y un aire muy bajo que va y viene
+  const un = gainNode(0); un.connect(SND.dry); un.gain.setTargetAtTime(0.05, now(), 4);
+  for (const f of [41, 42.6]) { const o = SND.ctx.createOscillator(); o.frequency.value = f; o.connect(un); o.start(); }
+  const ua = nsrc('brown', true); const ulp = filt('bandpass', 90, 0.8); const uag = gainNode(0.25); const ulfo = SND.ctx.createOscillator(); ulfo.frequency.value = 0.07; const ulg = gainNode(0.22); ulfo.connect(ulg); ulg.connect(uag.gain); ulfo.start();
+  ua.connect(ulp); ulp.connect(uag); uag.connect(un); ua.start();
+  SND.loops.unease = un;
 }
 function setRiser(r, fast) {
   const R = SND.loops.riser; if (!R) return; const t = now(), tc = fast ? 0.01 : 0.12;
@@ -5541,18 +5603,26 @@ function streetTex(seed, lamps, len) {
   return new THREE.CanvasTexture(c);
 }
 function skyTex() {
-  const c = document.createElement('canvas'); c.width = 64; c.height = 256; const g = c.getContext('2d');
-  const gr = g.createLinearGradient(0, 256, 0, 0);
-  gr.addColorStop(0, '#4a3324'); gr.addColorStop(0.2, '#3a2a26'); gr.addColorStop(0.3, '#262230'); gr.addColorStop(0.55, '#141522'); gr.addColorStop(1, '#06070c');
-  g.fillStyle = gr; g.fillRect(0, 0, 64, 256);
-  for (let i = 0; i < 6; i++) { g.fillStyle = 'rgba(90,60,40,.12)'; g.fillRect(0, 150 + Math.random() * 60, 64, 4 + Math.random() * 6); }
-  const t = new THREE.CanvasTexture(c); t.wrapS = THREE.RepeatWrapping; return t;
+  // noche cerrada: casi negro arriba, azul muy oscuro abajo, alguna estrella y la luna entre nubes
+  const W = 2048, Hh = 512, c = document.createElement('canvas'); c.width = W; c.height = Hh; const g = c.getContext('2d');
+  const gr = g.createLinearGradient(0, Hh, 0, 0);
+  gr.addColorStop(0, '#0d1220'); gr.addColorStop(0.2, '#0a0f1c'); gr.addColorStop(0.32, '#070a14'); gr.addColorStop(0.6, '#04060c'); gr.addColorStop(1, '#020306');
+  g.fillStyle = gr; g.fillRect(0, 0, W, Hh);
+  const r = mulberry32(77);
+  for (let i = 0; i < 260; i++) { const y = r() * Hh * 0.62, a = 0.25 + r() * 0.6; g.fillStyle = `rgba(210,215,235,${a * (1 - y / (Hh * 0.62)) * 0.9 + 0.1})`; g.fillRect(r() * W, y, r() < 0.1 ? 2 : 1, r() < 0.1 ? 2 : 1); }
+  const mx = W * 0.32, my = Hh * 0.3;
+  const gl = g.createRadialGradient(mx, my, 6, mx, my, 120); gl.addColorStop(0, 'rgba(170,185,215,.45)'); gl.addColorStop(0.25, 'rgba(90,105,140,.18)'); gl.addColorStop(1, 'rgba(0,0,0,0)');
+  g.fillStyle = gl; g.fillRect(mx - 130, my - 130, 260, 260);
+  g.fillStyle = '#d9dde6'; g.beginPath(); g.arc(mx, my, 11, 0, 6.29); g.fill();
+  g.fillStyle = 'rgba(150,155,170,.5)'; g.beginPath(); g.arc(mx - 3, my - 2, 3, 0, 6.29); g.fill(); g.beginPath(); g.arc(mx + 4, my + 3, 2, 0, 6.29); g.fill();
+  for (let i = 0; i < 14; i++) { const y = Hh * (0.2 + r() * 0.3), x = r() * W, w = 200 + r() * 500; const cg = g.createLinearGradient(0, y - 12, 0, y + 12); cg.addColorStop(0, 'rgba(0,0,0,0)'); cg.addColorStop(0.5, `rgba(${Math.abs(x - mx) < 300 ? '40,46,62' : '14,17,26'},.55)`); cg.addColorStop(1, 'rgba(0,0,0,0)'); g.fillStyle = cg; g.fillRect(x, y - 12, w, 24); }
+  const t = new THREE.CanvasTexture(c); t.wrapS = THREE.RepeatWrapping; t.magFilter = THREE.LinearFilter; t.minFilter = THREE.LinearMipmapLinearFilter; return t;
 }
 function buildExterior() {
   const FK = 0.22;
   const sky = new THREE.Mesh(new THREE.CylinderGeometry(95, 95, 140, 24, 1, true), ps1Mat(skyTex(), { emissive: 0xffffff, fogK: 0, side: THREE.BackSide }));
   sky.position.set(-2, 55, -3); scene.add(sky);
-  const top = new THREE.Mesh(new THREE.CircleGeometry(95, 24), ps1Mat(T.white, { color: 0x030408, emissive: 0xffffff, fogK: 0, side: THREE.DoubleSide })); top.rotation.x = Math.PI / 2; top.position.set(-2, 124, -3); scene.add(top);
+  const top = new THREE.Mesh(new THREE.CircleGeometry(95, 24), ps1Mat(T.white, { color: 0x020306, emissive: 0xffffff, fogK: 0, side: THREE.DoubleSide })); top.rotation.x = Math.PI / 2; top.position.set(-2, 124, -3); scene.add(top);
   const fac = (seed, o) => ps1Mat(facadeTex(seed, o), { emissive: 0xffffff, fogK: FK, tile: 15 });
   const roof = ps1Mat(T.concrete, { color: 0x3a3a40, emissive: 0x333333, fogK: FK, tile: 3 });
   const antennas = (x0, x1, z0, z1, yTop, n, seed) => {
@@ -5564,17 +5634,32 @@ function buildExterior() {
     }
   };
   // OESTE: calle lateral y bloque de enfrente (6 plantas)
-  box(fac(21, { floors: 5, cols: 8 }), -27, -26.6, -0.15, 18, -44, 30, { faces: '+x' });
-  box(roof, -40, -26.6, 18, 18.4, -44, 30, { faces: '+y+x' });
+  box(fac(21, { floors: 5, cols: 8 }), -27, -26.6, -0.15, 18, -44, 3.9, { faces: '+x' });
+  box(roof, -40, -26.6, 18, 18.4, -44, 3.9, { faces: '+y+x' });
   antennas(-34, -27.5, -40, 2, 18.4, 7, 5);
   box(ps1Mat(streetTex(3, [-30, -12, 2], 48), { emissive: 0xbbbbbb, fogK: FK, side: THREE.DoubleSide }), -26.6, -12.15, -0.2, -0.18, -44, 4.0, { faces: '+y', fit: [0, 0, 1, 1] });
   // ESTE: otro bloque más bajo (4 plantas) y más lejos
-  box(fac(77, { floors: 4, cols: 7, brick: [70, 52, 40] }), 23.6, 24, -0.15, 12, -44, 30, { faces: '-x' });
-  box(roof, 23.6, 40, 12, 12.4, -44, 30, { faces: '+y-x' });
-  // la acera de enfrente sigue a los lados (para que no se vea el vacío en diagonal)
-  box(fac(91, { floors: 5, cols: 8, brick: [62, 40, 30] }), 12, 23.6, -0.15, 15, 16.4, 16.8, { faces: '-z' });
-  box(fac(92, { floors: 5, cols: 8, brick: [66, 46, 34] }), -27, -24, -0.15, 15, 16.4, 16.8, { faces: '-z' });
-  box(roof, 12, 23.6, 15, 15.3, 16.4, 30, { faces: '+y-z' });
+  box(fac(77, { floors: 4, cols: 7, brick: [70, 52, 40] }), 23.6, 24, -0.15, 12, -44, 3.9, { faces: '-x' });
+  box(roof, 23.6, 40, 12, 12.4, -44, 3.9, { faces: '+y-x' });
+  // CALLE: larga, con bloques de distintas alturas a los dos lados y bocacalles; a lo lejos se pierde en la oscuridad
+  const FS = 0.5, sfac = (seed, o) => ps1Mat(facadeTex(seed, o), { emissive: 0xffffff, fogK: FS, tile: 15 });
+  const sroof = ps1Mat(T.concrete, { color: 0x2c2c32, emissive: 0x222222, fogK: FS, tile: 3 });
+  const seg = (x0, x1, h, seed, side, o = {}) => {
+    const fm = sfac(seed, Object.assign({ floors: Math.round(h / 3), cols: 8 }, o));
+    if (side > 0) { box(fm, x0, x1, -0.15, h, 16, 16.4, { faces: '-z' }); box(sroof, x0, x1, h, h + 0.4, 16, 28, { faces: '+y-z' }); }
+    else { box(fm, x0, x1, -0.15, h, 4.0, 4.15, { faces: '+z' }); box(sroof, x0, x1, h, h + 0.4, -6, 4.15, { faces: '+y+z' }); }
+  };
+  seg(-80, -50, 15, 211, 1); seg(-50, -20, 21, 212, 1, { brick: [70, 50, 38] }); seg(-20, 14, 15, 213, 1, { brick: [56, 38, 30] }); seg(20, 48, 18, 214, 1, { brick: [66, 44, 32] }); seg(48, 80, 12, 215, 1);
+  seg(-80, -36, 15, 201, -1); seg(-30, -12.15, 14, 203, -1, { brick: [62, 42, 32] }); seg(12, 30, 18, 204, -1, { brick: [74, 54, 42] }); seg(36, 80, 15, 205, -1);
+  box(sfac(221, { floors: 5, cols: 8 }), 13.6, 14, -0.15, 15, 16, 46, { faces: '+x' });
+  box(sfac(222, { floors: 6, cols: 8, brick: [60, 42, 34] }), 20, 20.4, -0.15, 18, 16, 46, { faces: '-x' });
+  box(sfac(223, { floors: 7, cols: 4 }), 14, 20, -0.15, 21, 46, 46.4, { faces: '-z' });
+  box(sfac(231, { floors: 5, cols: 8 }), -36.4, -36, -0.15, 15, -30, 4.0, { faces: '+x' }); box(sfac(232, { floors: 5, cols: 8 }), -30, -29.6, -0.15, 14, -30, 4.0, { faces: '-x' });
+  box(sfac(233, { floors: 5, cols: 8 }), 29.6, 30, -0.15, 18, -30, 4.0, { faces: '+x' }); box(sfac(234, { floors: 5, cols: 8 }), 36, 36.4, -0.15, 15, -30, 4.0, { faces: '-x' });
+  for (const lx of [-60, -40, -20, 15, 35, 55]) for (const lz of [6.3, 13.8]) {
+    if (Math.abs(lx - 15) < 3 && lz > 10) continue;
+    box(M.metal, lx - 0.06, lx + 0.06, 0, 4.2, lz - 0.06, lz + 0.06); box(M.lampOn, lx - 0.35, lx + 0.35, 4.1, 4.2, lz - 0.25, lz + 0.25);
+  }
   box(ps1Mat(T.concrete, { color: 0x1c1b1a, emissive: 0x1a1a1a, fogK: FK, tile: 4 }), -60, 60, -0.27, -0.25, -60, 60, { faces: '+y' });
   antennas(25, 34, -40, 2, 12.4, 6, 9);
   box(ps1Mat(streetTex(8, [-26, -6], 48), { emissive: 0xbbbbbb, fogK: FK }), 8.15, 23.6, -0.2, -0.18, -44, 4.0, { faces: '+y', fit: [1, 0, 0, 1] });
@@ -5745,8 +5830,8 @@ function buildBuilding() {
     // pulsador del minutero
     box(M.button, 3.5, 3.58, y + 1.15, y + 1.25, -2.01, -1.99, { faces: '-z' });
     interact(new V3(3.54, y + 1.2, -2.1), 1.3, () => 'Pulsar la luz', () => {
-      SFX.click(new V3(3.54, y + 1.2, -2.1), 0.6); makeNoise(new V3(3.54, y + 1.2, -2.1), 1.5);
-      if (WORLD.power === 'pre') { if (WORLD.stairTimer <= 0) SFX.buzzer(new V3(6, y + 2.6, -3), 0.12); WORLD.stairTimer = 40; }
+      SFX.button(new V3(3.54, y + 1.2, -2.1), 0.6); makeNoise(new V3(3.54, y + 1.2, -2.1), 1.5);
+      if (WORLD.power === 'pre') WORLD.stairTimer = 40;
       else if (WORLD.power === 'off') sub('Nada. No hay luz en todo el edificio.');
     });
     // nodos del pasillo
@@ -5832,14 +5917,15 @@ function buildGround(FN) {
   box(M.metal, -10.32, -9.96, 1.12, 1.72, 4.15, 4.185, { faces: '+x-x+y-y' });
   box(M.plaque, -9.2, -8.8, 2.42, 2.72, 4.15, 4.165, { faces: '+z', fit: [0, 0, 1, 1] });
   // calle
-  box(M.asphalt, -24, 12, -0.17, -0.15, 4.15, 16, { faces: '+y' });
-  box(M.street, -24, 12, -0.15, 0.0, 4.15, 6.4, { faces: '+y+z' });
+  box(M.asphalt, -80, 80, -0.17, -0.15, 4.15, 16, { faces: '+y' });
+  box(M.street, -80, 80, -0.15, 0.0, 4.15, 6.4, { faces: '+y+z' });
+  box(M.street, -80, 14, -0.15, 0.0, 13.9, 16, { faces: '+y-z' }); box(M.street, 20, 80, -0.15, 0.0, 13.9, 16, { faces: '+y-z' });
+  box(M.asphalt, 14, 20, -0.17, -0.15, 16, 46, { faces: '+y' });
   floorRect(-24, 12, 4.15, 6.4, 0, 'stone'); floorRect(-24, 12, 6.4, 16, -0.15, 'stone');
-  box(M.facade, -24, 12, -0.15, 14, 16, 16.4, { faces: '-z' });
-  box(M.facade, -24, -12.15, -0.15, 14, -4.2, 4.15, { faces: '+z' });
   box(M.facade, -12.15, -9.6, 0, 22, 4.0, 4.15, { faces: '+z', tile: 4 });   // fachada propia
   box(M.facade, -8.4, 12, 0, 22, 4.0, 4.15, { faces: '+z', tile: 4 });
   box(M.facade, -9.6, -8.4, 2.3, 22, 4.0, 4.15, { faces: '+z', tile: 4 });
+  for (const [cx, cz] of [[3, 14.9], [26, 14.9], [-34, 5.3], [44, 5.3]]) { box(M.car, cx - 2.1, cx + 2.1, 0, 0.72, cz - 0.85, cz + 0.85); box(M.car, cx - 1.3, cx + 1.1, 0.72, 1.2, cz - 0.75, cz + 0.75); box(M.dark, cx - 1.25, cx + 1.05, 0.76, 1.16, cz - 0.77, cz + 0.77, { faces: '+z-z' }); }
   box(M.car, -16, -11.8, 0, 0.75, 9.0, 10.8); box(M.car, -15.2, -12.5, 0.75, 1.25, 9.15, 10.65); box(M.dark, -15.1, -12.6, 0.8, 1.2, 9.1, 10.7, { faces: '+z-z' });
   solid(M.metal, -5.08, -4.92, 0, 4.2, 6.2, 6.36); box(M.lampOn, -5.4, -4.6, 4.1, 4.2, 6.0, 6.6);
   addLight(-5, 3.9, 6.3, 0xffa04a, 11, { i: 1.4, band: [-1, 4.0], group: 'street' });
@@ -6270,7 +6356,7 @@ function animPortera(dt) {
   S.t += dt * (0.6 + sp * 1.6);
   const ph = S.t * Math.PI;
   const kill = S.state === 'kill';
-  const chase = S.state === 'chase';
+  const chase = S.state === 'chase' || S.state === 'rush';
   root.rotation.x = lerp(root.rotation.x, kill ? -0.05 : chase ? 0.28 : 0.06, dt * 4);
   root.position.y = Math.abs(Math.sin(ph)) * 0.035 * Math.min(1, sp);
   root.rotation.z = Math.sin(ph) * 0.05 * Math.min(1, sp) + Math.sin(S.t * 0.37) * 0.03;
@@ -6432,6 +6518,7 @@ function porteraUpdate(dt) {
     animPortera(dt); voiceUpdate(dt); return;
   }
   if (S.state === 'kill') { S.moving = 0; animPortera(dt); voiceUpdate(dt); return; }
+  if (S.state === 'rush') { animPortera(dt); return; }
 
   // ---- percepción ----
   if (S.state !== 'chase') {
@@ -6909,21 +6996,43 @@ function updateStory(dt) {
   ST.playT += dt;
   const pf = Math.round((P.pos.y + 0.4) / H);
   // la primera vez que la ves: al fondo del pasillo del 6º
+  // al salir del 6ºB tras el apagón: ella está a la IZQUIERDA (junto al ascensor) y se te echa encima de golpe
   if (ST.stareArmed && pf === 6 && P.pos.z > -4.05 && P.pos.z < -1.9 && P.pos.x < 3.8) {
-    ST.stareArmed = false; porteraActivate(); setPorteraPos(new V3(-10.4, 18, -3)); S.state = 'stare'; ST.stareT = 0;
-    S.yaw = Math.atan2(P.pos.x - S.pos.x, P.pos.z - S.pos.z);
+    ST.stareArmed = false; porteraActivate(); setPorteraPos(new V3(Math.min(3.1, P.pos.x + 4.6), 18, -2.75)); S.state = 'stare'; ST.stareT = 0;
+    S.yaw = Math.atan2(P.pos.x - S.pos.x, P.pos.z - S.pos.z); if (S.voice) S.voice.setMode('off');
   }
   if (S.state === 'stare') {
     ST.stareT += dt;
-    const d = S.pos.distanceTo(P.pos);
-    const lit = beamOnHer();
-    if (lit && !ST.stareLit) { ST.stareLit = true; ST.stareT = Math.max(ST.stareT, 4.2); SFX.sting(0.8); P.shake = 0.5; }
-    if (ST.stareT > 5.5 || d < 4.5) {
-      flash(0x000000, 1); U.flOn.value = 0; SFX.thump(null, 1, 50);
-      setPorteraPos(WORLD.hallNode.p); S.state = 'patrol'; S.path = []; S.cooldown = 25;
-      setTimeout(() => sub('NICO: ...¿Señora? ...Ha sido el cansancio. Ha sido el cansancio.'), 900);
-      if (ST.stareLit) setTimeout(() => sub('No le alumbres la cara. Eso decía la nota.', 3.4), 4200);
+    const to = S.pos.clone().add(new V3(0, 1.6, 0)).sub(camera.position).normalize();
+    const seen = new V3(0, 0, -1).applyQuaternion(camera.quaternion).dot(to) > 0.8;
+    if (!ST.rushCue && ST.stareT > 2.0 && !seen) { ST.rushCue = true; SFX.creak(S.pos.clone().add(new V3(0, 1, 0)), 0.7, 1.2); }   // un crujido para que mires
+    if ((seen && ST.stareT > 0.35) || ST.stareT > 5.0) { S.state = 'rush'; ST.rushT = 0; SFX.sting(0.7); }
+  }
+  if (S.state === 'rush') {
+    ST.rushT += dt;
+    const dx = P.pos.x - S.pos.x, dz = P.pos.z - S.pos.z, d = Math.hypot(dx, dz);
+    const sp = 8 + ST.rushT * 26, step = Math.min(sp * dt, Math.max(0, d - 0.6));
+    S.pos.x += dx / d * step; S.pos.z += dz / d * step; S.g.position.copy(S.pos); S.yaw = Math.atan2(dx, dz); S.moving = Math.min(sp, 4);
+    if (S.bones) { for (const k of ['LeftArm', 'RightArm']) if (S.bones[k]) S.bones[k].rotateX(1.0); }   // brazos hacia ti
+    POST.glitch.value = 0.15 + ST.rushT * 0.8;
+    if (d < 0.75 || ST.rushT > 0.75) {
+      SFX.jumpscare(0.85); P.shake = 1.0; ST.rushHit = 0.8; ST.rushFace = true;
+      // la cámara se gira de golpe hacia ella: su cara pegada a la tuya un instante
+      P.yaw = Math.atan2(-(S.pos.x - P.pos.x), -(S.pos.z - P.pos.z)); P.pitch = 0;
+      S.state = 'stare'; S.moving = 0; ST.stareT = -99;
+      setTimeout(() => sub('NICO: ¿¡Qué...!? ...No. No. Ha sido el cansancio. Ha sido el cansancio.'), 1300);
+      setTimeout(() => sub('Escóndete. Y no hagas ruido.', 3.2), 5200);
     }
+  }
+  if (ST.rushHit > 0) {
+    ST.rushHit -= dt;
+    if (ST.rushFace) {
+      if (ST.rushHit > 0.66) { const f = new V3(-Math.sin(P.yaw), 0, -Math.cos(P.yaw)); S.pos.set(P.pos.x + f.x * 0.7, P.pos.y + P.eyeH - (S.headH || 2.1) - 0.06, P.pos.z + f.z * 0.7); S.yaw = Math.atan2(-f.x, -f.z); S.g.position.copy(S.pos); }
+      else { ST.rushFace = false; setPorteraPos(WORLD.hallNode.p); S.state = 'patrol'; S.path = []; S.cooldown = 25; }
+    }
+    POST.blackA.value = ST.rushHit > 0.66 ? 0 : ST.rushHit > 0.2 ? 1 : Math.max(0, ST.rushHit / 0.2);
+    POST.glitch.value = ST.rushHit > 0.66 ? 0.6 : 0;
+    if (ST.rushHit <= 0) { POST.blackA.value = 0; POST.glitch.value = 0; }
   }
   // espejo del 4ºD
   if (ST.phase === 1 && !ST.mirrorDone && pf === 4 && WORLD.mirrorPos && camera.position.distanceTo(WORLD.mirrorPos) < 2.8) {
@@ -6941,7 +7050,7 @@ function updateStory(dt) {
   // el ascensor se mueve sin luz
   if (ST.elevT > 0) { ST.elevT -= dt; if (ST.elevT <= 0) { SFX.elevator(new V3(2.5, pf * H + 1.5, -5)); setTimeout(() => sub('NICO: ¿El ascensor? ...Si no hay luz.'), 2500); } }
   // sonidos del edificio
-  ST.distantT -= dt; if (ST.distantT < 0) { ST.distantT = rnd(9, 22); SFX.distant(); }
+  ST.distantT -= dt; if (ST.distantT < 0) { const intense = ST.pizzaLeft; ST.distantT = intense ? rnd(5, 12) : rnd(9, 20); SFX.distant(intense); }
   if (ST.phase === 1) {
     ST.knockT -= dt;
     if (ST.knockT < 0) {
@@ -7041,9 +7150,11 @@ function updateAudio(dt) {
   let target = 0;
   if (MODE === 'play' && S.state !== 'dormant') {
     const d = S.pos.distanceTo(P.pos) + Math.abs(S.pos.y - P.pos.y) * 1.5;
-    target = S.state === 'chase' ? 1 : S.state === 'stare' ? 0.75 : clamp(1 - d / 15, 0, 1) * 0.85;
+    target = S.state === 'chase' || S.state === 'rush' ? 1 : S.state === 'stare' ? 0.75 : clamp(1 - d / 15, 0, 1) * 0.85;
     if (P.hidden && S.state !== 'chase') target *= 0.8;
   }
+  // en cuanto dejas la pizza, el edificio ya no está tranquilo
+  if (MODE === 'play' && ST.pizzaLeft && ST.phase < 2) target = Math.max(target, ST.phase === 0 ? 0.32 : 0.22);
   ST.fear += (target - ST.fear) * Math.min(1, dt * (target > ST.fear ? 2.5 : 0.6));
   POST.fear.value = ST.fear * 0.85;
   setTension(ST.fear, S.state === 'chase');
@@ -7059,7 +7170,7 @@ function updateAudio(dt) {
     ST.near = (ST.near || 0) + (nt - (ST.near || 0)) * Math.min(1, dt * (nt > (ST.near || 0) ? 4 : 1.5));
     setRiser(ST.near);
     POST.tunnel.value = ST.near * 0.7;
-    POST.glitch.value = ST.near > 0.6 && Math.random() < (ST.near - 0.6) * 0.5 ? (ST.near - 0.5) * 0.4 : 0;
+    if (!(ST.rushHit > 0) && S.state !== 'rush') POST.glitch.value = ST.near > 0.6 && Math.random() < (ST.near - 0.6) * 0.5 ? (ST.near - 0.5) * 0.4 : 0;
   }
   const hbFear = Math.max(ST.fear, (ST.near || 0) * 1.1);
   if (hbFear > 0.42 && MODE === 'play') { ST.hbT -= dt; if (ST.hbT <= 0) { ST.hbT = lerp(1.0, 0.3, clamp((hbFear - 0.42) / 0.68, 0, 1)); SFX.heartbeat(0.25 + Math.min(1, hbFear) * 0.55); } }

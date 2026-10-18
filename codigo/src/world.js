@@ -456,18 +456,26 @@ function streetTex(seed, lamps, len) {
   return new THREE.CanvasTexture(c);
 }
 function skyTex() {
-  const c = document.createElement('canvas'); c.width = 64; c.height = 256; const g = c.getContext('2d');
-  const gr = g.createLinearGradient(0, 256, 0, 0);
-  gr.addColorStop(0, '#4a3324'); gr.addColorStop(0.2, '#3a2a26'); gr.addColorStop(0.3, '#262230'); gr.addColorStop(0.55, '#141522'); gr.addColorStop(1, '#06070c');
-  g.fillStyle = gr; g.fillRect(0, 0, 64, 256);
-  for (let i = 0; i < 6; i++) { g.fillStyle = 'rgba(90,60,40,.12)'; g.fillRect(0, 150 + Math.random() * 60, 64, 4 + Math.random() * 6); }
-  const t = new THREE.CanvasTexture(c); t.wrapS = THREE.RepeatWrapping; return t;
+  // noche cerrada: casi negro arriba, azul muy oscuro abajo, alguna estrella y la luna entre nubes
+  const W = 2048, Hh = 512, c = document.createElement('canvas'); c.width = W; c.height = Hh; const g = c.getContext('2d');
+  const gr = g.createLinearGradient(0, Hh, 0, 0);
+  gr.addColorStop(0, '#0d1220'); gr.addColorStop(0.2, '#0a0f1c'); gr.addColorStop(0.32, '#070a14'); gr.addColorStop(0.6, '#04060c'); gr.addColorStop(1, '#020306');
+  g.fillStyle = gr; g.fillRect(0, 0, W, Hh);
+  const r = mulberry32(77);
+  for (let i = 0; i < 260; i++) { const y = r() * Hh * 0.62, a = 0.25 + r() * 0.6; g.fillStyle = `rgba(210,215,235,${a * (1 - y / (Hh * 0.62)) * 0.9 + 0.1})`; g.fillRect(r() * W, y, r() < 0.1 ? 2 : 1, r() < 0.1 ? 2 : 1); }
+  const mx = W * 0.32, my = Hh * 0.3;
+  const gl = g.createRadialGradient(mx, my, 6, mx, my, 120); gl.addColorStop(0, 'rgba(170,185,215,.45)'); gl.addColorStop(0.25, 'rgba(90,105,140,.18)'); gl.addColorStop(1, 'rgba(0,0,0,0)');
+  g.fillStyle = gl; g.fillRect(mx - 130, my - 130, 260, 260);
+  g.fillStyle = '#d9dde6'; g.beginPath(); g.arc(mx, my, 11, 0, 6.29); g.fill();
+  g.fillStyle = 'rgba(150,155,170,.5)'; g.beginPath(); g.arc(mx - 3, my - 2, 3, 0, 6.29); g.fill(); g.beginPath(); g.arc(mx + 4, my + 3, 2, 0, 6.29); g.fill();
+  for (let i = 0; i < 14; i++) { const y = Hh * (0.2 + r() * 0.3), x = r() * W, w = 200 + r() * 500; const cg = g.createLinearGradient(0, y - 12, 0, y + 12); cg.addColorStop(0, 'rgba(0,0,0,0)'); cg.addColorStop(0.5, `rgba(${Math.abs(x - mx) < 300 ? '40,46,62' : '14,17,26'},.55)`); cg.addColorStop(1, 'rgba(0,0,0,0)'); g.fillStyle = cg; g.fillRect(x, y - 12, w, 24); }
+  const t = new THREE.CanvasTexture(c); t.wrapS = THREE.RepeatWrapping; t.magFilter = THREE.LinearFilter; t.minFilter = THREE.LinearMipmapLinearFilter; return t;
 }
 function buildExterior() {
   const FK = 0.22;
   const sky = new THREE.Mesh(new THREE.CylinderGeometry(95, 95, 140, 24, 1, true), ps1Mat(skyTex(), { emissive: 0xffffff, fogK: 0, side: THREE.BackSide }));
   sky.position.set(-2, 55, -3); scene.add(sky);
-  const top = new THREE.Mesh(new THREE.CircleGeometry(95, 24), ps1Mat(T.white, { color: 0x030408, emissive: 0xffffff, fogK: 0, side: THREE.DoubleSide })); top.rotation.x = Math.PI / 2; top.position.set(-2, 124, -3); scene.add(top);
+  const top = new THREE.Mesh(new THREE.CircleGeometry(95, 24), ps1Mat(T.white, { color: 0x020306, emissive: 0xffffff, fogK: 0, side: THREE.DoubleSide })); top.rotation.x = Math.PI / 2; top.position.set(-2, 124, -3); scene.add(top);
   const fac = (seed, o) => ps1Mat(facadeTex(seed, o), { emissive: 0xffffff, fogK: FK, tile: 15 });
   const roof = ps1Mat(T.concrete, { color: 0x3a3a40, emissive: 0x333333, fogK: FK, tile: 3 });
   const antennas = (x0, x1, z0, z1, yTop, n, seed) => {
@@ -479,17 +487,32 @@ function buildExterior() {
     }
   };
   // OESTE: calle lateral y bloque de enfrente (6 plantas)
-  box(fac(21, { floors: 5, cols: 8 }), -27, -26.6, -0.15, 18, -44, 30, { faces: '+x' });
-  box(roof, -40, -26.6, 18, 18.4, -44, 30, { faces: '+y+x' });
+  box(fac(21, { floors: 5, cols: 8 }), -27, -26.6, -0.15, 18, -44, 3.9, { faces: '+x' });
+  box(roof, -40, -26.6, 18, 18.4, -44, 3.9, { faces: '+y+x' });
   antennas(-34, -27.5, -40, 2, 18.4, 7, 5);
   box(ps1Mat(streetTex(3, [-30, -12, 2], 48), { emissive: 0xbbbbbb, fogK: FK, side: THREE.DoubleSide }), -26.6, -12.15, -0.2, -0.18, -44, 4.0, { faces: '+y', fit: [0, 0, 1, 1] });
   // ESTE: otro bloque más bajo (4 plantas) y más lejos
-  box(fac(77, { floors: 4, cols: 7, brick: [70, 52, 40] }), 23.6, 24, -0.15, 12, -44, 30, { faces: '-x' });
-  box(roof, 23.6, 40, 12, 12.4, -44, 30, { faces: '+y-x' });
-  // la acera de enfrente sigue a los lados (para que no se vea el vacío en diagonal)
-  box(fac(91, { floors: 5, cols: 8, brick: [62, 40, 30] }), 12, 23.6, -0.15, 15, 16.4, 16.8, { faces: '-z' });
-  box(fac(92, { floors: 5, cols: 8, brick: [66, 46, 34] }), -27, -24, -0.15, 15, 16.4, 16.8, { faces: '-z' });
-  box(roof, 12, 23.6, 15, 15.3, 16.4, 30, { faces: '+y-z' });
+  box(fac(77, { floors: 4, cols: 7, brick: [70, 52, 40] }), 23.6, 24, -0.15, 12, -44, 3.9, { faces: '-x' });
+  box(roof, 23.6, 40, 12, 12.4, -44, 3.9, { faces: '+y-x' });
+  // CALLE: larga, con bloques de distintas alturas a los dos lados y bocacalles; a lo lejos se pierde en la oscuridad
+  const FS = 0.5, sfac = (seed, o) => ps1Mat(facadeTex(seed, o), { emissive: 0xffffff, fogK: FS, tile: 15 });
+  const sroof = ps1Mat(T.concrete, { color: 0x2c2c32, emissive: 0x222222, fogK: FS, tile: 3 });
+  const seg = (x0, x1, h, seed, side, o = {}) => {
+    const fm = sfac(seed, Object.assign({ floors: Math.round(h / 3), cols: 8 }, o));
+    if (side > 0) { box(fm, x0, x1, -0.15, h, 16, 16.4, { faces: '-z' }); box(sroof, x0, x1, h, h + 0.4, 16, 28, { faces: '+y-z' }); }
+    else { box(fm, x0, x1, -0.15, h, 4.0, 4.15, { faces: '+z' }); box(sroof, x0, x1, h, h + 0.4, -6, 4.15, { faces: '+y+z' }); }
+  };
+  seg(-80, -50, 15, 211, 1); seg(-50, -20, 21, 212, 1, { brick: [70, 50, 38] }); seg(-20, 14, 15, 213, 1, { brick: [56, 38, 30] }); seg(20, 48, 18, 214, 1, { brick: [66, 44, 32] }); seg(48, 80, 12, 215, 1);
+  seg(-80, -36, 15, 201, -1); seg(-30, -12.15, 14, 203, -1, { brick: [62, 42, 32] }); seg(12, 30, 18, 204, -1, { brick: [74, 54, 42] }); seg(36, 80, 15, 205, -1);
+  box(sfac(221, { floors: 5, cols: 8 }), 13.6, 14, -0.15, 15, 16, 46, { faces: '+x' });
+  box(sfac(222, { floors: 6, cols: 8, brick: [60, 42, 34] }), 20, 20.4, -0.15, 18, 16, 46, { faces: '-x' });
+  box(sfac(223, { floors: 7, cols: 4 }), 14, 20, -0.15, 21, 46, 46.4, { faces: '-z' });
+  box(sfac(231, { floors: 5, cols: 8 }), -36.4, -36, -0.15, 15, -30, 4.0, { faces: '+x' }); box(sfac(232, { floors: 5, cols: 8 }), -30, -29.6, -0.15, 14, -30, 4.0, { faces: '-x' });
+  box(sfac(233, { floors: 5, cols: 8 }), 29.6, 30, -0.15, 18, -30, 4.0, { faces: '+x' }); box(sfac(234, { floors: 5, cols: 8 }), 36, 36.4, -0.15, 15, -30, 4.0, { faces: '-x' });
+  for (const lx of [-60, -40, -20, 15, 35, 55]) for (const lz of [6.3, 13.8]) {
+    if (Math.abs(lx - 15) < 3 && lz > 10) continue;
+    box(M.metal, lx - 0.06, lx + 0.06, 0, 4.2, lz - 0.06, lz + 0.06); box(M.lampOn, lx - 0.35, lx + 0.35, 4.1, 4.2, lz - 0.25, lz + 0.25);
+  }
   box(ps1Mat(T.concrete, { color: 0x1c1b1a, emissive: 0x1a1a1a, fogK: FK, tile: 4 }), -60, 60, -0.27, -0.25, -60, 60, { faces: '+y' });
   antennas(25, 34, -40, 2, 12.4, 6, 9);
   box(ps1Mat(streetTex(8, [-26, -6], 48), { emissive: 0xbbbbbb, fogK: FK }), 8.15, 23.6, -0.2, -0.18, -44, 4.0, { faces: '+y', fit: [1, 0, 0, 1] });
@@ -660,8 +683,8 @@ function buildBuilding() {
     // pulsador del minutero
     box(M.button, 3.5, 3.58, y + 1.15, y + 1.25, -2.01, -1.99, { faces: '-z' });
     interact(new V3(3.54, y + 1.2, -2.1), 1.3, () => 'Pulsar la luz', () => {
-      SFX.click(new V3(3.54, y + 1.2, -2.1), 0.6); makeNoise(new V3(3.54, y + 1.2, -2.1), 1.5);
-      if (WORLD.power === 'pre') { if (WORLD.stairTimer <= 0) SFX.buzzer(new V3(6, y + 2.6, -3), 0.12); WORLD.stairTimer = 40; }
+      SFX.button(new V3(3.54, y + 1.2, -2.1), 0.6); makeNoise(new V3(3.54, y + 1.2, -2.1), 1.5);
+      if (WORLD.power === 'pre') WORLD.stairTimer = 40;
       else if (WORLD.power === 'off') sub('Nada. No hay luz en todo el edificio.');
     });
     // nodos del pasillo
@@ -747,14 +770,15 @@ function buildGround(FN) {
   box(M.metal, -10.32, -9.96, 1.12, 1.72, 4.15, 4.185, { faces: '+x-x+y-y' });
   box(M.plaque, -9.2, -8.8, 2.42, 2.72, 4.15, 4.165, { faces: '+z', fit: [0, 0, 1, 1] });
   // calle
-  box(M.asphalt, -24, 12, -0.17, -0.15, 4.15, 16, { faces: '+y' });
-  box(M.street, -24, 12, -0.15, 0.0, 4.15, 6.4, { faces: '+y+z' });
+  box(M.asphalt, -80, 80, -0.17, -0.15, 4.15, 16, { faces: '+y' });
+  box(M.street, -80, 80, -0.15, 0.0, 4.15, 6.4, { faces: '+y+z' });
+  box(M.street, -80, 14, -0.15, 0.0, 13.9, 16, { faces: '+y-z' }); box(M.street, 20, 80, -0.15, 0.0, 13.9, 16, { faces: '+y-z' });
+  box(M.asphalt, 14, 20, -0.17, -0.15, 16, 46, { faces: '+y' });
   floorRect(-24, 12, 4.15, 6.4, 0, 'stone'); floorRect(-24, 12, 6.4, 16, -0.15, 'stone');
-  box(M.facade, -24, 12, -0.15, 14, 16, 16.4, { faces: '-z' });
-  box(M.facade, -24, -12.15, -0.15, 14, -4.2, 4.15, { faces: '+z' });
   box(M.facade, -12.15, -9.6, 0, 22, 4.0, 4.15, { faces: '+z', tile: 4 });   // fachada propia
   box(M.facade, -8.4, 12, 0, 22, 4.0, 4.15, { faces: '+z', tile: 4 });
   box(M.facade, -9.6, -8.4, 2.3, 22, 4.0, 4.15, { faces: '+z', tile: 4 });
+  for (const [cx, cz] of [[3, 14.9], [26, 14.9], [-34, 5.3], [44, 5.3]]) { box(M.car, cx - 2.1, cx + 2.1, 0, 0.72, cz - 0.85, cz + 0.85); box(M.car, cx - 1.3, cx + 1.1, 0.72, 1.2, cz - 0.75, cz + 0.75); box(M.dark, cx - 1.25, cx + 1.05, 0.76, 1.16, cz - 0.77, cz + 0.77, { faces: '+z-z' }); }
   box(M.car, -16, -11.8, 0, 0.75, 9.0, 10.8); box(M.car, -15.2, -12.5, 0.75, 1.25, 9.15, 10.65); box(M.dark, -15.1, -12.6, 0.8, 1.2, 9.1, 10.7, { faces: '+z-z' });
   solid(M.metal, -5.08, -4.92, 0, 4.2, 6.2, 6.36); box(M.lampOn, -5.4, -4.6, 4.1, 4.2, 6.0, 6.6);
   addLight(-5, 3.9, 6.3, 0xffa04a, 11, { i: 1.4, band: [-1, 4.0], group: 'street' });

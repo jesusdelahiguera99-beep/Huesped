@@ -99,7 +99,7 @@ function animPortera(dt) {
   S.t += dt * (0.6 + sp * 1.6);
   const ph = S.t * Math.PI;
   const kill = S.state === 'kill';
-  const chase = S.state === 'chase';
+  const chase = S.state === 'chase' || S.state === 'rush';
   root.rotation.x = lerp(root.rotation.x, kill ? -0.05 : chase ? 0.28 : 0.06, dt * 4);
   root.position.y = Math.abs(Math.sin(ph)) * 0.035 * Math.min(1, sp);
   root.rotation.z = Math.sin(ph) * 0.05 * Math.min(1, sp) + Math.sin(S.t * 0.37) * 0.03;
@@ -261,6 +261,7 @@ function porteraUpdate(dt) {
     animPortera(dt); voiceUpdate(dt); return;
   }
   if (S.state === 'kill') { S.moving = 0; animPortera(dt); voiceUpdate(dt); return; }
+  if (S.state === 'rush') { animPortera(dt); return; }
 
   // ---- percepción ----
   if (S.state !== 'chase') {
