@@ -420,13 +420,7 @@ function updateStory(dt) {
   ST.playT += dt;
   const pf = Math.round((P.pos.y + 0.4) / H);
   // la primera vez que la ves: al fondo del pasillo del 6º
-  // subiendo por primera vez: al llegar al 3º, un grito agudísimo detrás de la puerta del 3ºB (una sola vez, sin mover la cámara)
-  if (!ST.floor3Done && ST.phase === 0 && !ST.pizzaLeft && P.pos.x > 3.6 && P.pos.y > 3 * H - 0.25 && P.pos.y < 3 * H + 1.2) {
-    ST.floor3Done = true; const d = ROOMDOORS['3B'];
-    SFX.lisaScream(d.pos.clone().add(new V3(0, 0.4, 0)), 1);   // sin tocar la tensión: ni temblor, ni zumbido
-    setTimeout(() => sub('NICO: ...¿Qué ha sido eso? ...Sexto. Entrega la pizza y vete.'), 2600);
-    d.lockedText = 'Silencio. Ni un ruido al otro lado. Ni respiración.';
-  }
+  // (el grito del 3º se ha quitado: no tenía que ver con la historia)
   // al salir del 6ºB tras el apagón: ella está a la IZQUIERDA (junto al ascensor) y se te echa encima de golpe
   if (ST.stareArmed && pf === 6 && P.pos.z > -4.05 && P.pos.z < -1.9 && P.pos.x < 3.8) {
     ST.stareArmed = false; porteraActivate(); setPorteraPos(new V3(Math.min(3.1, P.pos.x + 4.6), 18, -2.75)); S.state = 'stare'; ST.stareT = 0;
