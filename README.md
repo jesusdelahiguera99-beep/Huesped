@@ -33,5 +33,6 @@ Consejo: no le alumbres la cara.
 
 - Pasos: Veloren (GPL-3.0).
 - Puertas: CGEffex y bennstir; armario: Percy Duke (CC BY 3.0, vía Minetest Game).
+- Mueble arrastrado en el piso de arriba: "StoneDrag" y "Step1" de SCP: Containment Breach (Regalis11 y colaboradores, CC BY-SA 3.0), procesados.
 - Modelos 3D y parte de las texturas generados con Higgsfield.
 - Motor 3D: [Three.js](https://threejs.org) (MIT).
