@@ -365,14 +365,14 @@ const SFX = {
       o.connect(bp); bp.connect(g); g.connect(out.input); o.start(t); o.stop(t + d + 0.1);
     } else if (kind === 7) { const d = DOORS[Math.floor(Math.random() * DOORS.length)]; if (d && d.pos.distanceTo(cam ? cam.position : p) < 14) setTimeout(() => SFX.knock(d.pos.clone(), 0.5), 0); else SFX.knock(p, 0.4); }   // golpes en una puerta
     else if (kind === 8) SFX.whisper(0.28);                                                             // susurro al oído
-    else if (kind === 9) { // un teléfono antiguo suena lejos y se corta
-      const out = spatial(above, { vol: 0.45, rev: 0.6, ref: 3 }); const n = Math.random() < 0.5 ? 1 : 2;
+    else if (kind === 9) { // timbre de teléfono antiguo de campanilla (martillo entre dos campanas), lejos, y se corta
+      const out = spatial(above, { vol: 0.7, rev: 0.6, ref: 3 }); const n = Math.random() < 0.5 ? 1 : 2;
       for (let r = 0; r < n; r++) {
-        const t0 = t + r * 3; const o1 = ctx.createOscillator(), o2 = ctx.createOscillator(); o1.frequency.value = 440; o2.frequency.value = 480;
-        const am = ctx.createOscillator(); am.type = 'square'; am.frequency.value = 22; const ag = gainNode(0.5); const g = gainNode(0); am.connect(ag); ag.connect(g.gain);
-        g.gain.setValueAtTime(0.0001, t0); g.gain.setValueAtTime(0.5, t0 + 0.01); g.gain.setValueAtTime(0.5, t0 + (r === n - 1 ? rnd(0.4, 1.0) : 1.1)); g.gain.linearRampToValueAtTime(0.0001, t0 + (r === n - 1 ? 1.05 : 1.2));
-        const bp = filt('bandpass', 900, 1.5); o1.connect(bp); o2.connect(bp); bp.connect(g); g.connect(out.input);
-        for (const o of [o1, o2, am]) { o.start(t0); o.stop(t0 + 1.3); }
+        const t0 = t + r * 3.2, dur = r === n - 1 ? rnd(0.5, 1.2) : 1.4;
+        for (let hk = 0; hk * 0.05 < dur; hk++) {
+          const th = t0 + hk * 0.05, bell = hk % 2 ? [1180, 2920, 4150] : [1310, 3180, 4620];
+          for (let pi = 0; pi < 3; pi++) { const o = ctx.createOscillator(); o.frequency.value = bell[pi] * (1 + rnd(-0.003, 0.003)); const g = gainNode(0); envAD(g, th, 0.001, 0.09, [0.22, 0.1, 0.05][pi]); o.connect(g); g.connect(out.input); o.start(th); o.stop(th + 0.12); }
+        }
       }
     } else if (kind === 10) { // alguien respira detrás de ti
       const out = spatial(behind(), { vol: 0.5, rev: 0.1, ref: 0.8, roll: 1.5 });
@@ -427,8 +427,9 @@ const SFX = {
   },
   // golpe brutal contra una puerta: grave + madera + traqueteo del picaporte y el marco
   doorBang(pos, vol = 1) {
-    if (!SND.ctx) return; const ctx = SND.ctx, t = now(); const out = spatial(pos, { vol: vol * 3.2, rev: 0.5, ref: 4, roll: 0.8 });
-    const o = ctx.createOscillator(); o.frequency.setValueAtTime(95, t); o.frequency.exponentialRampToValueAtTime(42, t + 0.25); const og = gainNode(0); envAD(og, t, 0.002, 0.3, 1.0); o.connect(og); og.connect(out.input); o.start(t); o.stop(t + 0.35);
+    if (!SND.ctx) return; const ctx = SND.ctx, t = now(); const out = spatial(pos, { vol: vol * 5.0, rev: 0.6, ref: 6, roll: 0.6 });
+    const o = ctx.createOscillator(); o.frequency.setValueAtTime(110, t); o.frequency.exponentialRampToValueAtTime(38, t + 0.3); const og = gainNode(0); envAD(og, t, 0.002, 0.38, 1.4);
+    const cr = nsrc('white'); const crb = filt('bandpass', 900, 0.9); const crg = gainNode(0); envAD(crg, t, 0.0008, 0.05, 1.1); cr.connect(crb); crb.connect(crg); crg.connect(out.input); cr.start(t, Math.random(), 0.08); o.connect(og); og.connect(out.input); o.start(t); o.stop(t + 0.35);
     const w = nsrc('brown'); const wb = filt('bandpass', 260, 1.2); const wg = gainNode(0); envAD(wg, t, 0.001, 0.12, 1.2); w.connect(wb); wb.connect(wg); wg.connect(out.input); w.start(t, Math.random(), 0.2);
     for (let k = 0; k < 5; k++) { const tk = t + 0.01 + k * rnd(0.018, 0.035); const r = nsrc('white'); const rb = filt('bandpass', rnd(2200, 4200), 6); const rg = gainNode(0); envAD(rg, tk, 0.0005, 0.02, 0.35 / (k + 1)); r.connect(rb); rb.connect(rg); rg.connect(out.input); r.start(tk, Math.random(), 0.05); }
   },
@@ -556,6 +557,27 @@ function startAmbience() {
   const ua = nsrc('brown', true); const ulp = filt('bandpass', 90, 0.8); const uag = gainNode(0.25); const ulfo = SND.ctx.createOscillator(); ulfo.frequency.value = 0.07; const ulg = gainNode(0.22); ulfo.connect(ulg); ulg.connect(uag.gain); ulfo.start();
   ua.connect(ulp); ulp.connect(uag); uag.connect(un); ua.start();
   SND.loops.unease = un;
+  shutterLoop();
+}
+// persiana que traquetea con el viento, sin parar, junto a la ventana más cercana del pasillo o la escalera
+function shutterLoop() {
+  if (!SND.ctx) return;
+  const ctx = SND.ctx, t = now();
+  if (ctx.state === 'running') {
+    const y = SND.listenerY, cam = (typeof camera !== 'undefined') ? camera.position : new V3();
+    const pos = Math.abs(cam.x - 8) < Math.abs(cam.x + 12) ? new V3(8.0, Math.floor(y / H) * H + 1.6, -3) : new V3(-12.0, Math.floor(y / H) * H + 1.6, -3);
+    const out = spatial(pos, { vol: 1.6, rev: 0.45, ref: 3, roll: 0.9 });
+    const gust = rnd(0.7, 2.0), n = Math.floor(gust * rnd(14, 26)), amp = rnd(0.35, 0.8);
+    const w = nsrc('pink'); const wl = filt('bandpass', 500, 0.6); const wg = gainNode(0); wg.gain.setValueAtTime(0.0001, t); wg.gain.linearRampToValueAtTime(0.12 * amp, t + gust * 0.4); wg.gain.linearRampToValueAtTime(0.0001, t + gust + 0.4);
+    w.connect(wl); wl.connect(wg); wg.connect(out.input); w.start(t, Math.random(), gust + 0.5);
+    for (let i = 0; i < n; i++) {
+      const u = i / n, th = t + u * gust + rnd(0, 0.02), env = Math.sin(Math.PI * u) * amp;
+      const c = nsrc('white'); const cb = filt('bandpass', rnd(1400, 3200), 3); const cg = gainNode(0); envAD(cg, th, 0.0005, rnd(0.006, 0.014), 0.5 * env);
+      c.connect(cb); cb.connect(cg); cg.connect(out.input); c.start(th, Math.random(), 0.03);
+      if (Math.random() < 0.12) { const k = nsrc('brown'); const kb = filt('bandpass', 220, 2); const kg = gainNode(0); envAD(kg, th, 0.001, 0.05, 0.6 * env); k.connect(kb); kb.connect(kg); kg.connect(out.input); k.start(th, Math.random(), 0.08); }
+    }
+    setTimeout(shutterLoop, (gust + rnd(1.2, 4.5)) * 1000);
+  } else setTimeout(shutterLoop, 1000);
 }
 function setRiser(r, fast) {
   const R = SND.loops.riser; if (!R) return; const t = now(), tc = fast ? 0.01 : 0.12;
