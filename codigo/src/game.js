@@ -416,6 +416,16 @@ function updateStory(dt) {
   ST.playT += dt;
   const pf = Math.round((P.pos.y + 0.4) / H);
   // la primera vez que la ves: al fondo del pasillo del 6º
+  // subiendo por primera vez: al pasar por el 3º, un grito al otro lado de una puerta y golpes brutales (una sola vez)
+  if (!ST.floor3Done && ST.phase === 0 && !ST.pizzaLeft && P.pos.x > 3.6 && P.pos.y > 3 * H - 0.7 && P.pos.y < 3 * H + 1.2) {
+    ST.floor3Done = true; const d = ROOMDOORS['3B']; ST.bangDoor = d; d.baseZ = d.g.position.z;
+    SFX.womanScream(d.pos.clone(), 1); ST.fear = Math.max(ST.fear, 0.6);
+    const gaps = [1450, 380, 360, 340, 330, 320, 460]; let acc = 0;
+    gaps.forEach((g, i) => { acc += g; setTimeout(() => { if (MODE !== 'play' && MODE !== 'pause') return; SFX.doorBang(d.pos.clone(), i === gaps.length - 1 ? 1.4 : 1); ST.bangT = 0.09; P.shake = Math.max(P.shake, 0.22); ST.fear = Math.max(ST.fear, 0.8); }, acc); });
+    setTimeout(() => sub('NICO: ...¿Pero qué...? ...Sexto. Entrega la pizza y vete.'), acc + 1400);
+    d.lockedText = 'Silencio. Ni un ruido al otro lado. Ni respiración.';
+  }
+  if (ST.bangT > 0 && ST.bangDoor) { ST.bangT -= dt; const dd = ST.bangDoor; dd.g.position.z = dd.baseZ + (ST.bangT > 0 ? Math.sin(ST.bangT * 140) * 0.025 : 0); }
   // al salir del 6ºB tras el apagón: ella está a la IZQUIERDA (junto al ascensor) y se te echa encima de golpe
   if (ST.stareArmed && pf === 6 && P.pos.z > -4.05 && P.pos.z < -1.9 && P.pos.x < 3.8) {
     ST.stareArmed = false; porteraActivate(); setPorteraPos(new V3(Math.min(3.1, P.pos.x + 4.6), 18, -2.75)); S.state = 'stare'; ST.stareT = 0;

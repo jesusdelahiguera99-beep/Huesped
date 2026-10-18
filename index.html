@@ -4908,7 +4908,7 @@ const SFX = {
   distant(intense) {
     if (!SND.ctx) return;
     const ctx = SND.ctx, t = now();
-    const kinds = intense ? [0, 1, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 5, 10] : [0, 1, 2, 3, 4, 6, 7, 9, 11, 12];
+    const kinds = intense ? [0, 1, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 13, 5, 10] : [0, 1, 2, 3, 4, 6, 7, 9, 11, 12, 13];
     const kind = kinds[Math.floor(Math.random() * kinds.length)];
     const above = new V3(rnd(-8, 4), SND.listenerY + H * (Math.random() < 0.6 ? 1 : -1), rnd(-6, 3));
     const p = new V3(rnd(-6, 6), SND.listenerY + rnd(-7, 7), rnd(-8, 4));
@@ -4922,14 +4922,14 @@ const SFX = {
       lp.frequency.setValueAtTime(200, t); lp.frequency.linearRampToValueAtTime(700, t + 2); lp.frequency.linearRampToValueAtTime(200, t + 4);
       sN.connect(lp); lp.connect(g); g.connect(pan); pan.connect(out.input); sN.start(t, 0, 4.1);
     } else if (kind === 3) { // arrastran un mueble en el piso de arriba
-      const out = spatial(above, { vol: 1.2, rev: 0.5, ref: 3 }); const sN = nsrc('brown', false); const bp = filt('bandpass', 260, 3); const g = gainNode(0); const d = rnd(0.8, 1.6);
+      const out = spatial(above, { vol: 2.0, rev: 0.5, ref: 3 }); const sN = nsrc('brown', false); const bp = filt('bandpass', 260, 3); const g = gainNode(0); const d = rnd(0.8, 1.6);
       bp.frequency.setValueAtTime(220, t); bp.frequency.linearRampToValueAtTime(rnd(380, 600), t + d);
       g.gain.setValueAtTime(0.0001, t); g.gain.linearRampToValueAtTime(0.9, t + 0.1); for (let k = 0.15; k < d; k += 0.09) g.gain.setValueAtTime(0.5 + Math.random() * 0.5, t + k); g.gain.linearRampToValueAtTime(0.0001, t + d);
       sN.connect(bp); bp.connect(g); g.connect(out.input); sN.start(t, Math.random(), d + 0.1);
     } else if (kind === 4) { // pasos lentos y pesados arriba, que se paran
-      for (let i = 0; i < 4 + Math.floor(Math.random() * 3); i++) setTimeout(() => SFX.thump(above, 0.45, 70 + Math.random() * 15), i * 760);
+      for (let i = 0; i < 4 + Math.floor(Math.random() * 3); i++) setTimeout(() => SFX.thump(above, 0.8, 70 + Math.random() * 15), i * 760);
     } else if (kind === 5) { // un niño sollozando tras una pared
-      const out = spatial(p, { vol: 0.5, rev: 0.7, ref: 2 });
+      const out = spatial(p, { vol: 1.0, rev: 0.7, ref: 3 });
       for (let i = 0; i < 3; i++) {
         const t0 = t + i * rnd(0.55, 0.8), d = rnd(0.3, 0.5); const o = ctx.createOscillator(); o.type = 'sawtooth';
         o.frequency.setValueAtTime(rnd(360, 420), t0); o.frequency.linearRampToValueAtTime(rnd(300, 340), t0 + d);
@@ -4937,8 +4937,9 @@ const SFX = {
         const f1 = filt('bandpass', 850, 6), f2 = filt('bandpass', 2300, 8); const g = gainNode(0); envAD(g, t0, 0.06, d, 0.5);
         o.connect(f1); o.connect(f2); f1.connect(g); f2.connect(g); g.connect(out.input); o.start(t0); o.stop(t0 + d + 0.1); vib.start(t0); vib.stop(t0 + d + 0.1);
       }
+    } else if (kind === 13) { SFX.baby(Math.random() < 0.5 ? above : p, 1.0);                       // un bebé llorando en algún piso
     } else if (kind === 6) { // tubería metálica que gime
-      const out = spatial(p, { vol: 0.7, rev: 0.6, ref: 2.5 }); const o = ctx.createOscillator(); o.type = 'sawtooth'; const d = rnd(1.5, 2.6);
+      const out = spatial(p, { vol: 1.2, rev: 0.6, ref: 3 }); const o = ctx.createOscillator(); o.type = 'sawtooth'; const d = rnd(1.5, 2.6);
       o.frequency.setValueAtTime(rnd(80, 110), t); o.frequency.exponentialRampToValueAtTime(rnd(45, 60), t + d);
       const bp = filt('bandpass', 420, 9); bp.frequency.setValueAtTime(380, t); bp.frequency.linearRampToValueAtTime(620, t + d); const g = gainNode(0);
       g.gain.setValueAtTime(0.0001, t); g.gain.linearRampToValueAtTime(0.6, t + d * 0.3); g.gain.linearRampToValueAtTime(0.0001, t + d);
@@ -4946,7 +4947,7 @@ const SFX = {
     } else if (kind === 7) { const d = DOORS[Math.floor(Math.random() * DOORS.length)]; if (d && d.pos.distanceTo(cam ? cam.position : p) < 14) setTimeout(() => SFX.knock(d.pos.clone(), 0.5), 0); else SFX.knock(p, 0.4); }   // golpes en una puerta
     else if (kind === 8) SFX.whisper(0.28);                                                             // susurro al oído
     else if (kind === 9) { // un teléfono antiguo suena lejos y se corta
-      const out = spatial(above, { vol: 0.25, rev: 0.6, ref: 3 }); const n = Math.random() < 0.5 ? 1 : 2;
+      const out = spatial(above, { vol: 0.45, rev: 0.6, ref: 3 }); const n = Math.random() < 0.5 ? 1 : 2;
       for (let r = 0; r < n; r++) {
         const t0 = t + r * 3; const o1 = ctx.createOscillator(), o2 = ctx.createOscillator(); o1.frequency.value = 440; o2.frequency.value = 480;
         const am = ctx.createOscillator(); am.type = 'square'; am.frequency.value = 22; const ag = gainNode(0.5); const g = gainNode(0); am.connect(ag); ag.connect(g.gain);
@@ -4962,12 +4963,55 @@ const SFX = {
       g.gain.setValueAtTime(0.0001, t); g.gain.linearRampToValueAtTime(0.4, t + d * 0.5); g.gain.linearRampToValueAtTime(0.0001, t + d);
       const pan = ctx.createStereoPanner(); pan.pan.value = Math.random() < 0.5 ? -0.7 : 0.7; o.connect(g); g.connect(pan); pan.connect(out.input); o.start(t); o.stop(t + d + 0.1);
     } else { // caja de música desafinada, lejos, que se queda a medias
-      const out = spatial(above, { vol: 0.35, rev: 0.8, ref: 3 }); const notes = [0, 3, 7, 5, 3, 2]; const nn = 3 + Math.floor(Math.random() * 3);
+      const out = spatial(above, { vol: 0.6, rev: 0.8, ref: 3 }); const notes = [0, 3, 7, 5, 3, 2]; const nn = 3 + Math.floor(Math.random() * 3);
       for (let i = 0; i < nn; i++) {
         const t0 = t + i * rnd(0.32, 0.5), f = 740 * Math.pow(2, notes[i] / 12) * 0.982; const o = ctx.createOscillator(); o.frequency.value = f; const o2 = ctx.createOscillator(); o2.frequency.value = f * 3.01;
         const g = gainNode(0); envAD(g, t0, 0.003, 1.0, 0.3); o.connect(g); const g2 = gainNode(0.25); o2.connect(g2); g2.connect(g); g.connect(out.input); o.start(t0); o2.start(t0); o.stop(t0 + 1.1); o2.stop(t0 + 1.1);
       }
     }
+  },
+  // bebé llorando: "uaaa" entrecortados con su toma de aire
+  baby(pos, vol = 1) {
+    if (!SND.ctx) return; const ctx = SND.ctx; let t = now(); const out = spatial(pos, { vol: vol * 1.4, rev: 0.6, ref: 3, roll: 1.0 });
+    const n = 3 + Math.floor(Math.random() * 3);
+    for (let i = 0; i < n; i++) {
+      const d = rnd(0.7, 1.3), f0 = rnd(430, 520);
+      const o = ctx.createOscillator(); o.type = 'sawtooth';
+      o.frequency.setValueAtTime(f0 * 0.85, t); o.frequency.linearRampToValueAtTime(f0 * 1.15, t + d * 0.25); o.frequency.linearRampToValueAtTime(f0, t + d * 0.7); o.frequency.linearRampToValueAtTime(f0 * 0.7, t + d);
+      const vib = ctx.createOscillator(); vib.frequency.value = rnd(6, 9); const vg = gainNode(f0 * 0.03); vib.connect(vg); vg.connect(o.frequency);
+      const jit = nsrc('white'); const jl = filt('lowpass', 40); const jg = gainNode(f0 * 0.05); jit.connect(jl); jl.connect(jg); jg.connect(o.frequency);
+      const ws = SND.ctx.createWaveShaper(); const cv = new Float32Array(256); for (let k = 0; k < 256; k++) { const x = k / 128 - 1; cv[k] = Math.tanh(x * 2.5); } ws.curve = cv;
+      const f1 = filt('bandpass', 1100, 4), f2 = filt('bandpass', 2900, 6), f3 = filt('bandpass', 4200, 8); const g = gainNode(0);
+      g.gain.setValueAtTime(0.0001, t); g.gain.linearRampToValueAtTime(0.6, t + 0.08); g.gain.setValueAtTime(0.55, t + d * 0.8); g.gain.linearRampToValueAtTime(0.0001, t + d);
+      o.connect(ws); ws.connect(f1); ws.connect(f2); ws.connect(f3); f1.connect(g); f2.connect(g); const g3 = gainNode(0.4); f3.connect(g3); g3.connect(g); g.connect(out.input);
+      o.start(t); o.stop(t + d + 0.05); vib.start(t); vib.stop(t + d + 0.05); jit.start(t, Math.random(), d + 0.05);
+      // toma de aire entrecortada
+      const br = nsrc('pink'); const bp = filt('bandpass', 1600, 2); const bg = gainNode(0); const tb = t + d + 0.05; envAD(bg, tb, 0.08, 0.2, 0.25);
+      br.connect(bp); bp.connect(bg); bg.connect(out.input); br.start(tb, Math.random(), 0.35);
+      t += d + rnd(0.35, 0.6);
+    }
+  },
+  // grito de mujer al otro lado de una puerta (apagado por la madera)
+  womanScream(pos, vol = 1) {
+    if (!SND.ctx) return; const ctx = SND.ctx, t = now(); const out = spatial(pos, { vol: vol * 3.0, rev: 0.55, ref: 4, roll: 0.8 });
+    const d = 1.7, o = ctx.createOscillator(); o.type = 'sawtooth';
+    o.frequency.setValueAtTime(520, t); o.frequency.exponentialRampToValueAtTime(980, t + 0.18); o.frequency.linearRampToValueAtTime(900, t + 1.0); o.frequency.exponentialRampToValueAtTime(560, t + d);
+    const vib = ctx.createOscillator(); vib.frequency.value = 6.5; const vg = gainNode(35); vib.connect(vg); vg.connect(o.frequency);
+    const jit = nsrc('white'); const jl = filt('lowpass', 60); const jg = gainNode(60); jit.connect(jl); jl.connect(jg); jg.connect(o.frequency);
+    const ws = ctx.createWaveShaper(); const cv = new Float32Array(512); for (let k = 0; k < 512; k++) { const x = k / 256 - 1; cv[k] = Math.tanh(x * 4); } ws.curve = cv;
+    const n = nsrc('white'); const ng = gainNode(0.35); n.connect(ng); ng.connect(ws);
+    const f1 = filt('bandpass', 950, 5), f2 = filt('bandpass', 1500, 6), f3 = filt('bandpass', 2800, 7); const mix = gainNode(0);
+    mix.gain.setValueAtTime(0.0001, t); mix.gain.linearRampToValueAtTime(1, t + 0.05); mix.gain.setValueAtTime(1, t + 1.2); mix.gain.exponentialRampToValueAtTime(0.0001, t + d);
+    const door = filt('lowpass', 2200, 0.7);
+    o.connect(ws); ws.connect(f1); ws.connect(f2); ws.connect(f3); f1.connect(mix); f2.connect(mix); f3.connect(mix); mix.connect(door); door.connect(out.input);
+    o.start(t); o.stop(t + d + 0.1); vib.start(t); vib.stop(t + d + 0.1); jit.start(t, Math.random(), d + 0.1); n.start(t, Math.random(), d + 0.1);
+  },
+  // golpe brutal contra una puerta: grave + madera + traqueteo del picaporte y el marco
+  doorBang(pos, vol = 1) {
+    if (!SND.ctx) return; const ctx = SND.ctx, t = now(); const out = spatial(pos, { vol: vol * 3.2, rev: 0.5, ref: 4, roll: 0.8 });
+    const o = ctx.createOscillator(); o.frequency.setValueAtTime(95, t); o.frequency.exponentialRampToValueAtTime(42, t + 0.25); const og = gainNode(0); envAD(og, t, 0.002, 0.3, 1.0); o.connect(og); og.connect(out.input); o.start(t); o.stop(t + 0.35);
+    const w = nsrc('brown'); const wb = filt('bandpass', 260, 1.2); const wg = gainNode(0); envAD(wg, t, 0.001, 0.12, 1.2); w.connect(wb); wb.connect(wg); wg.connect(out.input); w.start(t, Math.random(), 0.2);
+    for (let k = 0; k < 5; k++) { const tk = t + 0.01 + k * rnd(0.018, 0.035); const r = nsrc('white'); const rb = filt('bandpass', rnd(2200, 4200), 6); const rg = gainNode(0); envAD(rg, tk, 0.0005, 0.02, 0.35 / (k + 1)); r.connect(rb); rb.connect(rg); rg.connect(out.input); r.start(tk, Math.random(), 0.05); }
   },
   // botón de la luz de la escalera: clic al pulsar y al soltar
   button(pos, vol = 0.6) {
@@ -6996,6 +7040,16 @@ function updateStory(dt) {
   ST.playT += dt;
   const pf = Math.round((P.pos.y + 0.4) / H);
   // la primera vez que la ves: al fondo del pasillo del 6º
+  // subiendo por primera vez: al pasar por el 3º, un grito al otro lado de una puerta y golpes brutales (una sola vez)
+  if (!ST.floor3Done && ST.phase === 0 && !ST.pizzaLeft && P.pos.x > 3.6 && P.pos.y > 3 * H - 0.7 && P.pos.y < 3 * H + 1.2) {
+    ST.floor3Done = true; const d = ROOMDOORS['3B']; ST.bangDoor = d; d.baseZ = d.g.position.z;
+    SFX.womanScream(d.pos.clone(), 1); ST.fear = Math.max(ST.fear, 0.6);
+    const gaps = [1450, 380, 360, 340, 330, 320, 460]; let acc = 0;
+    gaps.forEach((g, i) => { acc += g; setTimeout(() => { if (MODE !== 'play' && MODE !== 'pause') return; SFX.doorBang(d.pos.clone(), i === gaps.length - 1 ? 1.4 : 1); ST.bangT = 0.09; P.shake = Math.max(P.shake, 0.22); ST.fear = Math.max(ST.fear, 0.8); }, acc); });
+    setTimeout(() => sub('NICO: ...¿Pero qué...? ...Sexto. Entrega la pizza y vete.'), acc + 1400);
+    d.lockedText = 'Silencio. Ni un ruido al otro lado. Ni respiración.';
+  }
+  if (ST.bangT > 0 && ST.bangDoor) { ST.bangT -= dt; const dd = ST.bangDoor; dd.g.position.z = dd.baseZ + (ST.bangT > 0 ? Math.sin(ST.bangT * 140) * 0.025 : 0); }
   // al salir del 6ºB tras el apagón: ella está a la IZQUIERDA (junto al ascensor) y se te echa encima de golpe
   if (ST.stareArmed && pf === 6 && P.pos.z > -4.05 && P.pos.z < -1.9 && P.pos.x < 3.8) {
     ST.stareArmed = false; porteraActivate(); setPorteraPos(new V3(Math.min(3.1, P.pos.x + 4.6), 18, -2.75)); S.state = 'stare'; ST.stareT = 0;
