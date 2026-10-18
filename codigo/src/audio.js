@@ -551,13 +551,6 @@ function startAmbience() {
   for (const f of [207.65, 220, 233.08, 246.94, 415.3]) { const o = SND.ctx.createOscillator(); o.type = 'sawtooth'; o.frequency.value = f; o.connect(rlp); o.start(); saws.push({ o, f }); }
   const rn = nsrc('white', true); const rbp = filt('bandpass', 500, 5); const rng = gainNode(0.5); rn.connect(rbp); rbp.connect(rng); rng.connect(trem); rn.start();
   SND.loops.riser = { out: rz, lp: rlp, bp: rbp, lfo: tlfo, saws, lvl: 0 };
-  // capa incómoda continua: dos graves casi iguales que "laten" y un aire muy bajo que va y viene
-  const un = gainNode(0); un.connect(SND.dry); un.gain.setTargetAtTime(0.05, now(), 4);
-  for (const f of [41, 42.6]) { const o = SND.ctx.createOscillator(); o.frequency.value = f; o.connect(un); o.start(); }
-  const ua = nsrc('brown', true); const ulp = filt('bandpass', 90, 0.8); const uag = gainNode(0.25); const ulfo = SND.ctx.createOscillator(); ulfo.frequency.value = 0.07; const ulg = gainNode(0.22); ulfo.connect(ulg); ulg.connect(uag.gain); ulfo.start();
-  ua.connect(ulp); ulp.connect(uag); uag.connect(un); ua.start();
-  SND.loops.unease = un;
-  shutterLoop();
 }
 // persiana que traquetea con el viento, sin parar, junto a la ventana más cercana del pasillo o la escalera
 function shutterLoop() {

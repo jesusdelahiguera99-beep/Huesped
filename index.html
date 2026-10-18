@@ -5132,13 +5132,6 @@ function startAmbience() {
   for (const f of [207.65, 220, 233.08, 246.94, 415.3]) { const o = SND.ctx.createOscillator(); o.type = 'sawtooth'; o.frequency.value = f; o.connect(rlp); o.start(); saws.push({ o, f }); }
   const rn = nsrc('white', true); const rbp = filt('bandpass', 500, 5); const rng = gainNode(0.5); rn.connect(rbp); rbp.connect(rng); rng.connect(trem); rn.start();
   SND.loops.riser = { out: rz, lp: rlp, bp: rbp, lfo: tlfo, saws, lvl: 0 };
-  // capa incómoda continua: dos graves casi iguales que "laten" y un aire muy bajo que va y viene
-  const un = gainNode(0); un.connect(SND.dry); un.gain.setTargetAtTime(0.05, now(), 4);
-  for (const f of [41, 42.6]) { const o = SND.ctx.createOscillator(); o.frequency.value = f; o.connect(un); o.start(); }
-  const ua = nsrc('brown', true); const ulp = filt('bandpass', 90, 0.8); const uag = gainNode(0.25); const ulfo = SND.ctx.createOscillator(); ulfo.frequency.value = 0.07; const ulg = gainNode(0.22); ulfo.connect(ulg); ulg.connect(uag.gain); ulfo.start();
-  ua.connect(ulp); ulp.connect(uag); uag.connect(un); ua.start();
-  SND.loops.unease = un;
-  shutterLoop();
 }
 // persiana que traquetea con el viento, sin parar, junto a la ventana más cercana del pasillo o la escalera
 function shutterLoop() {
@@ -7062,16 +7055,6 @@ function updateStory(dt) {
   ST.playT += dt;
   const pf = Math.round((P.pos.y + 0.4) / H);
   // la primera vez que la ves: al fondo del pasillo del 6º
-  // subiendo por primera vez: al pasar por el 3º, un grito al otro lado de una puerta y golpes brutales (una sola vez)
-  if (!ST.floor3Done && ST.phase === 0 && !ST.pizzaLeft && P.pos.x > 3.6 && P.pos.y > 3 * H - 0.25 && P.pos.y < 3 * H + 1.2) {
-    ST.floor3Done = true; const d = ROOMDOORS['3B']; ST.bangDoor = d; d.baseZ = d.g.position.z;
-    // solo porrazos, nada de gritos: alguien aporrea la puerta del 3ºB desde dentro nada más llegar
-    const gaps = [150, 360, 340, 330, 320, 310, 300, 520]; let acc = 0;
-    gaps.forEach((g, i) => { acc += g; setTimeout(() => { if (MODE !== 'play' && MODE !== 'pause') return; SFX.doorBang(d.pos.clone(), i === gaps.length - 1 ? 1.5 : 1.15); ST.bangT = 0.09; ST.fear = Math.max(ST.fear, 0.8); }, acc); });
-    setTimeout(() => sub('NICO: ...¿Pero qué...? ...Sexto. Entrega la pizza y vete.'), acc + 1400);
-    d.lockedText = 'Silencio. Ni un ruido al otro lado. Ni respiración.';
-  }
-  if (ST.bangT > 0 && ST.bangDoor) { ST.bangT -= dt; const dd = ST.bangDoor; dd.g.position.z = dd.baseZ + (ST.bangT > 0 ? Math.sin(ST.bangT * 140) * 0.025 : 0); }
   // al salir del 6ºB tras el apagón: ella está a la IZQUIERDA (junto al ascensor) y se te echa encima de golpe
   if (ST.stareArmed && pf === 6 && P.pos.z > -4.05 && P.pos.z < -1.9 && P.pos.x < 3.8) {
     ST.stareArmed = false; porteraActivate(); setPorteraPos(new V3(Math.min(3.1, P.pos.x + 4.6), 18, -2.75)); S.state = 'stare'; ST.stareT = 0;
