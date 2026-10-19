@@ -6374,7 +6374,7 @@ function updateLights(t, camPos) {
     L.cur = k * L.i;
   }
   // las 8 más relevantes para la cámara
-  const act = LIGHTS.filter(L => L.cur > 0.01).map(L => ({ L, d: L.pos.distanceToSquared(camPos) / (L.range * L.range) })).sort((a, b) => a.d - b.d).slice(0, NL);
+  const act = LIGHTS.filter(L => L.cur > 0.01).map(L => ({ L, d: L.pos.distanceToSquared(camPos) / (L.range * L.range) * (L.pri || 1) })).sort((a, b) => a.d - b.d).slice(0, NL);
   for (let i = 0; i < NL; i++) {
     const a = act[i];
     if (a) { U.lPos.value[i].copy(a.L.pos); U.lCol.value[i].copy(a.L.col).multiplyScalar(a.L.cur); U.lRange.value[i] = a.L.range; U.lBand.value[i].set(a.L.band[0], a.L.band[1]); }
@@ -6666,6 +6666,7 @@ function porteraUpdate(dt) {
   if (S.state === 'kill') { S.moving = 0; animPortera(dt); voiceUpdate(dt); return; }
   if (S.state === 'rush') { animPortera(dt); return; }
   if (S.state === 'mirror' || S.state === 'edge') { S.moving = 0; animPortera(dt); voiceUpdate(dt); return; }
+  if (S.state === 'cameo') { voiceUpdate(dt); return; }
 
   // ---- percepción ----
   if (S.state !== 'chase') {
@@ -6676,10 +6677,10 @@ function porteraUpdate(dt) {
   // ---- comportamiento ----
   if (S.state === 'patrol' && !PORTERA_ROAMS) {
     // ya no ronda: se aleja y, en cuanto no la ves, desaparece hasta el próximo momento preparado
-    if (!hasLos() || S.pos.distanceTo(P.pos) > 22) { S.state = 'dormant'; S.g.visible = false; S.path = []; S.voice && S.voice.setMode('off'); return; }
+    if (!ST.visit && (!hasLos() || S.pos.distanceTo(P.pos) > 22)) { S.state = 'dormant'; S.g.visible = false; S.path = []; S.voice && S.voice.setMode('off'); return; }
     // se marcha por la escalera tarareando; al llegar al rellano, desaparece
     const fl = Math.round(S.pos.y / H), FN = WORLD.floorNodes && WORLD.floorNodes[fl];
-    if (!S.leaving && FN && FN.La && S.pos.y > -0.5 && S.pos.y < (TOP + 0.5) * H) { S.leaving = true; const dn = fl > 0 && WORLD.floorNodes[fl - 1].B1; planTo((dn || FN.Lb || FN.La).id); }
+    if (!S.leaving && FN && FN.La && S.pos.y > -0.5 && S.pos.y < (TOP + 0.5) * H) { S.leaving = true; const dn = fl > 0 && WORLD.floorNodes[fl - 1].B1; planTo(ST.visit ? FN.c[-1.5].id : (dn || FN.Lb || FN.La).id); }
     if (S.leaving) {
       if (followPath(dt, 1.12)) { S.leaving = false; S.state = 'dormant'; S.g.visible = false; S.path = []; S.voice && S.voice.setMode('off'); return; }
       S.voice && S.voice.setMode('hum');
@@ -6736,7 +6737,7 @@ function porteraUpdate(dt) {
 function voiceUpdate(dt) {
   if (!S.voice) return;
   S.voice.setPos(porteraEye());
-  if (S.state === 'stare' || S.state === 'dormant' || S.state === 'rush' || S.state === 'mirror') S.voice.setMode('off');
+  if (S.state === 'stare' || S.state === 'dormant' || S.state === 'rush' || S.state === 'mirror' || S.state === 'cameo') S.voice.setMode('off');
   else if (S.state === 'edge') S.voice.setMode('hum');
   else if (S.voice.lisa && S.voice.mode === 'off' && S.state !== 'kill') S.voice.setMode(S.state === 'chase' ? 'chase' : (S.state === 'investigate' || S.state === 'search') ? 'near' : 'hum');
   S.voice.update(dt);
@@ -6767,6 +6768,7 @@ const ST = { phase: 0, fuses: {}, fuseCount: 0, panelSeen: false, frontTried: fa
 // Cada voz tiene su tono: Nico, la voz tras la puerta (grave y apagada) y los avisos.
 const VOICES = {
   NICO: { f: 330, v: 120, vol: 0.16, type: 'triangle', dur: 0.03 },
+  ROSARIO: { f: 175, v: 30, vol: 0.2, type: 'triangle', dur: 0.05, muffle: 1400 },
   PILAR: { f: 230, v: 45, vol: 0.17, type: 'triangle', dur: 0.04, muffle: 2400 },
   VOZ: { f: 190, v: 45, vol: 0.2, type: 'triangle', dur: 0.05, muffle: 900 },
   EMISORA: { f: 260, v: 70, vol: 0.16, type: 'square', dur: 0.03, muffle: 1500 },
@@ -7058,7 +7060,7 @@ const GAME = {
     setObjective(fusesObjective()); checkpoint();
   },
   addBattery() { P.batt = Math.min(1, P.batt + 0.55); SFX.pickup(); sub('Pilas nuevas para la linterna.', 2.2); },
-  onChaseStart() { ST.chases++; P.shake = 0.6; },
+  onChaseStart() { ST.chases++; P.shake = 0.6; if (ST.visit) setTimeout(() => GAME.kill('casa'), 250); },
   onChaseLost() { if (ST.lostLines++ % 2 === 0) setTimeout(() => sub(pick(['NICO: (jadea) ...Se ha ido. Creo.', 'NICO: No me ha visto. No me ha visto.', 'NICO: Silencio. Silencio...'])), 1200); },
   kill(kind) {
     if (MODE !== 'play') return;
@@ -7238,8 +7240,8 @@ function updateKill(dt) {
   }
   if (k > K_DEAD && MODE === 'kill') {
     MODE = 'dead';
-    UI.deadTxt.textContent = ST.killKind === 'armario' ? 'TE HA VISTO' : 'TE HA PILLADO';
-    UI.deadSub.textContent = ST.killKind === 'armario' ? 'Te vio meterte en el armario.' : pick(['Rosario nunca olvida una cara.', 'En este edificio nadie se va sin que ella lo sepa.', 'Corriendo se oye todo.']);
+    UI.deadTxt.textContent = ST.killKind === 'armario' || ST.killKind === 'casa' ? 'TE HA VISTO' : 'TE HA PILLADO';
+    UI.deadSub.textContent = ST.killKind === 'armario' ? 'Te vio meterte en el armario.' : ST.killKind === 'casa' ? 'Te ha encontrado en su casa. Escóndete antes de que entre.' : pick(['Rosario nunca olvida una cara.', 'En este edificio nadie se va sin que ella lo sepa.', 'Corriendo se oye todo.']);
     UI.dead.classList.add('on'); UI.hud.classList.remove('on');
     if (isLocked()) { ST.ignoreUnlock = true; document.exitPointerLock(); }
     setTension(0, false);
@@ -7256,6 +7258,7 @@ function updateAudio(dt) {
     target = S.state === 'chase' || S.state === 'rush' ? 1 : S.state === 'stare' ? 0.75 : clamp(1 - d / 15, 0, 1) * 0.85;
     if (P.hidden && S.state !== 'chase') target *= 0.8;
   }
+  if (ST.fearHold > 0) { ST.fearHold -= dt; if (MODE === 'play') target = Math.max(target, 0.78); }
   // en cuanto dejas la pizza, el edificio ya no está tranquilo
   if (MODE === 'play' && ST.pizzaLeft && ST.phase < 2) target = Math.max(target, ST.phase === 0 ? 0.32 : 0.22);
   ST.fear += (target - ST.fear) * Math.min(1, dt * (target > ST.fear ? 2.5 : 0.6));
@@ -7712,7 +7715,7 @@ function buildRosarioFlat(FN) {
   box(M.blackCloth, 0.52, 0.88, y + 0.7, y + 1.68, -4.62, -4.38); collider(0.5, 0.9, y, y + 1.8, -4.7, -4.3, { los: false });
   // calendario de octubre en el tabique
   box(M.calRos, -1.0, -0.6, y + 1.3, y + 1.8, -7.32, -7.31, { faces: '+z', fit: [0, 0, 1, 1] });
-  interact(new V3(-0.8, y + 1.5, -7.2), 1.5, () => 'Mirar el calendario', () => sub('Octubre. Los días tachados uno a uno hasta el 15. Después, nada. Nunca lo pasó a noviembre.', 4));
+  interact(new V3(-0.8, y + 1.5, -7.2), 1.5, () => 'Mirar el calendario', () => sub('Octubre. Todos los martes, una cruz y una palabra: «Reunión». En la esquina, a lápiz: «13 noviembre — el de fuera».', 4));
   noteObj('diario', tx + 0.15, y + 0.75, tz - 0.05, `<p><b>Cuaderno de Rosario</b></p><p>2 de octubre. El 2ºA, el 4ºD y el 5ºC no quieren pagar la derrama ni bajar a las reuniones. Se acabarán yendo. Todos se acaban yendo.</p><p>13 de octubre. Reunión. Lucía, la del 6ºB, ha sido elegida. Su madre llora mucho. Ya se le pasará.</p><p>2 de noviembre. Pilar ya no baja a las reuniones. Pregunta a los vecinos por su hija. Hay que vigilarla.</p><p>10 de noviembre. Para el trece hace falta uno de fuera. Que nadie eche de menos. Pilar hará la llamada; si quiere volver a ver a su hija, la hará.</p><p style="font-style:italic;color:#7a1a14">13 de noviembre. Reunión. Que no falte nadie. Cuando suba el chico, quitar la luz.</p>`);
   // dormitorio: cama hecha con un bulto, mesilla, armario, máquina de coser
   bed(-4.6, -3.1, -9.4, -7.475, y);
@@ -8044,6 +8047,7 @@ function buildNeighborDoors() {
   vest(-8.5, 2 * H, -1.925, 1, false);
   vest(-8.5, H, -4.075, -1, true);
   vest(-1.5, 3 * H, -4.075, -1, false);   // 3ºB (Marisa)
+  for (const f of [3, 4, 6]) vest(-8.5, f * H, -4.075, -1, false);   // pisos A donde se mete Rosario
   vest(-1.5, 5 * H, -4.075, -1, true);    // 5ºB (Ernesto)
   // resplandor de velas por debajo de la puerta del 1ºA
   const glow = ps1Mat(makeTex(16, 8, (g, w, h) => { const gr = g.createLinearGradient(0, 0, 0, h); gr.addColorStop(0, 'rgba(255,170,90,1)'); gr.addColorStop(1, 'rgba(0,0,0,1)'); g.fillStyle = gr; g.fillRect(0, 0, w, h); }, false), { emissive: 0xa87040 });
@@ -8140,11 +8144,24 @@ Object.assign(GAME, {
       ST.radioHiss = loopNoise(XW.radioPos, 'white', 2400, 0.7, 0.12); SFX.staticBurst(0.2, 0.25);
       sub('EMISORA: (crepita) ...Rosario. Rosario, contesta. Julián dice que hay luz en tu casa. Cambio.', 4.5, { pos: XW.radioPos.clone() });
     }, 1600);
-    setTimeout(() => {   // alguien pasa por delante de la puerta de su casa y sube
-      if (MODE !== 'play' && MODE !== 'note') return;
-      SFX.keys(new V3(-1.5, 1, -3.6), 0.7);
-      sub('Llaves en el portal. Pasan por delante de la puerta... y suben por la escalera.', 3.4);
-    }, 6200);
+    setTimeout(() => GAME.rosVisit(), 6400);   // ¡vuelve a casa!
+  },
+  // Rosario vuelve a su casa: escondido en el armario hasta que se vaya
+  rosVisit() {
+    if (ST.visitDone || ST.visit || MODE === 'kill' || MODE === 'dead') return;
+    if (MODE !== 'play') { setTimeout(() => GAME.rosVisit(), 1000); return; }
+    ST.visit = true; ST.visitArrived = false;
+    SFX.keys(new V3(-1.5, 1.0, -3.7), 1.0); SFX.click(new V3(-1.5, 1.0, -3.9), 0.6);
+    sub('Llaves en la puerta de la portería. ¡Viene a casa! ¡Al armario del dormitorio, rápido!', 4.5);
+    setObjective('¡Escóndete en el armario del dormitorio!');
+    setTimeout(() => {
+      if (!ST.visit || MODE === 'kill' || MODE === 'dead') return;
+      ST.visitArrived = true;
+      const d = ROOMDOORS['0B']; d.locked = false; if (!d.open) d.setOpen(true);
+      porteraActivate(); setPorteraPos(WORLD.floorNodes[0].c[-1.5].p); S.yaw = Math.PI; S.seeAcc = 0;
+      S.state = 'investigate'; S.investigateP = new V3(-1.3, 0, -8.2); planTo(S.investigateP.clone()); if (S.voice) S.voice.setMode('hum');
+      setTimeout(() => { if (ST.visit && MODE === 'play') sub('ROSARIO: (en voz baja) ...Huele a calle.', 3, { pos: S.pos.clone().add(new V3(0, 1.5, 0)) }); }, 4200);
+    }, 5500);
   },
   tvChannel() {
     ST.tvChan = (ST.tvChan + 1) % 2; SFX.click(WORLD.tvPos.clone(), 0.4); SFX.staticBurst(0.12, 0.25);
@@ -8253,6 +8270,14 @@ function startRoof() {
 function storyExtras(dt, pf) {
   npcStory(dt, pf);
   updateRondas(dt, pf);
+  updateDoorSteps(dt);
+  updateCameo(dt, pf);
+  // la visita a su casa termina cuando se va
+  if (ST.visit && ST.visitArrived && S.state === 'dormant' && MODE === 'play') {
+    ST.visit = false; ST.visitDone = true;
+    setTimeout(() => { if (MODE === 'play') sub('NICO: (sin aliento) ...Se ha ido. Se ha ido.'); }, 800);
+    setObjective(fusesObjective()); checkpoint();
+  }
   if (ST.farVoice) ST.farVoice.update(dt);
   // la emisora de Rosario se calla cuando llega ella
   if (ST.radioHiss && S.state !== 'dormant' && S.pos.distanceTo(XW.radioPos) < 2.2) {
@@ -8312,7 +8337,86 @@ function storyExtras(dt, pf) {
 }
 
 /* ---------------- volver tras morir en esta parte ---------------- */
+// pasos que se paran justo al otro lado de la puerta del piso donde estás
+const DOORSTEPS = [{ k: '2A', f: 2, north: true }, { k: '5C', f: 5, north: false }];
+function updateDoorSteps(dt) {
+  if (ST.phase !== 1 || MODE !== 'play' || ST.dsBusy || S.state !== 'dormant') return;
+  for (const o of DOORSTEPS) {
+    if (ST['ds_' + o.k]) continue;
+    const inside = Math.abs(P.pos.y - o.f * H) < 0.6 && P.pos.x > -11.9 && P.pos.x < -6.1 && (o.north ? P.pos.z < -4.7 : P.pos.z > -1.3);
+    ST['dsT_' + o.k] = inside ? (ST['dsT_' + o.k] || 0) + dt : 0;
+    if (ST['dsT_' + o.k] > 6) { ST['ds_' + o.k] = true; doorSteps(o); return; }
+  }
+}
+function doorSteps(o) {
+  ST.dsBusy = true;
+  const d = ROOMDOORS[o.k], y = o.f * H, zc = -3.0, dx = d.pos.x;
+  const ok = () => MODE === 'play' || MODE === 'note' || MODE === 'lock';
+  const walk = (x0, x1, n, t0, dur) => { for (let i = 0; i < n; i++) setTimeout(() => { if (ok()) SFX.step(new V3(x0 + (x1 - x0) * i / (n - 1), y + 0.1, zc), 'stone', 1.0, false, 0.82); }, (t0 + dur * i / n) * 1000); };
+  SFX.keys(new V3(3.2, y + 1, zc), 0.7); sub('Pasos en el pasillo. Despacio. Se acercan.', 3.5);
+  walk(3.0, dx + 0.4, 9, 0.6, 5.2);
+  setTimeout(() => {
+    if (!ok()) { ST.dsBusy = false; return; }
+    if (d.open) d.setOpen(false);
+    d.locked = true; ST.dsLockText = d.lockedText; d.lockedText = 'Alguien sujeta el picaporte desde fuera.';
+    SFX.click(d.pos.clone(), 0.8); setTimeout(() => SFX.click(d.pos.clone(), 0.6), 450);
+    sub('Se han parado. Justo detrás de la puerta.', 4); ST.fearHold = 7;
+  }, 6200);
+  setTimeout(() => {
+    d.locked = false; d.lockedText = ST.dsLockText || d.lockedText;
+    if (!ok()) { ST.dsBusy = false; return; }
+    walk(dx + 0.4, 3.0, 9, 0.2, 5.0); sub('...Se alejan.', 2.5);
+  }, 13200);
+  setTimeout(() => { ST.dsBusy = false; if (MODE === 'play') sub('NICO: (susurrando) ...¿Por qué no ha entrado?'); }, 19000);
+}
+// la ves un momento al fondo de un pasillo; te mira y se mete en un piso (no te persigue)
+function updateCameo(dt, pf) {
+  const c = ST.cam;
+  if (!c) {
+    if (ST.cameoDone || ST.phase !== 1 || ST.fuseCount < 1 || MODE !== 'play' || S.state !== 'dormant' || ST.dsBusy || ST.visit) return;
+    if (![3, 4, 6].includes(pf) || Math.abs(P.pos.y - pf * H) > 0.3 || P.pos.x > 3.5 || P.pos.x < -1.0 || P.pos.z < -4.0 || P.pos.z > -2.0) return;
+    ST.cameoDone = true;
+    porteraActivate(); setPorteraPos(new V3(-9.9, pf * H, -3.0)); S.state = 'cameo'; S.moving = 0; S.yaw = Math.atan2(P.pos.x - S.pos.x, P.pos.z - S.pos.z);
+    if (S.voice) S.voice.setMode('off');
+    ST.cam = { t: 0, st: 0, f: pf, seen: false, door: ROOMDOORS[pf + 'A'] };
+    // lleva una vela en la mano: es lo único que se ve al fondo del pasillo
+    if (!XW.camL) { XW.camL = addLight(0, -50, 0, 0xffa050, 4.4, { i: 1.25, group: 'misc', on: false, flick: 0.35 }); XW.camL.pri = 0.01;
+      XW.camF = new THREE.Group(); XW.camF.add(boxMesh(M.flame, -0.02, 0.02, 0, 0.07, -0.02, 0.02)); XW.camF.add(boxMesh(M.white, -0.018, 0.018, -0.14, 0, -0.018, 0.018));
+      const hc = document.createElement('canvas'); hc.width = hc.height = 64; const hg = hc.getContext('2d'); const gr = hg.createRadialGradient(32, 32, 0, 32, 32, 32); gr.addColorStop(0, 'rgba(255,200,120,0.9)'); gr.addColorStop(0.25, 'rgba(255,150,60,0.35)'); gr.addColorStop(1, 'rgba(255,120,40,0)'); hg.fillStyle = gr; hg.fillRect(0, 0, 64, 64);
+      const halo = new THREE.Sprite(new THREE.SpriteMaterial({ map: new THREE.CanvasTexture(hc), blending: THREE.AdditiveBlending, depthWrite: false, transparent: true })); halo.scale.set(0.55, 0.55, 1); halo.position.y = 0.04; XW.camF.add(halo);
+      XW.camF.traverse(o => o.frustumCulled = false); scene.add(XW.camF); }
+    XW.camL.on = true; XW.camF.visible = true;
+    return;
+  }
+  if (MODE !== 'play' && MODE !== 'note') return;
+  c.t += dt;
+  const to = S.pos.clone().add(new V3(0, 1.4, 0)).sub(camera.position).normalize();
+  const looking = new V3(0, 0, -1).applyQuaternion(camera.quaternion).dot(to) > 0.85;
+  if (c.st === 0) {
+    S.yaw = angLerp(S.yaw, Math.atan2(P.pos.x - S.pos.x, P.pos.z - S.pos.z), dt * 3); S.moving = 0;
+    if (looking && !c.seen) { c.seen = true; c.t = 0; SFX.sting(0.35); }
+    if ((c.seen && c.t > 2.2) || (!c.seen && c.t > 9)) { c.st = 1; c.t = 0; }
+  } else if (c.st === 1) {   // va hacia la puerta del piso A
+    const tgt = new V3(-8.5, S.pos.y, -3.45), dv = tgt.clone().sub(S.pos); dv.y = 0; const dl = dv.length();
+    if (dl > 0.05) { const st = Math.min(dl, 1.1 * dt); S.pos.addScaledVector(dv.normalize(), st); S.yaw = angLerp(S.yaw, Math.atan2(dv.x, dv.z), dt * 6); S.moving = 1.1; }
+    else { c.st = 2; c.t = 0; if (c.door) { c.door.locked = false; c.door.setOpen(true); } S.moving = 0; }
+  } else if (c.st === 2) {   // entra
+    if (c.t > 0.7) { S.pos.z -= 1.1 * dt; S.yaw = angLerp(S.yaw, Math.PI, dt * 6); S.moving = 1.1; }
+    if (S.pos.z < -4.9) { c.st = 3; c.t = 0; S.moving = 0; S.g.visible = false; if (c.door) { c.door.setOpen(false); c.door.locked = true; } }
+  } else if (c.st === 3) {
+    if (c.t > 0.8) { ST.cam = null; S.state = 'dormant'; setTimeout(() => { if (MODE === 'play') sub(c.seen ? 'NICO: ...Era ella. Me ha mirado... y se ha metido en un piso. ¿Por qué no viene a por mí?' : 'NICO: ¿Qué ha sido eso? Una puerta... al fondo.'); }, 400); }
+  }
+  S.g.position.copy(S.pos); S.g.rotation.y = S.yaw; animPortera(dt);
+  if (XW.camL) {
+    const fx = Math.sin(S.yaw), fz = Math.cos(S.yaw), rx = Math.cos(S.yaw), rz = -Math.sin(S.yaw);
+    const hp = new V3(S.pos.x + fx * 0.32 - rx * 0.18, S.pos.y + 1.12, S.pos.z + fz * 0.32 - rz * 0.18);
+    XW.camF.position.copy(hp); XW.camF.scale.y = 0.8 + Math.random() * 0.5; XW.camL.pos.copy(hp).add(new V3(fx * 0.15, 0.1, fz * 0.15));
+    const off = !ST.cam || ST.cam.st >= 3; XW.camL.on = !off; XW.camF.visible = !off;
+  }
+}
 function respawnExtras() {
+  ST.cam = null; if (XW.camL) { XW.camL.on = false; XW.camF.visible = false; }
+  if (ST.visit && !ST.visitDone) { ST.visit = false; ST.visitArrived = false; setTimeout(() => GAME.rosVisit(), 2500); }
   if (ST.phase === 3) {
     S.state = 'dormant'; S.g.visible = false; if (S.voice) S.voice.setMode('off');
     const d = WORLD.roofDoor; d.setOpen(false, true); d.locked = true; ST.roofChase = false; ST.roofT = 0;

@@ -347,7 +347,7 @@ function buildRosarioFlat(FN) {
   box(M.blackCloth, 0.52, 0.88, y + 0.7, y + 1.68, -4.62, -4.38); collider(0.5, 0.9, y, y + 1.8, -4.7, -4.3, { los: false });
   // calendario de octubre en el tabique
   box(M.calRos, -1.0, -0.6, y + 1.3, y + 1.8, -7.32, -7.31, { faces: '+z', fit: [0, 0, 1, 1] });
-  interact(new V3(-0.8, y + 1.5, -7.2), 1.5, () => 'Mirar el calendario', () => sub('Octubre. Los días tachados uno a uno hasta el 15. Después, nada. Nunca lo pasó a noviembre.', 4));
+  interact(new V3(-0.8, y + 1.5, -7.2), 1.5, () => 'Mirar el calendario', () => sub('Octubre. Todos los martes, una cruz y una palabra: «Reunión». En la esquina, a lápiz: «13 noviembre — el de fuera».', 4));
   noteObj('diario', tx + 0.15, y + 0.75, tz - 0.05, `<p><b>Cuaderno de Rosario</b></p><p>2 de octubre. El 2ºA, el 4ºD y el 5ºC no quieren pagar la derrama ni bajar a las reuniones. Se acabarán yendo. Todos se acaban yendo.</p><p>13 de octubre. Reunión. Lucía, la del 6ºB, ha sido elegida. Su madre llora mucho. Ya se le pasará.</p><p>2 de noviembre. Pilar ya no baja a las reuniones. Pregunta a los vecinos por su hija. Hay que vigilarla.</p><p>10 de noviembre. Para el trece hace falta uno de fuera. Que nadie eche de menos. Pilar hará la llamada; si quiere volver a ver a su hija, la hará.</p><p style="font-style:italic;color:#7a1a14">13 de noviembre. Reunión. Que no falte nadie. Cuando suba el chico, quitar la luz.</p>`);
   // dormitorio: cama hecha con un bulto, mesilla, armario, máquina de coser
   bed(-4.6, -3.1, -9.4, -7.475, y);
@@ -679,6 +679,7 @@ function buildNeighborDoors() {
   vest(-8.5, 2 * H, -1.925, 1, false);
   vest(-8.5, H, -4.075, -1, true);
   vest(-1.5, 3 * H, -4.075, -1, false);   // 3ºB (Marisa)
+  for (const f of [3, 4, 6]) vest(-8.5, f * H, -4.075, -1, false);   // pisos A donde se mete Rosario
   vest(-1.5, 5 * H, -4.075, -1, true);    // 5ºB (Ernesto)
   // resplandor de velas por debajo de la puerta del 1ºA
   const glow = ps1Mat(makeTex(16, 8, (g, w, h) => { const gr = g.createLinearGradient(0, 0, 0, h); gr.addColorStop(0, 'rgba(255,170,90,1)'); gr.addColorStop(1, 'rgba(0,0,0,1)'); g.fillStyle = gr; g.fillRect(0, 0, w, h); }, false), { emissive: 0xa87040 });

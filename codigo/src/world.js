@@ -1083,7 +1083,7 @@ function updateLights(t, camPos) {
     L.cur = k * L.i;
   }
   // las 8 más relevantes para la cámara
-  const act = LIGHTS.filter(L => L.cur > 0.01).map(L => ({ L, d: L.pos.distanceToSquared(camPos) / (L.range * L.range) })).sort((a, b) => a.d - b.d).slice(0, NL);
+  const act = LIGHTS.filter(L => L.cur > 0.01).map(L => ({ L, d: L.pos.distanceToSquared(camPos) / (L.range * L.range) * (L.pri || 1) })).sort((a, b) => a.d - b.d).slice(0, NL);
   for (let i = 0; i < NL; i++) {
     const a = act[i];
     if (a) { U.lPos.value[i].copy(a.L.pos); U.lCol.value[i].copy(a.L.col).multiplyScalar(a.L.cur); U.lRange.value[i] = a.L.range; U.lBand.value[i].set(a.L.band[0], a.L.band[1]); }

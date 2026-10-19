@@ -253,6 +253,7 @@ function porteraUpdate(dt) {
   if (S.state === 'kill') { S.moving = 0; animPortera(dt); voiceUpdate(dt); return; }
   if (S.state === 'rush') { animPortera(dt); return; }
   if (S.state === 'mirror' || S.state === 'edge') { S.moving = 0; animPortera(dt); voiceUpdate(dt); return; }
+  if (S.state === 'cameo') { voiceUpdate(dt); return; }
 
   // ---- percepción ----
   if (S.state !== 'chase') {
@@ -263,10 +264,10 @@ function porteraUpdate(dt) {
   // ---- comportamiento ----
   if (S.state === 'patrol' && !PORTERA_ROAMS) {
     // ya no ronda: se aleja y, en cuanto no la ves, desaparece hasta el próximo momento preparado
-    if (!hasLos() || S.pos.distanceTo(P.pos) > 22) { S.state = 'dormant'; S.g.visible = false; S.path = []; S.voice && S.voice.setMode('off'); return; }
+    if (!ST.visit && (!hasLos() || S.pos.distanceTo(P.pos) > 22)) { S.state = 'dormant'; S.g.visible = false; S.path = []; S.voice && S.voice.setMode('off'); return; }
     // se marcha por la escalera tarareando; al llegar al rellano, desaparece
     const fl = Math.round(S.pos.y / H), FN = WORLD.floorNodes && WORLD.floorNodes[fl];
-    if (!S.leaving && FN && FN.La && S.pos.y > -0.5 && S.pos.y < (TOP + 0.5) * H) { S.leaving = true; const dn = fl > 0 && WORLD.floorNodes[fl - 1].B1; planTo((dn || FN.Lb || FN.La).id); }
+    if (!S.leaving && FN && FN.La && S.pos.y > -0.5 && S.pos.y < (TOP + 0.5) * H) { S.leaving = true; const dn = fl > 0 && WORLD.floorNodes[fl - 1].B1; planTo(ST.visit ? FN.c[-1.5].id : (dn || FN.Lb || FN.La).id); }
     if (S.leaving) {
       if (followPath(dt, 1.12)) { S.leaving = false; S.state = 'dormant'; S.g.visible = false; S.path = []; S.voice && S.voice.setMode('off'); return; }
       S.voice && S.voice.setMode('hum');
@@ -323,7 +324,7 @@ function porteraUpdate(dt) {
 function voiceUpdate(dt) {
   if (!S.voice) return;
   S.voice.setPos(porteraEye());
-  if (S.state === 'stare' || S.state === 'dormant' || S.state === 'rush' || S.state === 'mirror') S.voice.setMode('off');
+  if (S.state === 'stare' || S.state === 'dormant' || S.state === 'rush' || S.state === 'mirror' || S.state === 'cameo') S.voice.setMode('off');
   else if (S.state === 'edge') S.voice.setMode('hum');
   else if (S.voice.lisa && S.voice.mode === 'off' && S.state !== 'kill') S.voice.setMode(S.state === 'chase' ? 'chase' : (S.state === 'investigate' || S.state === 'search') ? 'near' : 'hum');
   S.voice.update(dt);

@@ -24,6 +24,7 @@ const ST = { phase: 0, fuses: {}, fuseCount: 0, panelSeen: false, frontTried: fa
 // Cada voz tiene su tono: Nico, la voz tras la puerta (grave y apagada) y los avisos.
 const VOICES = {
   NICO: { f: 330, v: 120, vol: 0.16, type: 'triangle', dur: 0.03 },
+  ROSARIO: { f: 175, v: 30, vol: 0.2, type: 'triangle', dur: 0.05, muffle: 1400 },
   PILAR: { f: 230, v: 45, vol: 0.17, type: 'triangle', dur: 0.04, muffle: 2400 },
   VOZ: { f: 190, v: 45, vol: 0.2, type: 'triangle', dur: 0.05, muffle: 900 },
   EMISORA: { f: 260, v: 70, vol: 0.16, type: 'square', dur: 0.03, muffle: 1500 },
@@ -315,7 +316,7 @@ const GAME = {
     setObjective(fusesObjective()); checkpoint();
   },
   addBattery() { P.batt = Math.min(1, P.batt + 0.55); SFX.pickup(); sub('Pilas nuevas para la linterna.', 2.2); },
-  onChaseStart() { ST.chases++; P.shake = 0.6; },
+  onChaseStart() { ST.chases++; P.shake = 0.6; if (ST.visit) setTimeout(() => GAME.kill('casa'), 250); },
   onChaseLost() { if (ST.lostLines++ % 2 === 0) setTimeout(() => sub(pick(['NICO: (jadea) ...Se ha ido. Creo.', 'NICO: No me ha visto. No me ha visto.', 'NICO: Silencio. Silencio...'])), 1200); },
   kill(kind) {
     if (MODE !== 'play') return;
@@ -495,8 +496,8 @@ function updateKill(dt) {
   }
   if (k > K_DEAD && MODE === 'kill') {
     MODE = 'dead';
-    UI.deadTxt.textContent = ST.killKind === 'armario' ? 'TE HA VISTO' : 'TE HA PILLADO';
-    UI.deadSub.textContent = ST.killKind === 'armario' ? 'Te vio meterte en el armario.' : pick(['Rosario nunca olvida una cara.', 'En este edificio nadie se va sin que ella lo sepa.', 'Corriendo se oye todo.']);
+    UI.deadTxt.textContent = ST.killKind === 'armario' || ST.killKind === 'casa' ? 'TE HA VISTO' : 'TE HA PILLADO';
+    UI.deadSub.textContent = ST.killKind === 'armario' ? 'Te vio meterte en el armario.' : ST.killKind === 'casa' ? 'Te ha encontrado en su casa. Escóndete antes de que entre.' : pick(['Rosario nunca olvida una cara.', 'En este edificio nadie se va sin que ella lo sepa.', 'Corriendo se oye todo.']);
     UI.dead.classList.add('on'); UI.hud.classList.remove('on');
     if (isLocked()) { ST.ignoreUnlock = true; document.exitPointerLock(); }
     setTension(0, false);
@@ -513,6 +514,7 @@ function updateAudio(dt) {
     target = S.state === 'chase' || S.state === 'rush' ? 1 : S.state === 'stare' ? 0.75 : clamp(1 - d / 15, 0, 1) * 0.85;
     if (P.hidden && S.state !== 'chase') target *= 0.8;
   }
+  if (ST.fearHold > 0) { ST.fearHold -= dt; if (MODE === 'play') target = Math.max(target, 0.78); }
   // en cuanto dejas la pizza, el edificio ya no está tranquilo
   if (MODE === 'play' && ST.pizzaLeft && ST.phase < 2) target = Math.max(target, ST.phase === 0 ? 0.32 : 0.22);
   ST.fear += (target - ST.fear) * Math.min(1, dt * (target > ST.fear ? 2.5 : 0.6));
