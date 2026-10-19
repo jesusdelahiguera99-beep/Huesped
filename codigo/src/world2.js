@@ -531,8 +531,8 @@ function buildPuzzles() {
       fu();
       setTimeout(() => {   // el candado ha hecho ruido: abajo se abre una puerta y alguien sube
         SFX.thump(new V3(-8.5, H + 1, -4), 0.6, 70); SFX.keys(new V3(-8.5, H + 1, -3), 0.6);
-        sub('Abajo, en el primero, se abre una puerta. Llaves. Alguien sube.', 3.5);
-        setTimeout(() => { if (S.state === 'chase' || MODE !== 'play') return; porteraActivate(); S.g.visible = true; setPorteraPos(WORLD.floorNodes[1].La.p); S.state = 'investigate'; S.investigateP = new V3(-8.5, 2 * H, -3.0); planTo(S.investigateP.clone()); S.voice && S.voice.setMode('near'); }, 2500);
+        sub('Abajo, en el primero, se abre una puerta. Llaves. Alguien tararea... y se vuelve a cerrar.', 3.5);
+        setTimeout(() => { if (MODE === 'play') farHum(1, 8); }, 2500);
       }, 1200);
     };
     interact(new V3(-11.15, y + 0.5, -6.15), 1.5, () => ST.chest2A ? null : 'Abrir el baúl', () => GAME.openLock({

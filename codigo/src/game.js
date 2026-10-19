@@ -9,7 +9,7 @@ const UI = {
   deadTxt: $('deadTxt'), deadSub: $('deadSub'), endTxt: $('endTxt'),
 };
 const SET = { sens: 1, bright: 1 };
-const P = { pos: new V3(-9, 0, 2.4), vel: new V3(), yaw: 0, pitch: 0, eyeH: 1.62, crouch: false, stam: 1, batt: 1, fl: true, flOn: true, bob: 0,
+const P = { pos: new V3(-9, 0, 2.4), vel: new V3(), yaw: 0, pitch: 0, eyeH: 1.62, crouch: false, stam: 1, batt: 1, fl: false, flOn: true, bob: 0,
   stepAcc: 0, vy: 0, hidden: null, hiddenSeen: false, surf: 'stone', exhausted: false, breathT: 0, shake: 0 };
 const KEYS = {};
 const BREATH_ON = false;
@@ -115,7 +115,7 @@ document.addEventListener('keydown', (e) => {
     if (ST.best) ST.best.use();
   }
   if (MODE !== 'play') return;
-  if (e.code === 'KeyF') { P.fl = !P.fl; SFX.click(null, 0.45);  }
+  if (e.code === 'KeyF') { if (!ST.hasFL) { sub('NICO: No llevo linterna.', 1.8); return; } P.fl = !P.fl; SFX.click(null, 0.45); }
   if (e.code === 'KeyC' || e.code === 'ControlLeft') { P.crouch = !P.crouch; }
   if (['Space', 'ArrowUp', 'ArrowDown'].includes(e.code)) e.preventDefault();
 });
@@ -205,7 +205,7 @@ function placeCamera(dt, eye, hs = 0, running = false) {
 }
 function updateFlashlight(dt, t) {
   P.batt = 1;   // la linterna no se gasta
-  let on = P.fl && P.batt > 0;
+  let on = ST.hasFL && P.fl && P.batt > 0;
   let k = 1;
   if (on) {
     if (P.batt < 0.15) k = Math.random() < 0.08 ? 0 : 0.55 + P.batt * 3;
@@ -220,7 +220,7 @@ function updateFlashlight(dt, t) {
   const fwdF = new V3(-Math.sin(P.yaw), 0, -Math.cos(P.yaw));
   U.flPos.value.copy(camera.position).addScaledVector(right, 0.24).addScaledVector(fwdF, 0.12).add(new V3(0, -0.32, 0));
   // hablando con un vecino: la linterna le apunta a la cara
-  if (MODE === 'dlg' && typeof DLG !== 'undefined' && DLG.npc && DLG.npc.g.visible) { const fp = DLG.npc.g.position.clone().add(new V3(0, 1.5, 0)); U.flPos.value.copy(camera.position).addScaledVector(right, 0.12).add(new V3(0, -0.18, 0)); U.flDir.value.copy(fp.sub(U.flPos.value).normalize()); }
+  if (MODE === 'dlg' && ST.hasFL && typeof DLG !== 'undefined' && DLG.npc && DLG.npc.g.visible) { const fp = DLG.npc.g.position.clone().add(new V3(0, 1.5, 0)); U.flPos.value.copy(camera.position).addScaledVector(right, 0.12).add(new V3(0, -0.18, 0)); U.flDir.value.copy(fp.sub(U.flPos.value).normalize()); }
   // en el susto la luz le da de lleno en la cara
   if (MODE === 'kill' || MODE === 'dead') { U.flOn.value = P.batt > 0 ? 1 : 0.6; U.flDir.value.copy(fwd); U.flPos.value.copy(camera.position).addScaledVector(right, 0.06).add(new V3(0, -0.1, 0)); }
 }
@@ -371,7 +371,7 @@ function blackout(silent) {
     setTimeout(() => sub('NICO: Vale. Linterna. Para abajo y a la calle.'), 4300);
   }
   setObjective('Sal del edificio. Baja al portal sin hacer ruido.');
-  P.fl = true;
+  ST.hasFL = true; P.fl = true;   // la linterna te la da Pilar justo antes del apagón
   // el edificio cambia
   for (const k of ['2A', '5C']) { const d = ROOMDOORS[k]; d.locked = false; }   // abiertas pero CERRADAS: hay que encontrarlas (el 4ºD sigue con llave)
   WORLD.tvOn = true; WORLD.tvLight.on = true; ST.tvLoop = loopNoise(WORLD.tvPos, 'white', 2600, 0.6, 0.35);
@@ -558,7 +558,7 @@ async function startGame() {
   audioInit(); readSettings(); startAmbience();
   if (SND.loops.amb) SND.loops.amb.hum.gain.value = 0.035;
   UI.menu.classList.remove('on'); MODE = 'intro';
-  P.pos.set(-9, 0, 2.4); P.yaw = 0; P.pitch = -0.05;
+  P.pos.set(-9, 0, 2.4); P.yaw = 0; P.pitch = -0.05; P.fl = false; ST.hasFL = false;
   lockPointer();
   const lines = ['Madrid. Noviembre de 1998.', '00:47 — Pizzería Bella Napoli.', 'Último pedido de la noche:<br>Bloque 13, sexto B.'];
   UI.card.innerHTML = lines.map(l => `<p>${l}</p>`).join(''); UI.card.classList.add('on');

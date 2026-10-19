@@ -14,7 +14,7 @@ const NPC_DEFS = {
   pilar: { door: '6B', home: [-1.3, 6 * H, -4.72], yaw: 0, h: 1.62, pose: 0, arms: 'auto', who: 'PILAR',
     voice: { f: 230, v: 45, vol: 0.17, type: 'triangle', dur: 0.04, muffle: 2400 } },
   // rellano del 2º: un vecino mayor que te espera a oscuras al subir y te sonsaca
-  ramiro: { door: null, home: [3.25, 2 * H, -3.05], yaw: Math.PI / 2, h: 1.7, pose: 0.4, who: 'VECINO', stay: true,
+  ramiro: { door: null, home: [3.25, 2 * H, -3.05], yaw: Math.PI / 2, h: 1.7, pose: 0.4, headUp: 0.9, who: 'VECINO', stay: true,
     voice: { f: 118, v: 22, vol: 0.2, type: 'sawtooth', dur: 0.05, muffle: 1300 } },
 };
 
@@ -52,8 +52,9 @@ function npcLowerArms(group, A) {
   }
 }
 // pose fija sacada de la animación (para modelos con esqueleto): hornea los vértices ya deformados
-function npcPose(gl, t) {
+function npcPose(gl, t, headUp) {
   if (gl.animations && gl.animations.length) { const mixer = new THREE.AnimationMixer(gl.scene); mixer.clipAction(gl.animations[0]).play(); mixer.update(t); }
+  if (headUp) gl.scene.traverse(o => { if (o.isBone && /Neck_|Head_0/.test(o.name)) o.rotateX(-headUp * (/Neck/.test(o.name) ? 0.5 : 0.5)); });
   gl.scene.updateMatrixWorld(true);
   const out = new THREE.Group(), v = new V3();
   gl.scene.traverse(o => {
@@ -75,14 +76,16 @@ function npcAutoArms(group) {
   const sx = top * 0.115, sy = top * 0.815;
   return { sh: [sx, sy], hand: [hx, hy], ang: Math.max(0, Math.atan2(hx - sx, sy - hy) - 0.06), torso: sx + 0.015 };
 }
+let NPC_FILL = null;
 async function initNPCs() {
   if (typeof NPC_DATA === 'undefined' || !THREE.GLTFLoader) return;
+  NPC_FILL = addLight(0, -50, 0, 0xffd2a0, 2.6, { i: 0.75, group: 'misc', on: false });
   for (const key of Object.keys(NPC_DEFS)) {
     try {
       const def = NPC_DEFS[key];
       const gl = await new Promise((r, e) => new THREE.GLTFLoader().parse(b64ToBuf(NPC_DATA[key]), '', r, e));
       let src = gl.scene;
-      if (def.pose !== undefined) src = npcPose(gl, def.pose);
+      if (def.pose !== undefined) src = npcPose(gl, def.pose, def.headUp);
       convertModel(src);
       const body = npcBake(src, def.h || (key === 'manolo' ? 1.74 : 1.76));
       if (def.arms === 'auto') def.arms = npcAutoArms(body);
@@ -148,7 +151,7 @@ const TREES = {
     p_luc: { line: '(Se le quiebra la voz) No lo sé. Nadie me lo dice. Su cuarto sigue como lo dejó. Y los vecinos me sonríen en la escalera... como si no hubiera pasado nada.', opts: [['Hay que llamar a la policía.', 'p_poli'], ['¿Por qué no se va usted?', 'p_why']] },
     p_why: { line: 'Porque si me voy, Lucía se queda sola con ellos. Y porque no me dejarían llegar ni al portal.', opts: [['Hay que llamar a la policía.', 'p_poli']] },
     p_poli: { line: 'Mi teléfono lo escuchan. Tienes que salir tú y llamar desde fuera. Y no te fíes de nadie de este edificio. De nadie. Por muy amables que sean contigo.', opts: [['¿Y usted qué va a hacer?', 'p_end'], ['Vale. Me voy ya.', 'p_end']] },
-    p_end: { line: 'Yo me encierro y espero. Baja despacio, sin hacer ruido. Si la oyes tararear, escón...', end: 'pilar' },
+    p_end: { line: 'Yo me encierro y espero. (Rebusca en el mueble del recibidor y te pone algo frío en la mano) Toma. Era de Lucía. Ahí abajo vas a necesitar una linterna. Baja despacio y, si la oyes tararear, escón...', end: 'pilar' },
   },
 };
 function dlgShow(id) {
@@ -218,6 +221,7 @@ function npcDoorTalk(key, openDelay, wait) {
 function npcAppear(key) {
   const n = NPC[key]; ST['npc_' + key] = true;
   SFX.sting(0.9); P.shake = 0.45;
+  if (WORLD.power === 'pre') { SFX.button(n.home.clone().add(new V3(0.4, 1.2, 0)), 0.6); WORLD.stairTimer = Math.max(WORLD.stairTimer, 40); }   // ha sido él quien ha encendido la luz
   const dir = n.home.clone().sub(P.pos); dir.y = 0; const dl = dir.length(); dir.normalize();
   const tgt = P.pos.clone().addScaledVector(dir, Math.min(dl, 0.78)); tgt.y = n.home.y;
   n.g.position.copy(n.home); npcFace(n); n.anim = { kind: 'lunge', t: 0, from: n.home.clone(), to: tgt, dur: 0.35 };
@@ -241,9 +245,8 @@ function npcEnd(kind) {
     npcTakePizza(); n.anim = { kind: 'hold', t: 0, dur: 2.2 };
     blackout(true);
     setTimeout(() => sub('PILAR: (en un susurro) ...Ya lo sabe. Ha cortado la luz. Y el teléfono.', 3.2), 700);
-    setTimeout(() => sub('PILAR: (desde dentro, echando el cerrojo) ¡Vete! ¡Escóndete si la oyes!', 3.2), 3600);
-    setTimeout(() => { if (MODE === 'play') sub('NICO: Vale... Linterna. Para abajo y a la calle.'); }, 7600);
-    ST.up6T = 8;   // segundos de juego (ya en modo normal) hasta que sube Rosario
+    setTimeout(() => sub('PILAR: (desde dentro, echando el cerrojo) Enciéndela. Y no hagas ruido.', 3.2), 3600);
+    setTimeout(() => { if (MODE === 'play') sub('NICO: (enciende la linterna) Vale... Para abajo y a la calle.'); }, 7600);
   }
   // Julián parece ayudarte... y en cuanto cierra, avisa a Rosario por la emisora
   if (DLG.lastBetray) { DLG.lastBetray = false; const dp = n.door.pos.clone(); setTimeout(() => { if (MODE === 'play') sub('VOZ: (al otro lado de la puerta, muy bajo) ...Rosario. Ha entrado uno. Va a por los fusibles, al segundo A. Cambio.', 5, { pos: dp }); }, 2600); }
@@ -263,7 +266,7 @@ function updateDialogue(dt) {
     a.t += dt; const u = Math.min(1, a.t / 0.7);
     n.g.position.lerpVectors(a.from, n.home, u * u); n.g.rotation.y = angLerp(n.g.rotation.y, n.def.yaw, dt * 4);
     if (u >= 1 && !a.closed && n.door) { a.closed = true; const d = n.door; d.setOpen(false); d.locked = true; d.lockedText = NPC_CLOSED[n.key] || 'No abre.'; d.onTry = null; if (n.key === 'pilar') d.verbFn = null; }
-    if (a.t > 1.3) { if (n.def.stay) n.watch = true; else n.g.visible = false; n.anim = null; DLG.npc = null; MODE = 'play'; lockPointer(); return; }
+    if (a.t > 1.3) { if (NPC_FILL) NPC_FILL.on = false; if (n.def.stay) n.watch = true; else n.g.visible = false; n.anim = null; DLG.npc = null; MODE = 'play'; lockPointer(); return; }
   } else if (n.g.visible) {
     n.g.rotation.z = Math.sin(n.t * 1.1) * 0.012; n.body.position.y = Math.sin(n.t * 2.0) * 0.004;
   }
@@ -275,6 +278,8 @@ function updateDialogue(dt) {
     P.yaw = angLerp(P.yaw, yT, k); P.pitch += (pT - P.pitch) * k;
   }
   placeCamera(dt, P.eyeH);
+  // sin linterna, una luz tenue le da en la cara para que se le vea bien
+  if (NPC_FILL) { const on = !ST.hasFL && n.g.visible; NPC_FILL.on = on; if (on) { const p = n.g.position; NPC_FILL.pos.set((p.x + P.pos.x) / 2, p.y + 1.75, (p.z + P.pos.z) / 2); } }
   // texto
   if (DLG.wait > 0) { DLG.wait -= dt; if (DLG.wait <= 0) dlgShow('start'); return; }
   if (!DLG.node) return;

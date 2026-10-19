@@ -71,11 +71,12 @@ Object.assign(GAME, {
   takeHouseKey() {
     ITEMS.casa = true; XW.houseKey.forEach(m => m.visible = false); SFX.keys(new V3(-9.08, -1.5, -2.9), 0.5);
     sub('Una llave grande con una cinta negra. En la etiqueta, a lápiz: «CASA».', 3.2); checkpoint();
-    setTimeout(() => {
-      if (S.state === 'chase' || MODE !== 'play') return;
-      porteraActivate(); setPorteraPos(new V3(-8.5, 0, -4.3)); S.state = 'investigate'; S.investigateP = new V3(-9.075, -H, 0.8);
-      planTo(S.investigateP.clone()); S.voice && S.voice.setMode('near');
-      sub('Pasos en la escalera del sótano. Baja alguien.', 3);
+    setTimeout(() => {   // arriba, en el portal, alguien se para junto a la puerta del sótano... y se va
+      if (MODE !== 'play') return;
+      const p0 = new V3(-8.5, 0.1, -3.6);
+      for (let i = 0; i < 6; i++) setTimeout(() => SFX.step(p0.clone().add(new V3(i * 0.5, 0, 0)), 'stone', 0.9, false, 0.82), i * 650);
+      SFX.keys(p0.clone().add(new V3(0, 1, 0)), 0.7);
+      sub('Arriba, en el portal: pasos. Se paran junto a la puerta del sótano... y se alejan.', 3.6);
     }, 4200);
   },
   openRosDrawer() {
@@ -87,11 +88,10 @@ Object.assign(GAME, {
       ST.radioHiss = loopNoise(XW.radioPos, 'white', 2400, 0.7, 0.12); SFX.staticBurst(0.2, 0.25);
       sub('EMISORA: (crepita) ...Rosario. Rosario, contesta. Julián dice que hay luz en tu casa. Cambio.', 4.5, { pos: XW.radioPos.clone() });
     }, 1600);
-    setTimeout(() => {
-      if (S.state === 'chase' || MODE === 'kill' || MODE === 'dead') return;
-      porteraActivate(); setPorteraPos(WORLD.hallNode.p); S.state = 'investigate'; S.investigateP = new V3(0.3, 0, -6.4);
-      planTo(S.investigateP.clone()); S.voice && S.voice.setMode('near');
-      sub('Alguien abre el portal. Viene hacia aquí. ¡Escóndete!', 3);
+    setTimeout(() => {   // alguien pasa por delante de la puerta de su casa y sube
+      if (MODE !== 'play' && MODE !== 'note') return;
+      SFX.keys(new V3(-1.5, 1, -3.6), 0.7);
+      sub('Llaves en el portal. Pasan por delante de la puerta... y suben por la escalera.', 3.4);
     }, 6200);
   },
   tvChannel() {
@@ -103,8 +103,8 @@ Object.assign(GAME, {
   after5C() {   // la caja de caudales hace ruido: alguien sube a mirar
     if (S.state === 'chase' || MODE === 'kill' || MODE === 'dead') return;
     SFX.keys(new V3(-8.5, 4 * H + 1, -3), 0.7);
-    sub('Llaves en la escalera. Alguien sube tarareando. ¡Escóndete!', 3);
-    porteraActivate(); setPorteraPos(WORLD.floorNodes[4].c[-10.5].p); S.state = 'investigate'; S.investigateP = new V3(-8.5, 5 * H, -3); planTo(S.investigateP.clone()); S.voice && S.voice.setMode('near');
+    sub('Llaves en la escalera. Alguien sube tarareando... y pasa de largo.', 3.2);
+    farHum(4, 9);
   },
   openDrawer4D() {
     ST.drawer4D = true; SFX.click(new V3(-1.1, 4 * H + 0.7, 3.3), 0.5);
@@ -113,6 +113,7 @@ Object.assign(GAME, {
   },
   // tras hablar con Pilar: Rosario sube al 6º a mirar quién ha llamado a su puerta
   rosarioUp6() {
+    return;   // quitado: nada de esconderse desde el primer minuto
     if (MODE !== 'play' || S.state !== 'dormant' || ST.phase !== 1) return;
     rosarioComes(6, new V3(-1.5, 6 * H, -3.0), 'Alguien sube la escalera tarareando. Viene al sexto. ¡Apaga la linterna (F) y aléjate de la escalera!');
   },
@@ -132,6 +133,13 @@ function rosarioComes(f, target, warn, delay = 4.0) {
   ST.rosPend = { f, target: target.clone(), t: delay, k: 1.6 };
   ST.rondaT = rnd(80, 110);
 }
+// su tarareo, lejos, en otra planta (no aparece)
+function farHum(f, dur) {
+  if (!SND.ctx) return;
+  if (!ST.farVoice) ST.farVoice = makeVoice(); const v = ST.farVoice; if (!v) return;
+  v.setPos(new V3(rnd(-9, 6), f * H + 1.5, -3)); v.setMode('hum');
+  clearTimeout(ST.farTO); ST.farTO = setTimeout(() => v.setMode('off'), dur * 1000);
+}
 function rosarioArrive(p) {
   porteraActivate(); setPorteraPos(WORLD.floorNodes[p.f].La.p); S.state = 'investigate'; S.investigateP = p.target.clone(); S.seeAcc = 0;
   planTo(p.target.clone()); if (S.voice) S.voice.setMode('hum');
@@ -146,6 +154,10 @@ function updateRondas(dt, pf) {
     return;
   }
   if (ST.phase !== 1) return;
+  // durante el apagón ya no viene a buscarte: solo se la oye tararear lejos, en otra planta
+  ST.humT = (ST.humT === undefined ? 50 : ST.humT) - dt;
+  if (ST.humT <= 0) { ST.humT = rnd(55, 90); const f = clamp(pf + pick([-2, 2, 3, -3]), 0, TOP); if (f !== pf) farHum(f, rnd(7, 11)); }
+  return;
   if (S.state !== 'dormant') { ST.rondaT = Math.max(ST.rondaT || 0, 45); return; }
   if (ST.rondaT === undefined) ST.rondaT = 70;
   ST.rondaT -= dt;
@@ -188,8 +200,8 @@ function startRoof() {
 }
 function storyExtras(dt, pf) {
   npcStory(dt, pf);
-  if (ST.up6T > 0 && MODE === 'play') { ST.up6T -= dt; if (ST.up6T <= 0) GAME.rosarioUp6(); }
   updateRondas(dt, pf);
+  if (ST.farVoice) ST.farVoice.update(dt);
   // la emisora de Rosario se calla cuando llega ella
   if (ST.radioHiss && S.state !== 'dormant' && S.pos.distanceTo(XW.radioPos) < 2.2) {
     ST.radioHiss.stop(); ST.radioHiss = null;
