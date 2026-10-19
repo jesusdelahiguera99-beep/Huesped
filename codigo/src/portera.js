@@ -263,8 +263,17 @@ function porteraUpdate(dt) {
   // ---- comportamiento ----
   if (S.state === 'patrol' && !PORTERA_ROAMS) {
     // ya no ronda: se aleja y, en cuanto no la ves, desaparece hasta el próximo momento preparado
-    if (!hasLos() || S.pos.distanceTo(P.pos) > 13) { S.state = 'dormant'; S.g.visible = false; S.path = []; S.voice && S.voice.setMode('off'); return; }
+    if (!hasLos() || S.pos.distanceTo(P.pos) > 22) { S.state = 'dormant'; S.g.visible = false; S.path = []; S.voice && S.voice.setMode('off'); return; }
+    // se marcha por la escalera tarareando; al llegar al rellano, desaparece
+    const fl = Math.round(S.pos.y / H), FN = WORLD.floorNodes && WORLD.floorNodes[fl];
+    if (!S.leaving && FN && FN.La && S.pos.y > -0.5 && S.pos.y < (TOP + 0.5) * H) { S.leaving = true; const dn = fl > 0 && WORLD.floorNodes[fl - 1].B1; planTo((dn || FN.Lb || FN.La).id); }
+    if (S.leaving) {
+      if (followPath(dt, 1.12)) { S.leaving = false; S.state = 'dormant'; S.g.visible = false; S.path = []; S.voice && S.voice.setMode('off'); return; }
+      S.voice && S.voice.setMode('hum');
+      animPortera(dt); voiceUpdate(dt); return;
+    }
   }
+  if (S.state !== 'patrol') S.leaving = false;
   if (S.state === 'patrol') {
     if (!S.path.length && !S.finalP) {
       if (S.pauseT <= 0 && Math.random() < 0.35) { S.pauseT = rnd(1.5, 4); }    // se para a "contar" puertas

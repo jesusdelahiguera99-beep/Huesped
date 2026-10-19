@@ -111,12 +111,52 @@ Object.assign(GAME, {
     sub('Dentro del cajón, entre pañuelos: el fusible.', 2.2);
     setTimeout(() => { GAME.takeFuse('4D', new V3(-1.1, 4 * H + 0.7, 3.3)); setTimeout(() => { if (MODE === 'play') { SFX.keys(new V3(1, 4 * H + 1, -3), 0.5); sub('Unas llaves pasan por el rellano. Se paran. Se alejan.', 3.2); } }, 1500); }, 600);
   },
+  // tras hablar con Pilar: Rosario sube al 6º a mirar quién ha llamado a su puerta
+  rosarioUp6() {
+    if (MODE !== 'play' || S.state !== 'dormant' || ST.phase !== 1) return;
+    rosarioComes(6, new V3(-1.5, 6 * H, -3.0), 'Alguien sube la escalera tarareando. Viene al sexto. ¡Apaga la linterna (F) y aléjate de la escalera!');
+  },
   callElevator(f) {
     if (ST.phase !== 2) return false;
     if (f === 0 && !ST.elevCalled) { elevArrive(); return true; }
     sub(f === 0 ? 'Ya está aquí. Las puertas abiertas.' : 'El ascensor no viene. Está esperando en el bajo.'); return true;
   },
 });
+
+/* ---------------- Rosario hace la ronda (escenas preparadas, con aviso) ---------------- */
+// sube (o baja) por la escalera hasta tu planta tarareando, mira donde le ha parecido oír algo y se va
+// primero se la oye (aviso), y unos segundos después aparece en el rellano
+function rosarioComes(f, target, warn, delay = 4.0) {
+  const lp = WORLD.floorNodes[f].La.p.clone().add(new V3(0, 1, 0));
+  SFX.keys(lp, 0.8); if (warn) sub(warn, 4);
+  ST.rosPend = { f, target: target.clone(), t: delay, k: 1.6 };
+  ST.rondaT = rnd(80, 110);
+}
+function rosarioArrive(p) {
+  porteraActivate(); setPorteraPos(WORLD.floorNodes[p.f].La.p); S.state = 'investigate'; S.investigateP = p.target.clone(); S.seeAcc = 0;
+  planTo(p.target.clone()); if (S.voice) S.voice.setMode('hum');
+}
+function updateRondas(dt, pf) {
+  if (MODE !== 'play') return;
+  const pd = ST.rosPend;
+  if (pd) {
+    pd.t -= dt; pd.k -= dt;
+    if (pd.k <= 0) { pd.k = 1.4; SFX.keys(WORLD.floorNodes[pd.f].La.p.clone().add(new V3(0, 1, 0)), 0.6); }
+    if (pd.t <= 0) { ST.rosPend = null; if (S.state === 'dormant' && ST.phase === 1) rosarioArrive(pd); }
+    return;
+  }
+  if (ST.phase !== 1) return;
+  if (S.state !== 'dormant') { ST.rondaT = Math.max(ST.rondaT || 0, 45); return; }
+  if (ST.rondaT === undefined) ST.rondaT = 70;
+  ST.rondaT -= dt;
+  if (ST.rondaT > 0) return;
+  // solo en las plantas normales (no en el sótano ni en casa de Rosario) y si no estás ya en una escena
+  if (pf < 1 || pf > TOP || P.pos.y < -0.5) { ST.rondaT = 10; return; }
+  const tgt = new V3(clamp(P.pos.x + rnd(-2.5, 2.5), -11, 3.2), pf * H, P.pos.x < 3.6 ? -3.0 : P.pos.z);
+  const up = Math.random() < 0.5;
+  rosarioComes(pf, tgt, pick(up ? ['Llaves en la escalera. Alguien sube tarareando. Viene a tu planta.', 'Un tarareo sube por el hueco de la escalera. Se acerca.']
+    : ['Pasos bajando la escalera, despacio. Y esa copla. Viene a tu planta.', 'Arriba, una puerta. Llaves. Alguien baja tarareando.']));
+}
 
 /* ---------------- el final: ascensor y azotea ---------------- */
 function elevArrive() {
@@ -148,6 +188,8 @@ function startRoof() {
 }
 function storyExtras(dt, pf) {
   npcStory(dt, pf);
+  if (ST.up6T > 0 && MODE === 'play') { ST.up6T -= dt; if (ST.up6T <= 0) GAME.rosarioUp6(); }
+  updateRondas(dt, pf);
   // la emisora de Rosario se calla cuando llega ella
   if (ST.radioHiss && S.state !== 'dormant' && S.pos.distanceTo(XW.radioPos) < 2.2) {
     ST.radioHiss.stop(); ST.radioHiss = null;

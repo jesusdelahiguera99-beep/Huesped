@@ -520,7 +520,12 @@ function buildExterior() {
     if (Math.abs(lx - 15) < 3 && lz > 10) continue;
     box(M.metal, lx - 0.06, lx + 0.06, 0, 4.2, lz - 0.06, lz + 0.06); box(M.lampOn, lx - 0.35, lx + 0.35, 4.1, 4.2, lz - 0.25, lz + 0.25);
   }
-  box(ps1Mat(T.concrete, { color: 0x1c1b1a, emissive: 0x1a1a1a, fogK: FK, tile: 4 }), -60, 60, -0.27, -0.25, -60, 60, { faces: '+y' });
+  { // suelo de fuera, con un hueco bajo el edificio (si no, tapa la escalera del sótano)
+    const gm = ps1Mat(T.concrete, { color: 0x1c1b1a, emissive: 0x1a1a1a, fogK: FK, tile: 4 });
+    const bx0 = -12.15, bx1 = 8.15, bz0 = -10.0, bz1 = 4.15;
+    box(gm, -60, 60, -0.27, -0.25, -60, bz0, { faces: '+y' }); box(gm, -60, 60, -0.27, -0.25, bz1, 60, { faces: '+y' });
+    box(gm, -60, bx0, -0.27, -0.25, bz0, bz1, { faces: '+y' }); box(gm, bx1, 60, -0.27, -0.25, bz0, bz1, { faces: '+y' });
+  }
   antennas(25, 34, -40, 2, 12.4, 6, 9);
   box(ps1Mat(streetTex(8, [-26, -6], 48), { emissive: 0xbbbbbb, fogK: FK }), 8.15, 23.6, -0.2, -0.18, -44, 4.0, { faces: '+y', fit: [1, 0, 0, 1] });
   // NORTE (patio de manzana detrás del 6ºB): bloque alto con una figura en una ventana

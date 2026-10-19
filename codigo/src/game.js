@@ -24,6 +24,7 @@ const ST = { phase: 0, fuses: {}, fuseCount: 0, panelSeen: false, frontTried: fa
 // Cada voz tiene su tono: Nico, la voz tras la puerta (grave y apagada) y los avisos.
 const VOICES = {
   NICO: { f: 330, v: 120, vol: 0.16, type: 'triangle', dur: 0.03 },
+  PILAR: { f: 230, v: 45, vol: 0.17, type: 'triangle', dur: 0.04, muffle: 2400 },
   VOZ: { f: 190, v: 45, vol: 0.2, type: 'triangle', dur: 0.05, muffle: 900 },
   EMISORA: { f: 260, v: 70, vol: 0.16, type: 'square', dur: 0.03, muffle: 1500 },
   _: { f: 520, v: 60, vol: 0.08, type: 'sine', dur: 0.025 },
@@ -283,11 +284,18 @@ const GAME = {
   knock6B(d) {
     if (ST.knocked) return d.locked;
     ST.knocked = true; SFX.knock(d.pos.clone(), 1); makeNoise(d.pos, 4);
-    setTimeout(() => { sub('VOZ: Pase, hijo, pase... Está abierto. Deje la pizza en la mesa.', 3.5, { pos: d.pos.clone().add(new V3(0, 0, -1.5)) }); }, 1500);
+    const vp = d.pos.clone().add(new V3(0, 0, -1.4));
+    if (typeof NPC !== 'undefined' && NPC.pilar) {   // Pilar abre y te habla en persona
+      setTimeout(() => sub('VOZ: ...¿Quién es?', 2.2, { pos: vp }), 1400);
+      setTimeout(() => sub('NICO: ¡Pizza! Para el sexto B.', 2.2), 3000);
+      setTimeout(() => { if (MODE === 'play') npcDoorTalk('pilar', 0.5, 1.5); else setTimeout(() => npcDoorTalk('pilar', 0.5, 1.5), 1500); }, 4800);
+      return true;
+    }
+    setTimeout(() => { sub('VOZ: Pase, hijo, pase... Está abierto. Deje la pizza en la mesa.', 3.5, { pos: vp }); }, 1500);
     setTimeout(() => { d.locked = false; d.ajar(); playRec('doorOpen', d.pos.clone(), 0.6, 0.85); setObjective('Entra en el 6ºB y deja la pizza en la mesa.'); }, 4300);
     return true;
   },
-  table6BText() { if (!ST.knocked) return null; if (!ST.pizzaLeft) return 'Dejar la pizza'; if (!ST.noteRead) return 'Leer la nota'; return null; },
+  table6BText() { if (!ST.knocked || (typeof NPC !== 'undefined' && NPC.pilar)) return null; if (!ST.pizzaLeft) return 'Dejar la pizza'; if (!ST.noteRead) return 'Leer la nota'; return null; },
   useTable6B() {
     if (!ST.pizzaLeft) {
       ST.pizzaLeft = true; if (pizzaVM) { camera.remove(pizzaVM); pizzaVM = null; }
@@ -353,13 +361,15 @@ function unhide() {
 function checkpoint() { ST.checkpoint = { pos: P.hidden ? P.hidden.outP.clone() : P.pos.clone(), yaw: P.yaw }; }
 
 /* ---------------- secuencias ---------------- */
-function blackout() {
+function blackout(silent) {
   ST.phase = 1; WORLD.power = 'off'; WORLD.stairTimer = 0;
   if (M.shade6B) M.shade6B.uniforms.emissive.value.setHex(0x080604); if (WORLD.bulb6B) WORLD.bulb6B.material = M.dark;
   SFX.blackout(); flash(0x000000, 1); P.shake = 0.3;
   if (SND.loops.amb) SND.loops.amb.hum.gain.setTargetAtTime(0, now(), 0.2);
-  setTimeout(() => sub('NICO: No, no, no... ¿Se ha ido la luz?'), 1200);
-  setTimeout(() => sub('NICO: Vale. Linterna. Para abajo y a la calle.'), 4300);
+  if (!silent) {
+    setTimeout(() => sub('NICO: No, no, no... ¿Se ha ido la luz?'), 1200);
+    setTimeout(() => sub('NICO: Vale. Linterna. Para abajo y a la calle.'), 4300);
+  }
   setObjective('Sal del edificio. Baja al portal sin hacer ruido.');
   P.fl = true;
   // el edificio cambia

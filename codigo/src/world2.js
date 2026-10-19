@@ -139,10 +139,13 @@ function keysTex2(withSotano) {
 
 /* ---------------- materiales nuevos ---------------- */
 function buildExtraMaterials() {
-  M.brick = ps1Mat(brickTex(), { tile: 1.0 });
-  M.bsWall = ps1Mat(damp(5, '#77736a'), { tile: 1.4 });
-  M.bsFloor = ps1Mat(damp(6, '#4e4b46'), { tile: 1.2 });
-  M.bsCeil = ps1Mat(damp(7, '#6a675f'), { tile: 1.5 });
+  // texturas del sótano al nivel de las de arriba (las mismas fotos, envejecidas)
+  M.brick = ps1Mat(T.brickph || brickTex(), { tile: T.brickph ? 0.55 : 1.0 });
+  M.bsWall = ps1Mat(T.bswall || damp(5, '#77736a'), { tile: T.bswall ? 0.75 : 1.4 });
+  M.bsFloor = ps1Mat(T.bsfloor || damp(6, '#4e4b46'), { tile: T.bsfloor ? 0.9 : 1.2 });
+  M.bsCeil = ps1Mat(T.bsceil || damp(7, '#6a675f'), { tile: T.bsceil ? 1.6 : 1.5 });
+  M.rust = ps1Mat(T.rust || T.metal, { tile: 0.9 });
+  M.gauge = ps1Mat(T.white, { color: 0xe8e0c8 });
   M.roofTile = ps1Mat(T.terrazo, { tile: 0.9, color: 0x9a6a50 });      // baldosín catalán
   M.roofWall = ps1Mat(damp(8, '#8a857a'), { tile: 1.2 });
   M.tank = ps1Mat(damp(9, '#9a9a94'), { tile: 0.8 });
@@ -258,7 +261,7 @@ function buildBasement(FN) {
   collider(-3.4, -3.2, y, y + 0.9, -7.85, -6.25, { los: false });
   cyl(M.colcha, -4.9, y + 0.12, -5.0, 0.12, 1.4, 'z', 8);   // alfombra enrollada
   // ---- trastero 5ºA (abierto): muebles tapados con sábanas y una cuna ----
-  for (const [x0, x1, hh, z0, z1] of [[-5.3, -4.4, 1.1, 1.3, 2.2], [-3.9, -3.05, 0.8, 1.5, 2.2], [-5.3, -4.6, 1.6, -2.9, -2.2]]) {
+  for (const [x0, x1, hh, z0, z1] of [[-5.28, -4.8, 1.1, 1.1, 2.0], [-3.55, -3.05, 0.8, 1.3, 2.0], [-5.28, -4.75, 1.6, -2.9, -2.2]]) {   // con sitio para pasar (antes te quedabas atascado)
     solid(M.sheet, x0, x1, y, y + hh, z0, z1); box(M.sheet, x0 - 0.04, x1 + 0.04, y, y + 0.3, z0 - 0.04, z1 + 0.04, { faces: '+x-x+z-z' });
   }
   const crib = ps1Mat(T.woodPlain, { tile: 0.5, color: 0xd8d0c0 });
@@ -296,11 +299,18 @@ function buildBasement(FN) {
   const cd = makeDoor('z', 1.075, -1.0, y, { mat: M.metalDoor, locked: false, openDir: 1 });
   box(M.signCal, 1.0, 1.0, y + 2.15, y + 2.4, -1.25, -0.75, { faces: '-x', fit: [0, 0, 1, 1] });
   const bn = node(2.3, y, -1.0, -1, 'room'); link(E[2], bn, cd); XW.bsZone.push(bn);
-  const boiler = ps1Mat(T.metal, { tile: 0.7, color: 0x6a4a3a });
-  cyl(boiler, 2.6, y + 1.0, -5.5, 0.7, 2.0, 'y', 14); collider(1.9, 3.3, y, y + 2.0, -6.2, -4.8);
-  box(M.dark, 2.35, 2.85, y + 0.25, y + 0.6, -4.82, -4.79, { faces: '+z' }); box(M.pilot, 2.5, 2.7, y + 0.32, y + 0.42, -4.8, -4.78, { faces: '+z' });
+  // caldera de carbón de hierro, con chapa verde descascarillada, portezuela, manómetros y tuberías
+  box(M.rust, 1.95, 3.25, y, y + 1.75, -6.3, -4.85); collider(1.9, 3.3, y, y + 1.8, -6.35, -4.8);
+  box(M.rust, 1.9, 3.3, y + 1.75, y + 1.85, -6.35, -4.8);                       // tapa
+  box(M.rust, 2.05, 3.15, y, y + 0.12, -4.85, -4.75);                            // zócalo
+  box(M.dark, 2.3, 2.9, y + 0.2, y + 0.65, -4.86, -4.83, { faces: '+z' });       // portezuela del hogar
+  box(M.metal, 2.25, 2.95, y + 0.17, y + 0.2, -4.87, -4.82); box(M.metal, 2.25, 2.95, y + 0.65, y + 0.68, -4.87, -4.82);
+  box(M.pilot, 2.45, 2.75, y + 0.3, y + 0.4, -4.84, -4.82, { faces: '+z' });     // brasa por la rendija
+  box(M.metal, 2.82, 2.86, y + 0.38, y + 0.47, -4.92, -4.83);                    // tirador
+  box(M.rust, 2.3, 2.9, y + 0.85, y + 1.3, -4.86, -4.83, { faces: '+z' });       // segunda portezuela
+  for (const gx of [2.25, 2.95]) { cyl(M.metal, gx, y + 1.5, -4.82, 0.09, 0.05, 'z', 10); cyl(M.gauge, gx, y + 1.5, -4.79, 0.075, 0.02, 'z', 10); box(M.dark, gx - 0.004, gx + 0.004, y + 1.5, y + 1.56, -4.775, -4.77); }
   addLight(2.6, y + 0.45, -4.4, 0xff7a30, 3.2, { i: 0.75, band: [y - 0.1, yc], group: 'misc', flick: 0.22 });
-  cyl(M.metal, 2.6, y + 2.35, -5.5, 0.12, 0.7); cyl(M.metal, 2.6, y + 2.6, -2.5, 0.08, 6.0, 'z'); cyl(M.metal, 1.6, y + 2.45, -0.5, 0.05, 8.0, 'z');
+  cyl(M.metal, 2.6, y + 2.2, -5.6, 0.14, 0.7); cyl(M.metal, 2.6, y + 2.6, -2.5, 0.08, 6.0, 'z'); cyl(M.metal, 1.6, y + 2.45, -0.5, 0.05, 8.0, 'z');
   for (let i = 0; i < 18; i++) { const a = rnd(0, 6.28), r = rnd(0, 0.9); solid(M.dark, 2.8 + Math.cos(a) * r - 0.12, 2.8 + Math.cos(a) * r + 0.12, y, y + rnd(0.1, 0.5) * (1 - r), 2.4 + Math.sin(a) * r - 0.12, 2.4 + Math.sin(a) * r + 0.12, { los: false }); }   // carbonilla
   const shovel = boxMesh(M.door, -0.015, 0.015, 0, 1.1, -0.015, 0.015); shovel.position.set(3.6, y, 1.4); shovel.rotation.x = -0.25; scene.add(shovel);
   // tuberías por el techo del pasillo
