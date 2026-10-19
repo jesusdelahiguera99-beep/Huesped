@@ -1,6 +1,7 @@
 /* =====================================================================
    BLOQUE 13 — la portera: modelo low poly, animación e IA por sonido.
    ===================================================================== */
+const PORTERA_ROAMS = false;   // false: solo aparece en escenas preparadas
 const S = {
   g: null, parts: {}, state: 'dormant', pos: new V3(0, -60, 0), yaw: 0, path: [], cur: -1, t: 0, stepAcc: 0, stepN: 0,
   lastSeen: new V3(), lostT: 0, searchT: 0, seeAcc: 0, voice: null, cooldown: 0, sinceNear: 0, keysT: 6, pauseT: 0,
@@ -273,6 +274,10 @@ function porteraUpdate(dt) {
     if (S.seeAcc >= 1 || beamOnHer()) startChase();
   }
   // ---- comportamiento ----
+  if (S.state === 'patrol' && !PORTERA_ROAMS) {
+    // ya no ronda: se aleja y, en cuanto no la ves, desaparece hasta el próximo momento preparado
+    if (!hasLos() || S.pos.distanceTo(P.pos) > 13) { S.state = 'dormant'; S.g.visible = false; S.path = []; S.voice && S.voice.setMode('off'); return; }
+  }
   if (S.state === 'patrol') {
     if (!S.path.length && !S.finalP) {
       if (S.pauseT <= 0 && Math.random() < 0.35) { S.pauseT = rnd(1.5, 4); }    // se para a "contar" puertas

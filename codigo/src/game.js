@@ -113,7 +113,7 @@ document.addEventListener('keydown', (e) => {
     if (ST.best) ST.best.use();
   }
   if (MODE !== 'play') return;
-  if (e.code === 'KeyF') { P.fl = !P.fl; SFX.click(null, 0.45); if (P.batt <= 0 && P.fl) sub('Sin pilas.'); }
+  if (e.code === 'KeyF') { P.fl = !P.fl; SFX.click(null, 0.45);  }
   if (e.code === 'KeyC' || e.code === 'ControlLeft') { P.crouch = !P.crouch; }
   if (['Space', 'ArrowUp', 'ArrowDown'].includes(e.code)) e.preventDefault();
 });
@@ -176,8 +176,7 @@ function updatePlayer(dt) {
   }
   P.pos.x = np.x; P.pos.z = np.z;
   // aliento
-  if (running) { P.stam -= dt / 6.5; if (P.stam <= 0) { P.stam = 0; P.exhausted = true; } }
-  else { P.stam = Math.min(1, P.stam + dt / (P.crouch ? 6 : 9)); if (P.stam > 0.4) P.exhausted = false; }
+  P.stam = 1; P.exhausted = false;   // sin aguante: se puede correr siempre (como en Fears to Fathom)
   updateBreath(dt);
   // pasos
   const hs = Math.hypot(P.vel.x, P.vel.z);
@@ -203,7 +202,7 @@ function placeCamera(dt, eye, hs = 0, running = false) {
   if (pizzaVM) { pizzaVM.position.y = -0.36 + by * 0.6; pizzaVM.position.x = 0.24 + bx * 0.5; }
 }
 function updateFlashlight(dt, t) {
-  if (P.fl && P.batt > 0 && MODE === 'play') P.batt = Math.max(0, P.batt - dt / 720);
+  P.batt = 1;   // la linterna no se gasta
   let on = P.fl && P.batt > 0;
   let k = 1;
   if (on) {
@@ -411,7 +410,7 @@ function respawn() {
   P.pos.copy(cp.pos); P.yaw = cp.yaw; P.pitch = 0; P.vel.set(0, 0, 0); P.stam = 1; P.exhausted = false; P.hidden = null; P.crouch = false;
   S.parts.faceM.material = M.face; S.parts.strandF.visible = true;
   if (respawnExtras()) { }
-  else { teleportFar(2); S.state = 'patrol'; S.cooldown = 18; S.seeAcc = 0; }
+  else { S.state = 'dormant'; S.g.visible = false; S.path = []; S.seeAcc = 0; }
   S.voice && S.state !== 'dormant' && S.voice.setMode('hum');
   UI.fade.style.transition = 'none'; UI.fade.style.opacity = 1;
   requestAnimationFrame(() => { UI.fade.style.transition = 'opacity 1.2s'; UI.fade.style.opacity = 0; });

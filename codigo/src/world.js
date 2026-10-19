@@ -179,6 +179,13 @@ function makeDoor(run, c, center, yb, o = {}) {
   if (run === 'x') g.position.set(center - w / 2, yb, c); else g.position.set(c, yb, center - w / 2);
   g.rotation.y = base; scene.add(g);
   const col = run === 'x' ? collider(center - w / 2, center + w / 2, yb, yb + hgt, c - 0.06, c + 0.06, { tag: 'door' }) : collider(c - 0.06, c + 0.06, yb, yb + hgt, center - w / 2, center + w / 2, { tag: 'door' });
+  // marco (jambas y dintel): tapa la rendija entre la hoja y el hueco, para que no se vea lo de detrás
+  if (w < 1.0 && !o.noFrame) {
+    if (!M.doorFrame) { M.doorFrame = ps1Mat(T.woodPlain, { tile: 0.5, color: 0x6a4a32 }); M.doorFrameMetal = ps1Mat(T.metal, { tile: 0.5, color: 0x8a8a84 }); }
+    const fm = (o.mat === M.metalDoor) ? M.doorFrameMetal : M.doorFrame, a0 = center - w / 2, a1 = center + w / 2, t = 0.095;
+    if (run === 'x') { box(fm, a0 - 0.055, a0 + 0.014, yb, yb + 2.13, c - t, c + t); box(fm, a1 - 0.014, a1 + 0.055, yb, yb + 2.13, c - t, c + t); box(fm, a0 - 0.055, a1 + 0.055, yb + 2.04, yb + 2.13, c - t, c + t); }
+    else { box(fm, c - t, c + t, yb, yb + 2.13, a0 - 0.055, a0 + 0.014); box(fm, c - t, c + t, yb, yb + 2.13, a1 - 0.014, a1 + 0.055); box(fm, c - t, c + t, yb + 2.04, yb + 2.13, a0 - 0.055, a1 + 0.055); }
+  }
   // umbral transitable
   if (run === 'x') floorRect(center - w / 2, center + w / 2, c - 0.12, c + 0.12, yb, 'stone'); else floorRect(c - 0.12, c + 0.12, center - w / 2, center + w / 2, yb, 'stone');
   const pos = run === 'x' ? new V3(center, yb + 1.1, c) : new V3(c, yb + 1.1, center);
@@ -910,6 +917,7 @@ function buildMeterRoom(y) {
 
 // blíster de 4 pilas AA tumbado: cartón impreso + las pilas encima
 function addBattery(x, y, z) {
+  return;   // ya no hay pilas: la linterna no se gasta
   const m = new THREE.Group(); m.position.set(x, y, z); m.rotation.y = rnd(-0.6, 0.6); scene.add(m);
   m.add(boxMesh(M.battCard, -0.05, 0.05, 0, 0.003, -0.08, 0.08, { fitFaces: { '+y': [0, 0, 1, 1] } }));
   for (let i = 0; i < 4; i++) {

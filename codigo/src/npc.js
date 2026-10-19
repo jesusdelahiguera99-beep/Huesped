@@ -50,7 +50,7 @@ async function initNPCs() {
   for (const key of Object.keys(NPC_DEFS)) {
     try {
       const def = NPC_DEFS[key];
-      const gl = await new Promise((r, e) => new THREE.GLTFLoader().parse(NPC_DATA[key], '', r, e));
+      const gl = await new Promise((r, e) => new THREE.GLTFLoader().parse(b64ToBuf(NPC_DATA[key]), '', r, e));
       convertModel(gl.scene);
       const body = npcBake(gl.scene, key === 'manolo' ? 1.74 : 1.76);
       npcLowerArms(body, def.arms);
@@ -80,9 +80,9 @@ const TREES = {
     run: { line: '¡EH! ¡EEEH! ¡QUE SE ESCAPA!', end: 'noise', fast: true },
   },
   manolo: {
-    start: { line: '...¿Sí? Yo no he pedido ninguna pizza.', opts: [['¿Tiene pilas? Me estoy quedando sin linterna.', 'm1'], ['¿Sabe cómo salir del edificio?', 'm2'], ['Perdone, me he equivocado de puerta.', 'bye']] },
-    m1: { line: 'Pilas... Toma, las del mando. A mí ya no me hacen falta: la tele se enciende sola.', act: 'battery', opts: [['¿Cómo que sola?', 'm3'], ['Gracias.', 'bye']] },
-    m2: { line: 'Por el portal no, chaval. Cuando se va la luz, el portal no abre. Mi mujer decía que el ascensor sube solo... cuando ella quiere que subas.', opts: [['¿Su mujer?', 'm3'], ['¿Tiene pilas para la linterna?', 'm1'], ['Gracias.', 'bye']] },
+    start: { line: '...¿Sí? Yo no he pedido ninguna pizza.', opts: [['¿Ha visto a alguien en la escalera?', 'm1'], ['¿Sabe cómo salir del edificio?', 'm2'], ['Perdone, me he equivocado de puerta.', 'bye']] },
+    m1: { line: 'A Rosario. Sube y baja toda la noche, contando puertas. A la mía ya no llama: aquí nunca ha faltado un pago.', opts: [['¿Y si alguien no paga?', 'm3'], ['Gracias.', 'bye']] },
+    m2: { line: 'Por el portal no, chaval. Cuando se va la luz, el portal no abre. Mi mujer decía que el ascensor sube solo... cuando ella quiere que subas.', opts: [['¿Su mujer?', 'm3'], ['¿Ha visto a alguien en la escalera?', 'm1'], ['Gracias.', 'bye']] },
     m3: { line: 'Está en el salón, viendo la tele. No se mueve desde el martes. Aquí ya no se mueve nadie.', opts: [['...Me tengo que ir.', 'bye']] },
     bye: { line: 'Cierra al salir. Bueno... ya cierro yo.', end: 'calm' },
   },
