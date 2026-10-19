@@ -338,7 +338,7 @@ function buildRosarioFlat(FN) {
   // calendario de octubre en el tabique
   box(M.calRos, -1.0, -0.6, y + 1.3, y + 1.8, -7.32, -7.31, { faces: '+z', fit: [0, 0, 1, 1] });
   interact(new V3(-0.8, y + 1.5, -7.2), 1.5, () => 'Mirar el calendario', () => sub('Octubre. Los días tachados uno a uno hasta el 15. Después, nada. Nunca lo pasó a noviembre.', 4));
-  noteObj('diario', tx + 0.15, y + 0.75, tz - 0.05, `<p><b>Cuaderno de Rosario</b></p><p>2 de octubre. El 2ºA, el 4ºD y el 5ºC no quieren pagar la derrama del ascensor. Dicen que siempre está roto. Les he quitado los fusibles. Sin luz se aprende.</p><p>14 de octubre. La niña del 2ºA me llama bruja por la escalera.</p><p>15 de octubre. Alguien ha encerado los peldaños del cuarto piso. Lo sé. Mañana voy a</p><p style="font-style:italic;color:#7a1a14">13 de noviembre. Esta noche cobro.</p>`);
+  noteObj('diario', tx + 0.15, y + 0.75, tz - 0.05, `<p><b>Cuaderno de Rosario</b></p><p>2 de octubre. El 2ºA, el 4ºD y el 5ºC no quieren pagar la derrama del ascensor. Dicen que siempre está roto. Les he quitado los fusibles. Sin luz se aprende.</p><p>13 de octubre. Reunión. Lucía, la del 6ºB, ha sido elegida. Su madre llora mucho. Ya se le pasará.</p><p>2 de noviembre. Pilar ya no baja a las reuniones. Pregunta a los vecinos por su hija. Hay que vigilarla.</p><p style="font-style:italic;color:#7a1a14">13 de noviembre. Reunión. Que no falte nadie. Y que no entre nadie de fuera.</p>`);
   // dormitorio: cama hecha con un bulto, mesilla, armario, máquina de coser
   bed(-4.6, -3.1, -9.4, -7.475, y);
   box(M.colcha, -4.3, -3.4, y + 0.52, y + 0.68, -9.15, -8.0);
@@ -496,7 +496,7 @@ function buildPuzzles() {
   box(M.signSot, -7.75, -7.3, 1.4, 1.65, -3.99, -3.98, { faces: '+z', fit: [0, 0, 1, 1] });
   lockedDoor(ds, { text: 'SÓTANO · TRASTEROS. Cerrada con llave.', has: () => ITEMS.sotano, okText: 'La llave del sótano entra. Clac.' });
   // ---- casa de Rosario ----
-  lockedDoor(ROOMDOORS['0B'], { text: 'VIVIENDA DE LA PORTERÍA. Cerrada con llave.', has: () => ITEMS.casa, okText: 'La llave de su casa. Gira sin hacer ruido, como si la puerta te esperase.' });
+  lockedDoor(ROOMDOORS['0B'], { text: 'VIVIENDA DE LA PORTERÍA. Cerrada con llave.', has: () => ITEMS.casa, okText: 'La llave de su casa. Gira sin hacer ruido: la cerradura está bien engrasada.' });
   // ---- 4ºD ----
   lockedDoor(ROOMDOORS['4D'], { text: 'Cerrada con llave. Por debajo asoma un papel: «Rosario, devuélvanos la copia de la llave».', has: () => ITEMS.llave4D, okText: 'La llave del 4ºD, del llavero de Rosario.' });
   WORLD.roofDoor.aiBlock = true;
@@ -519,10 +519,10 @@ function buildPuzzles() {
     const fi = addFuse(-11.5, y + 0.13, -5.95, '2A'); const ft = fi.text, fu = fi.use; fi.text = () => ST.chest2A ? ft() : null;
     fi.use = () => {
       fu();
-      setTimeout(() => {   // las velas de la tarta se apagan a la vez
-        for (const fl of WORLD.candles) fl.visible = false; WORLD.candleLight.on = false; SFX.staticBurst(0.06, 0.1);
-        sub('Las velas de la tarta se apagan a la vez. Como si alguien las hubiera soplado.', 3.5);
-        setTimeout(() => { if (S.state === 'chase' || S.state === 'mirror' || MODE !== 'play') return; porteraActivate(); S.g.visible = true; setPorteraPos(WORLD.floorNodes[1].La.p); S.state = 'investigate'; S.investigateP = new V3(-8.5, 2 * H, -3.0); planTo(S.investigateP.clone()); S.voice && S.voice.setMode('near'); }, 2500);
+      setTimeout(() => {   // el candado ha hecho ruido: abajo se abre una puerta y alguien sube
+        SFX.thump(new V3(-8.5, H + 1, -4), 0.6, 70); SFX.keys(new V3(-8.5, H + 1, -3), 0.6);
+        sub('Abajo, en el primero, se abre una puerta. Llaves. Alguien sube.', 3.5);
+        setTimeout(() => { if (S.state === 'chase' || MODE !== 'play') return; porteraActivate(); S.g.visible = true; setPorteraPos(WORLD.floorNodes[1].La.p); S.state = 'investigate'; S.investigateP = new V3(-8.5, 2 * H, -3.0); planTo(S.investigateP.clone()); S.voice && S.voice.setMode('near'); }, 2500);
       }, 1200);
     };
     interact(new V3(-11.15, y + 0.5, -6.15), 1.5, () => ST.chest2A ? null : 'Abrir el baúl', () => GAME.openLock({
@@ -540,7 +540,7 @@ function buildPuzzles() {
     box(M.metal, -7.66, -7.59, y + 0.69, y + 0.71, 1.15, 1.3);
     interact(new V3(-7.62, y + 0.68, 1.22), 1.4, () => ST.box5C ? null : 'Abrir la caja de caudales', () => GAME.openLock({
       title: 'CAJA DE CAUDALES', hint: 'Una caja de caudales verde, de las de antes. Rueda de 4 números.', code: '4719',
-      ok: () => { ST.box5C = true; SFX.click(null, 0.7); GAME.takeFuse('5C', new V3(-7.62, y + 0.6, 1.22)); setTimeout(() => GAME.tvScare(), 1400); },
+      ok: () => { ST.box5C = true; SFX.click(null, 0.7); GAME.takeFuse('5C', new V3(-7.62, y + 0.6, 1.22)); setTimeout(() => GAME.after5C(), 1400); },
     }));
     // pantalla extra encima de la nieve (carta de ajuste, mensaje, cara)
     const scr = WORLD.tvScreen; scr.geometry.computeBoundingBox(); const bb = scr.geometry.boundingBox;
@@ -549,16 +549,13 @@ function buildPuzzles() {
     XW.tvOver = p2; ST.tvChan = 0;
     interact(WORLD.tvPos.clone(), 1.9, () => WORLD.tvOn ? 'Cambiar de canal' : null, () => GAME.tvChannel());
   }
-  // ---- 4ºD: cómoda con cajón, espejo tapado con una sábana ----
+  // ---- 4ºD: cómoda con cajón y espejo ----
   {
     const y = 4 * H;
     const drawer = boxMesh(M.walnut, -1.8, -0.4, y + 0.55, y + 0.78, 3.38, 3.42); scene.add(drawer); XW.drawer4D = drawer;
-    const sheet = new THREE.Group(); sheet.position.set(-1.1, y + 2.16, 3.86); scene.add(sheet);
-    sheet.add(boxMesh(M.sheet, -0.62, 0.62, -1.22, 0, -0.012, 0.012));
-    sheet.add(boxMesh(M.sheet, -0.64, 0.64, -0.03, 0.02, -0.04, 0.02));
-    XW.mirrorSheet = sheet; XW.sheetT = -1;
+    XW.sheetT = -1;
     interact(new V3(-1.1, y + 0.7, 3.3), 1.4, () => ST.drawer4D ? null : 'Abrir el cajón', () => GAME.openDrawer4D());
-    XW.mirror4D = makeMirror(-1.6, -0.6, y + 1.05, y + 2.0, 3.886, () => ST.mirrorOn && Math.abs(P.pos.y - y) < 1.5 && P.pos.z > -1.95 && P.pos.x > -5 && P.pos.x < 3.9);
+    XW.mirror4D = makeMirror(-1.6, -0.6, y + 1.05, y + 2.0, 3.886, () => Math.abs(P.pos.y - y) < 1.5 && P.pos.z > -1.95 && P.pos.x > -5 && P.pos.x < 3.9);
     XW.mirLight = addLight(-1.1, y + 1.9, 2.0, 0xb8c4d8, 2.2, { i: 0.0, band: [y - 0.1, y + 3], group: 'misc', on: false });
   }
 }
@@ -667,12 +664,12 @@ function buildNeighborDoors() {
     box(M.wallpaper2, xc - 0.85, xc - 0.84, y, y + H - 0.2, a, b, { faces: '+x' }); box(M.wallpaper2, xc + 0.84, xc + 0.85, y, y + H - 0.2, a, b, { faces: '-x' });
     box(M.wallpaper2, xc - 0.85, xc + 0.85, y, y + H - 0.2, dir > 0 ? b - 0.01 : a, dir > 0 ? b : a + 0.01, { faces: dir > 0 ? '-z' : '+z' });
     box(M.woodPlain, xc - 0.85, xc + 0.85, y, y + 0.1, dir > 0 ? b - 0.03 : a, dir > 0 ? b - 0.01 : a + 0.03, { faces: dir > 0 ? '-z' : '+z' });
-    if (lit) addLight(xc + 0.4, y + 0.9, zw + dir * 1.9, 0x7f9cff, 3.4, { i: 0.9, band: [y - 0.1, y + 3], group: 'tv', flick: 0.6 });
+    if (lit) addLight(xc + 0.4, y + 0.9, zw + dir * 1.9, 0xffa050, 3.4, { i: 0.9, band: [y - 0.1, y + 3], group: 'misc', flick: 0.3 });
   };
   vest(-8.5, 2 * H, -1.925, 1, false);
   vest(-8.5, H, -4.075, -1, true);
-  // resplandor azulado de la tele por debajo de la puerta del 1ºA
-  const glow = ps1Mat(makeTex(16, 8, (g, w, h) => { const gr = g.createLinearGradient(0, 0, 0, h); gr.addColorStop(0, 'rgba(120,150,255,1)'); gr.addColorStop(1, 'rgba(0,0,0,1)'); g.fillStyle = gr; g.fillRect(0, 0, w, h); }, false), { emissive: 0x6a7aa8 });
+  // resplandor de velas por debajo de la puerta del 1ºA
+  const glow = ps1Mat(makeTex(16, 8, (g, w, h) => { const gr = g.createLinearGradient(0, 0, 0, h); gr.addColorStop(0, 'rgba(255,170,90,1)'); gr.addColorStop(1, 'rgba(0,0,0,1)'); g.fillStyle = gr; g.fillRect(0, 0, w, h); }, false), { emissive: 0xa87040 });
   box(glow, -8.95, -8.05, H + 0.004, H + 0.006, -3.99, -3.82, { faces: '+y', fit: [0, 1, 1, 0] });
-  addLight(-8.5, H + 0.15, -3.85, 0x7f9cff, 1.4, { i: 0.6, band: [H - 0.1, H + 1], group: 'tv', flick: 0.6 });
+  addLight(-8.5, H + 0.15, -3.85, 0xffa050, 1.4, { i: 0.6, band: [H - 0.1, H + 1], group: 'misc', flick: 0.3 });
 }

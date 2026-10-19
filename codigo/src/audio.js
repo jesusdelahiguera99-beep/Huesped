@@ -459,7 +459,7 @@ const SFX = {
       const o = SND.ctx.createOscillator(); o.frequency.setValueAtTime(dt_ ? 240 : 170, t + dt_); const og = gainNode(0); envAD(og, t + dt_, 0.001, 0.03, a * 0.35); o.connect(og); og.connect(out.input); o.start(t + dt_); o.stop(t + dt_ + 0.05);
     }
   },
-  // EL susto: ráfaga distorsionada + chirrido metálico + grito + golpe grave + ruido digital
+  // te pillan: ráfaga distorsionada + chirrido metálico + golpe grave (fuerte e incómodo)
   jumpscare(vol = 1) {
     if (!SND.ctx) return; const ctx = SND.ctx, t = now();
     const bus = gainNode(vol); bus.connect(SND.fx);
@@ -472,8 +472,8 @@ const SFX = {
       g.gain.setValueAtTime(0.0001, t); g.gain.linearRampToValueAtTime(0.5, t + 0.01); g.gain.setValueAtTime(0.5, t + 0.45); g.gain.exponentialRampToValueAtTime(0.0001, t + 1.3);
       for (const f of [1320, 1397, 1661, 2093, 2794]) { const o = ctx.createOscillator(); o.type = 'sawtooth'; o.frequency.setValueAtTime(f * 1.25, t); o.frequency.exponentialRampToValueAtTime(f * 0.62, t + 1.2); o.detune.value = rnd(-40, 40); o.connect(ws); o.start(t); o.stop(t + 1.35); }
       ws.connect(bp); bp.connect(g); g.connect(bus); }
-    // 3. grito (voz rota)
-    { const ws = SND.ctx.createWaveShaper(); const curve = new Float32Array(1024); for (let i = 0; i < 1024; i++) { const x = i / 512 - 1; curve[i] = Math.tanh(x * 7); } ws.curve = curve;
+    // 3. (sin grito: es una persona)
+    if (false) { const ws = SND.ctx.createWaveShaper(); const curve = new Float32Array(1024); for (let i = 0; i < 1024; i++) { const x = i / 512 - 1; curve[i] = Math.tanh(x * 7); } ws.curve = curve;
       const o = ctx.createOscillator(); o.type = 'sawtooth'; o.frequency.setValueAtTime(330, t); o.frequency.exponentialRampToValueAtTime(1250, t + 0.12); o.frequency.linearRampToValueAtTime(820, t + 1.0);
       const lfo = ctx.createOscillator(); lfo.frequency.value = 37; const lg = gainNode(120); lfo.connect(lg); lg.connect(o.frequency);
       const n = nsrc('white'); const f1 = filt('bandpass', 1150, 3), f2 = filt('bandpass', 2700, 4); const g = gainNode(0);
@@ -486,8 +486,6 @@ const SFX = {
       const ws = hardClip(1.6); o.connect(ws); ws.connect(g); g.connect(bus); o.start(t); o.stop(t + 1.25);
       const s = nsrc('brown'); const lp = filt('lowpass', 180); const g2 = gainNode(0); g2.gain.setValueAtTime(0.0001, t); g2.gain.linearRampToValueAtTime(1.0, t + 0.01); g2.gain.exponentialRampToValueAtTime(0.0001, t + 0.6);
       s.connect(lp); lp.connect(g2); g2.connect(bus); s.start(t, Math.random(), 0.7); }
-    // 5. ruido digital a tirones
-    SFX.staticBurst(0.9, 0.35, t);
   },
   // letra de subtítulo: un "blip" corto, como la radio
   blip(vc, pos) {
@@ -633,7 +631,7 @@ function makeVoice() {
       if (m === this.mode) return; this.mode = m; const t = now();
       this.hum.gain.setTargetAtTime(m === 'hum' && !this.lisa ? 0.32 : 0, t, 0.15);
       this.breath.gain.setTargetAtTime(m === 'chase' ? (this.lisa ? 0.2 : 0.55) : m === 'near' && !this.lisa ? 0.15 : 0, t, 0.1);
-      this.growl.gain.setTargetAtTime(m === 'chase' && !this.lisa ? 0.12 : 0, t, 0.2);
+      this.growl.gain.setTargetAtTime(0, t, 0.2);
       if (this.lisa) this.lt = Math.min(this.lt, 0.4);
     },
     // una sílaba de voz aguda y quebrada: tono que se desliza, temblor y aire

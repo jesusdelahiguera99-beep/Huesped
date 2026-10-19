@@ -1,5 +1,6 @@
 /* =====================================================================
-   BLOQUE 13 — la portera: modelo low poly, animación e IA por sonido.
+   BLOQUE 13 — Rosario, la portera (una persona, sin nada sobrenatural):
+   modelo, animación e IA por sonido.
    ===================================================================== */
 const PORTERA_ROAMS = false;   // false: solo aparece en escenas preparadas
 const S = {
@@ -52,11 +53,11 @@ function buildPortera() {
     const bb = new THREE.Box3();
     if (sk) sk.skeleton.bones.forEach(b => bb.expandByPoint(b.getWorldPosition(new V3()))); else bb.setFromObject(model);
     const sz = bb.getSize(new V3()), ctr = bb.getCenter(new V3());
-    const k = 2.25 / Math.max(sz.y * (sk ? 1.04 : 1), 1e-3);
+    const k = 1.70 / Math.max(sz.y * (sk ? 1.04 : 1), 1e-3);
     model.position.set(-ctr.x, -bb.min.y + (sk ? 0.02 : 0), -ctr.z); holder.scale.setScalar(k);
     const lean = new THREE.Group(); lean.add(holder); g.add(lean);
     root.visible = false;
-    S.model = lean; S.headH = 2.25 * 0.92;
+    S.model = lean; S.headH = 1.70 * 0.92;
     if (gl.animations && gl.animations.length) {
       S.mixer = new THREE.AnimationMixer(model);
       S.walk = S.mixer.clipAction(gl.animations[0]); S.walk.play();
@@ -93,7 +94,7 @@ function teleportFar(minFloors = 2) {
 }
 
 /* ---------------- animación ---------------- */
-const HUNCH = 1;
+const HUNCH = 0;
 function animPortera(dt) {
   const { root, headP, arms } = S.parts;
   const sp = S.moving;
@@ -104,10 +105,7 @@ function animPortera(dt) {
   root.rotation.x = lerp(root.rotation.x, kill ? -0.05 : chase ? 0.28 : 0.06, dt * 4);
   root.position.y = Math.abs(Math.sin(ph)) * 0.035 * Math.min(1, sp);
   root.rotation.z = Math.sin(ph) * 0.05 * Math.min(1, sp) + Math.sin(S.t * 0.37) * 0.03;
-  // cabeza: torcida, con espasmos
-  S.headTw -= dt; if (S.headTw < 0) { S.headTw = rnd(0.8, 3.5); S.twitch = rnd(-0.5, 0.5); }
-  const tilt = S.state === 'kill' ? 0.14 : S.state === 'stare' ? 0.55 : 0.32;
-  headP.rotation.z = lerp(headP.rotation.z, tilt + (S.twitch || 0) * 0.4, dt * (Math.random() < 0.05 ? 30 : 5));
+  headP.rotation.z = lerp(headP.rotation.z, 0, dt * 5);
   headP.rotation.x = lerp(headP.rotation.x, kill ? 0 : chase ? -0.35 : 0.12, dt * 4);
   if (S.state === 'search') headP.rotation.y = Math.sin(S.t * 0.9) * 0.9; else headP.rotation.y = lerp(headP.rotation.y, 0, dt * 3);
   // brazos: largos, colgando; al perseguir, extendidos hacia delante
@@ -123,34 +121,23 @@ function animPortera(dt) {
   S.g.rotation.y = S.yaw;
   if (S.model) {
     // sin balanceo lateral añadido: el paso ya lo da la animación
-    S.model.rotation.x = lerp(S.model.rotation.x, chase ? 0.1 : 0.02, Math.min(1, dt * 4));
-    S.model.rotation.z = S.state === 'stare' ? 0.06 : 0;
+    S.model.rotation.x = lerp(S.model.rotation.x, chase ? 0.06 : 0, Math.min(1, dt * 4));
+    S.model.rotation.z = 0;
     if (S.mixer) {
       if (sp > 0.05) {
-        // paso lento y pesado, como Lisa en P.T.; persiguiendo, más rápido pero igual de rígida
+        // paso normal de señora mayor; persiguiendo, más rápido
         S.mixer.update(dt * Math.min(1.6, (sp / 1.15) * (chase ? 1 : 0.85)));
       }
       else if (!kill) { S.walk.time += (S.idleT - S.walk.time) * Math.min(1, dt * 6); S.mixer.update(1e-6); }   // de pie, pies juntos
       else S.mixer.update(0);
-      // encorvada, con la cabeza torcida y algún espasmo de cuello (se suma a la animación)
-      if (S.bones && !kill) {
-        const B = S.bones, ch = chase ? 1 : 0;
-        S.twT -= dt; if (S.twT <= 0) { S.twT = rnd(2.0, 5.0); S.tw = 0.14; S.twK = rnd(-0.45, 0.45); }
-        // brazos colgando, casi sin balanceo
-        if (S.armRest) for (const k in S.armRest) { const a = S.armRest[k]; a.b.quaternion.slerp(a.q, 0.7); }
-        if (S.tw > 0) S.tw -= dt;
-        const twist = S.tw > 0 ? S.twK : 0;
-        if (B.Spine02) B.Spine02.rotateX(HUNCH * (0.22 + 0.18 * ch));
-        if (B.Spine01) B.Spine01.rotateX(HUNCH * 0.1);
-        if (B.neck) B.neck.rotateX(-HUNCH * (0.02 + 0.1 * ch));            // cabeza algo gacha, mirando por debajo
-        if (B.Head) { B.Head.rotateZ(0.32 + twist); B.Head.rotateY(twist * 0.5); }
-      }
+      // brazos colgando, casi sin balanceo; postura normal (es una persona, no un fantasma)
+      if (S.armRest && !kill) for (const k in S.armRest) { const a = S.armRest[k]; a.b.quaternion.slerp(a.q, 0.7); }
     }
   }
 }
 
 /* ---------------- percepción ---------------- */
-function porteraEye() { return new V3(S.pos.x, S.pos.y + 2.05, S.pos.z); }
+function porteraEye() { return new V3(S.pos.x, S.pos.y + 1.58, S.pos.z); }
 function hasLos() { return !segBlocked(porteraEye(), camera.position); }
 function seeRate() {
   if (P.hidden) return 0;
@@ -168,7 +155,7 @@ function seeRate() {
 // ¿le está apuntando con la linterna a la cara?
 function beamOnHer() {
   if (!P.flOn) return false;
-  const chest = new V3(S.pos.x, S.pos.y + 1.7, S.pos.z), pe = camera.position;
+  const chest = new V3(S.pos.x, S.pos.y + 1.3, S.pos.z), pe = camera.position;
   const d = chest.distanceTo(pe); if (d > 11) return false;
   const fwd = new V3(0, 0, -1).applyQuaternion(camera.quaternion);
   const to = chest.clone().sub(pe).normalize();
@@ -218,7 +205,7 @@ function directMove(dt, speed, target) {
   if (d < 0.01) return;
   const k = Math.min(speed * dt, d) / d;
   const np = new V3(S.pos.x + dx * k, S.pos.y, S.pos.z + dz * k);
-  pushOut(np, 0.28, S.pos.y + 0.4, S.pos.y + 2.1);
+  pushOut(np, 0.28, S.pos.y + 0.4, S.pos.y + 1.75);
   const g = groundAt(np.x, np.z, S.pos.y + 0.3);
   if (g.y > -1e8 && Math.abs(g.y - S.pos.y) < 0.8) np.y = g.y;
   const moved = np.distanceTo(S.pos);

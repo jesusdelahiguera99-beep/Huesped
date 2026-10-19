@@ -25,6 +25,7 @@ const ST = { phase: 0, fuses: {}, fuseCount: 0, panelSeen: false, frontTried: fa
 const VOICES = {
   NICO: { f: 330, v: 120, vol: 0.16, type: 'triangle', dur: 0.03 },
   VOZ: { f: 190, v: 45, vol: 0.2, type: 'triangle', dur: 0.05, muffle: 900 },
+  EMISORA: { f: 260, v: 70, vol: 0.16, type: 'square', dur: 0.03, muffle: 1500 },
   _: { f: 520, v: 60, vol: 0.08, type: 'sine', dur: 0.025 },
 };
 function escHtml(t) { return t.replace(/&/g, '&amp;').replace(/</g, '&lt;'); }
@@ -207,8 +208,6 @@ function updateFlashlight(dt, t) {
   let k = 1;
   if (on) {
     if (P.batt < 0.15) k = Math.random() < 0.08 ? 0 : 0.55 + P.batt * 3;
-    const near = S.state !== 'dormant' && S.pos.distanceTo(P.pos) < 7 && S.state !== 'patrol';
-    if ((near || S.state === 'stare') && Math.random() < 0.06) k = 0.05;
   }
   P.flOn = on && k > 0.1;
   U.flOn.value = on ? k : 0;
@@ -305,7 +304,6 @@ const GAME = {
   takeFuse(id, pos) {
     ST.fuses[id] = true; ST.fuseCount++; SFX.pickup(); makeNoise(pos, 2);
     sub(`Fusible (${ST.fuseCount}/3).`, 2.2);
-    if (ST.fuseCount === 1 && ST.elevT < 0) ST.elevT = 22;
     setObjective(fusesObjective()); checkpoint();
   },
   addBattery() { P.batt = Math.min(1, P.batt + 0.55); SFX.pickup(); sub('Pilas nuevas para la linterna.', 2.2); },
@@ -315,12 +313,12 @@ const GAME = {
     if (MODE !== 'play') return;
     MODE = 'kill'; ST.killT = 0; ST.killKind = kind; ST.deaths++; ST.killStage = 0;
     if (P.hidden) { const hd = P.hidden; P.hidden = null; UI.slats.classList.remove('on'); P.pos.copy(hd.outP); P.yaw = hd.yaw; if (pizzaVM) pizzaVM.visible = true; }
-    S.state = 'kill'; S.parts.faceM.material = M.faceOpen;
+    S.state = 'kill';
     // la cámara se gira de golpe hacia ella
     let dx = S.pos.x - P.pos.x, dz = S.pos.z - P.pos.z;
     if (Math.hypot(dx, dz) < 0.05) { dx = -Math.sin(P.yaw); dz = -Math.cos(P.yaw); }
     ST.killYaw0 = P.yaw; ST.killYaw1 = P.yaw + angDiff(Math.atan2(-dx, -dz), P.yaw); ST.killPitch0 = P.pitch;
-    const pr = S.parts; pr.root.rotation.set(-0.05, 0, 0); pr.headP.rotation.set(0, 0, 0.14); pr.strandF.visible = false;
+    const pr = S.parts; pr.root.rotation.set(-0.05, 0, 0); pr.headP.rotation.set(0, 0, 0);
     pr.arms.forEach((a, i) => { a.sh.rotation.set(-1.5, 0, (i ? 1 : -1) * 0.75); a.el.rotation.x = -0.2; });
     ST.killD0 = 1.9; ST.killD1 = 0.85; ST.fov0 = camera.fov; ST.swellDone = false; ST.killMax = 0;
     { // que no se meta en una pared al echarse hacia atrás
@@ -368,7 +366,6 @@ function blackout() {
   for (const k of ['2A', '5C']) { const d = ROOMDOORS[k]; d.locked = false; }   // abiertas pero CERRADAS: hay que encontrarlas (el 4ºD sigue con llave)
   WORLD.tvOn = true; WORLD.tvLight.on = true; ST.tvLoop = loopNoise(WORLD.tvPos, 'white', 2600, 0.6, 0.35);
   for (const fl of WORLD.candles) fl.visible = true; WORLD.candleLight.on = true;
-  ST.stareArmed = true;
   checkpoint();
 }
 function powerOn() {
@@ -390,11 +387,11 @@ function endGame() {
   MODE = 'end'; UI.hud.classList.remove('on'); UI.prompt.innerHTML = '';
   if (isLocked()) { ST.ignoreUnlock = true; document.exitPointerLock(); }
   const mins = Math.floor(ST.playT / 60), secs = Math.floor(ST.playT % 60);
-  UI.endTxt.innerHTML = `<p>Nico bajó los siete pisos del edificio de al lado a oscuras y salió a la calle a las ${String(1 + Math.floor((13 + mins) / 60)).padStart(2, '0')}:${String((13 + mins) % 60).padStart(2, '0')}. No volvió a repartir en el Bloque 13.</p>
-  <p>Desde la acera se veía la azotea. Junto al pretil, una silueta alta, con la cabeza torcida, tarareaba una copla.</p>
-  <p>Nadie se va de su casa sin pagar. Todavía le debe la vuelta.</p>
+  UI.endTxt.innerHTML = `<p>Nico bajó los siete pisos del edificio de al lado a oscuras y salió a la calle a las ${String(1 + Math.floor((13 + mins) / 60)).padStart(2, '0')}:${String((13 + mins) % 60).padStart(2, '0')}. Llamó al 091 desde la cabina de la esquina.</p>
+  <p>Cuando llegaron los coches patrulla, el Bloque 13 tenía todas las luces encendidas. Rosario abrió el portal en bata, con el llavero en la mano. «Aquí no ha pasado nada, agentes. El chico estará confundido.»</p>
+  <p>En cada ventana había un vecino mirando. En la del sexto B, nadie.</p>
   <p style="color:#8a8378;font-size:20px">Tiempo: ${mins} min ${secs} s · Veces atrapado: ${ST.deaths} · Persecuciones: ${ST.chases}</p>
-  <p style="color:#a3121b">Capítulo 2: LA DERRAMA</p>`;
+  <p style="color:#a3121b">Capítulo 2: LA REUNIÓN DEL TRECE</p>`;
   UI.end.classList.add('on'); UI.fade.style.opacity = 0;
   setTension(0, false); setRiser(0, true); POST.tunnel.value = 0; POST.glitch.value = 0; if (S.voice) S.voice.setMode('off');
 }
@@ -408,8 +405,7 @@ function respawn() {
   if (pizzaVM) pizzaVM.visible = true;
   const cp = ST.checkpoint || { pos: new V3(-9, 0, 2.4), yaw: 0 };
   P.pos.copy(cp.pos); P.yaw = cp.yaw; P.pitch = 0; P.vel.set(0, 0, 0); P.stam = 1; P.exhausted = false; P.hidden = null; P.crouch = false;
-  S.parts.faceM.material = M.face; S.parts.strandF.visible = true;
-  if (respawnExtras()) { }
+    if (respawnExtras()) { }
   else { S.state = 'dormant'; S.g.visible = false; S.path = []; S.seeAcc = 0; }
   S.voice && S.state !== 'dormant' && S.voice.setMode('hum');
   UI.fade.style.transition = 'none'; UI.fade.style.opacity = 1;
@@ -421,49 +417,6 @@ function respawn() {
 function updateStory(dt) {
   ST.playT += dt;
   const pf = Math.round((P.pos.y + 0.4) / H);
-  // la primera vez que la ves: al fondo del pasillo del 6º
-  // (el grito del 3º se ha quitado: no tenía que ver con la historia)
-  // al salir del 6ºB tras el apagón: ella está a la IZQUIERDA (junto al ascensor) y se te echa encima de golpe
-  if (ST.stareArmed && pf === 6 && P.pos.z > -4.05 && P.pos.z < -1.9 && P.pos.x < 3.8) {
-    ST.stareArmed = false; porteraActivate(); setPorteraPos(new V3(Math.min(3.1, P.pos.x + 4.6), 18, -2.75)); S.state = 'stare'; ST.stareT = 0;
-    S.yaw = Math.atan2(P.pos.x - S.pos.x, P.pos.z - S.pos.z); if (S.voice) S.voice.setMode('off');
-  }
-  if (S.state === 'stare') {
-    ST.stareT += dt;
-    const to = S.pos.clone().add(new V3(0, 1.6, 0)).sub(camera.position).normalize();
-    const seen = new V3(0, 0, -1).applyQuaternion(camera.quaternion).dot(to) > 0.8;
-    if (!ST.rushCue && ST.stareT > 2.0 && !seen) { ST.rushCue = true; SFX.creak(S.pos.clone().add(new V3(0, 1, 0)), 0.7, 1.2); }   // un crujido para que mires
-    if ((seen && ST.stareT > 0.35) || ST.stareT > 5.0) { S.state = 'rush'; ST.rushT = 0; SFX.sting(0.7); }
-  }
-  if (S.state === 'rush') {
-    ST.rushT += dt;
-    const dx = P.pos.x - S.pos.x, dz = P.pos.z - S.pos.z, d = Math.hypot(dx, dz);
-    const sp = 8 + ST.rushT * 26, step = Math.min(sp * dt, Math.max(0, d - 0.6));
-    S.pos.x += dx / d * step; S.pos.z += dz / d * step; S.g.position.copy(S.pos); S.yaw = Math.atan2(dx, dz); S.moving = Math.min(sp, 4);
-    if (S.bones) { for (const k of ['LeftArm', 'RightArm']) if (S.bones[k]) S.bones[k].rotateX(1.0); }   // brazos hacia ti
-    POST.glitch.value = 0.15 + ST.rushT * 0.8;
-    if (d < 0.75 || ST.rushT > 0.75) {
-      SFX.jumpscare(0.85); P.shake = 1.0; ST.rushHit = 0.8; ST.rushFace = true;
-      // la cámara se gira de golpe hacia ella: su cara pegada a la tuya un instante
-      P.yaw = Math.atan2(-(S.pos.x - P.pos.x), -(S.pos.z - P.pos.z)); P.pitch = 0;
-      S.state = 'stare'; S.moving = 0; ST.stareT = -99;
-      setTimeout(() => sub('NICO: ¿¡Qué...!? ...No. No. Ha sido el cansancio. Ha sido el cansancio.'), 1300);
-      setTimeout(() => sub('Escóndete. Y no hagas ruido.', 3.2), 5200);
-    }
-  }
-  if (ST.rushHit > 0) {
-    ST.rushHit -= dt;
-    if (ST.rushFace) {
-      if (ST.rushHit > 0.66) { const f = new V3(-Math.sin(P.yaw), 0, -Math.cos(P.yaw)); S.pos.set(P.pos.x + f.x * 0.7, P.pos.y + P.eyeH - (S.headH || 2.1) - 0.06, P.pos.z + f.z * 0.7); S.yaw = Math.atan2(-f.x, -f.z); S.g.position.copy(S.pos); }
-      else { ST.rushFace = false; setPorteraPos(WORLD.hallNode.p); S.state = 'patrol'; S.path = []; S.cooldown = 25; }
-    }
-    POST.blackA.value = ST.rushHit > 0.66 ? 0 : ST.rushHit > 0.2 ? 1 : Math.max(0, ST.rushHit / 0.2);
-    POST.glitch.value = ST.rushHit > 0.66 ? 0.6 : 0;
-    if (ST.rushHit <= 0) { POST.blackA.value = 0; POST.glitch.value = 0; }
-  }
-  // el ascensor se mueve sin luz
-  if (ST.elevT > 0 && ST.phase !== 1) ST.elevT = -1;
-  if (ST.elevT > 0) { ST.elevT -= dt; if (ST.elevT <= 0) { SFX.elevator(new V3(2.5, pf * H + 1.5, -5)); setTimeout(() => sub('NICO: ¿El ascensor? ...Si no hay luz.'), 2500); } }
   // sonidos del edificio
   // mueble arrastrado en el piso de arriba (grabación)
   ST.dragT -= dt;
@@ -490,8 +443,8 @@ function placeKillPortera(dist) {
   S.pos.set(camera.position.x + fwd.x * dist, camera.position.y - (S.headH || 2.16) - (S.model ? 0.06 : 0), camera.position.z + fwd.z * dist);
   S.yaw = Math.atan2(-fwd.x, -fwd.z);
 }
-// El susto (≈2 s): giro + silencio → se abalanza con el grito → parpadeos → negro y pitido
-const K_LUNGE = 0.16, K_HIT = 0.29, K_FL = K_HIT + 0.26, K_BLACK = K_HIT + 0.83, K_DEAD = K_HIT + 1.8;
+// Te pilla (≈2 s): giro + silencio → se te echa encima con el ruido fuerte → golpe → negro y pitido
+const K_LUNGE = 0.16, K_HIT = 0.29, K_BLACK = K_HIT + 0.42, K_DEAD = K_HIT + 1.8;
 function updateKill(dt) {
   const k = ST.killT += dt;
   // giro de cámara hacia ella (muy rápido) y mirada a su cara
@@ -501,60 +454,38 @@ function updateKill(dt) {
   let dist = ST.killD0;
   if (k > K_LUNGE) { const u = Math.min(1, (k - K_LUNGE) / (K_HIT - K_LUNGE)); dist = lerp(ST.killD0, ST.killD1, u * u); }
   if (k > K_HIT) dist = ST.killD1 - Math.min(0.08, (k - K_HIT) * 0.25);
-  // la cámara "se cierra" sobre su cara mientras se lanza
   const zu = k < K_LUNGE ? 0 : Math.min(1, (k - K_LUNGE) / (K_HIT - K_LUNGE));
-  const fov = lerp(ST.fov0, 36, zu * zu) - (k > K_HIT ? Math.min(3, (k - K_HIT) * 6) : 0);
+  const fov = lerp(ST.fov0, 40, zu * zu) - (k > K_HIT ? Math.min(3, (k - K_HIT) * 6) : 0);
   if (Math.abs(camera.fov - fov) > 0.01) { camera.fov = fov; camera.updateProjectionMatrix(); }
-  // el grito arranca justo cuando se lanza
-  if (ST.killStage === 0 && k >= K_LUNGE) {
-    ST.killStage = 1; SFX.jumpscare(1); P.shake = 0.8; flash(0xffffff, 0.35);
-  }
-  if (ST.killStage === 1 && k >= K_HIT) { ST.killStage = 2; P.shake = 1.0; flash(0x8a0d12, 0.45); ST.killRoll = -Math.sign(ST.killSide) * 0.22; }
-  // parpadeos a negro con estática
-  let black = 0, gl = 0;
-  if (k < K_LUNGE) { gl = 0.06; black = 0.12; }
-  else if (k < K_FL) {
-    // a golpes: fotogramas limpios con su cara y tirones fuertes de señal
-    ST.glT = (ST.glT || 0) - dt;
-    if (ST.glT <= 0) { ST.glOn = !ST.glOn; ST.glT = ST.glOn ? rnd(0.03, 0.06) : rnd(0.05, 0.11); }
-    gl = ST.glOn ? (k < K_HIT ? 0.5 : 0.85) : 0.1;
-  }
-  else if (k < K_BLACK) {
-    const fl = [[K_FL, K_FL + 0.08], [K_FL + 0.2, K_FL + 0.25], [K_FL + 0.37, K_FL + 0.47]];
-    black = fl.some(([a0, a1]) => k >= a0 && k < a1) ? 1 : 0;
-    gl = black ? 0 : 0.35;
-    if (ST.killStage >= 2 && ST.killStage < 5) {
-      const i = ST.killStage - 2;
-      if (k >= fl[i][0]) { ST.killStage++; SFX.staticBurst(fl[i][1] - fl[i][0] + 0.03, 0.55); }
-    }
-  } else {
-    black = 1; gl = 0;
+  // el ruido fuerte arranca justo cuando se lanza
+  if (ST.killStage === 0 && k >= K_LUNGE) { ST.killStage = 1; SFX.jumpscare(1); P.shake = 0.8; flash(0xffffff, 0.25); }
+  // te agarra: golpe seco, la cámara se va a un lado
+  if (ST.killStage === 1 && k >= K_HIT) { ST.killStage = 2; P.shake = 1.2; SFX.thump(null, 1, 55); ST.killRoll = -Math.sign(ST.killSide) * 0.3; }
+  let black = 0;
+  if (k < K_LUNGE) black = 0.1;
+  else if (k >= K_BLACK) {
+    black = 1;
     if (ST.killStage < 6) { ST.killStage = 6; SFX.thump(null, 1, 40); SFX.earRing(0.045, 3.6); POST.flash.value = 0; }
   }
-  POST.glitch.value = gl * (0.75 + Math.random() * 0.25); POST.blackA.value = black;
+  POST.glitch.value = 0; POST.blackA.value = black;
   POST.tunnel.value = k < K_BLACK ? 0.5 + Math.min(0.5, k) : 1;
   placeKillPortera(dist);
-  // entra un poco desde un lado (como Lisa) y acaba justo delante
+  // entra un poco desde la izquierda y desde abajo, y acaba justo delante
   if (k > K_LUNGE) { const u = Math.min(1, (k - K_LUNGE) / (K_HIT - K_LUNGE)), off = ST.killSide * (1 - u) * (1 - u); S.pos.x += Math.cos(P.yaw) * off; S.pos.z -= Math.sin(P.yaw) * off; S.pos.y -= 0.35 * (1 - u) * (1 - u); S.g.position.copy(S.pos); }
   placeCamera(dt, P.eyeH);
   ST.killRoll *= Math.pow(0.02, dt); camera.rotation.z += ST.killRoll;
   POST.flash.value = Math.max(0, POST.flash.value - dt * 3);
   animPortera(dt * 0.3);
-  // tirones de cabeza / cuerpo
+  // se abalanza con los brazos hacia ti
   if (S.model && k > K_LUNGE) {
-    ST.jerkT = (ST.jerkT || 0) - dt;
-    if (ST.jerkT <= 0) { ST.jerkT = rnd(0.03, 0.07); ST.jerkZ = rnd(-0.45, 0.45); ST.jerkX = rnd(-0.12, 0.18); ST.jerkY = rnd(-0.12, 0.12); }
-    // el cuerpo gira a tirones sobre sí mismo (la cara sigue delante); la cabeza da espasmos
-    S.model.rotation.set(0.03, ST.jerkY, ST.jerkZ * 0.06);
-    if (S.headBone && ST.headQ0) { S.headBone.quaternion.copy(ST.headQ0); S.headBone.rotateZ(ST.jerkZ); S.headBone.rotateX(ST.jerkX); }
-    // se abalanza con los brazos hacia ti, echada hacia delante
+    S.model.rotation.set(0.05, 0, 0);
     const ar = Math.min(1, (k - K_LUNGE) / 0.12);
-    for (const l of ST.limbQ0 || []) { l.b.quaternion.copy(l.q); if (l.k === 'Spine02') l.b.rotateX(HUNCH * 0.3 * ar); else l.b.rotateX(1.0 * ar); }
+    for (const l of ST.limbQ0 || []) { l.b.quaternion.copy(l.q); if (l.k !== 'Spine02') l.b.rotateX(1.0 * ar); }
   }
   if (k > K_DEAD && MODE === 'kill') {
     MODE = 'dead';
-    UI.deadTxt.textContent = ST.killKind === 'armario' ? 'TE HA VISTO' : ST.killKind === 'espejo' ? 'TE HAS DADO LA VUELTA' : 'TE HA ALCANZADO';
-    UI.deadSub.textContent = ST.killKind === 'armario' ? 'Te vio meterte en el armario. Ella cuenta las puertas.' : ST.killKind === 'espejo' ? 'Si la ves en un espejo, no te des la vuelta. Ya está ahí.' : pick(['La portera nunca olvida una cara.', 'Nadie se va de su casa sin pagar.', 'Corriendo se oye todo.']);
+    UI.deadTxt.textContent = ST.killKind === 'armario' ? 'TE HA VISTO' : 'TE HA PILLADO';
+    UI.deadSub.textContent = ST.killKind === 'armario' ? 'Te vio meterte en el armario.' : pick(['Rosario nunca olvida una cara.', 'En este edificio nadie se va sin que ella lo sepa.', 'Corriendo se oye todo.']);
     UI.dead.classList.add('on'); UI.hud.classList.remove('on');
     if (isLocked()) { ST.ignoreUnlock = true; document.exitPointerLock(); }
     setTension(0, false);
@@ -588,7 +519,7 @@ function updateAudio(dt) {
     ST.near = (ST.near || 0) + (nt - (ST.near || 0)) * Math.min(1, dt * (nt > (ST.near || 0) ? 4 : 1.5));
     setRiser(ST.near);
     POST.tunnel.value = ST.near * 0.7;
-    if (!(ST.rushHit > 0) && S.state !== 'rush') POST.glitch.value = ST.near > 0.6 && Math.random() < (ST.near - 0.6) * 0.5 ? (ST.near - 0.5) * 0.4 : 0;
+    POST.glitch.value = 0;
   }
   const hbFear = Math.max(ST.fear, (ST.near || 0) * 1.1);
   if (hbFear > 0.42 && MODE === 'play') { ST.hbT -= dt; if (ST.hbT <= 0) { ST.hbT = lerp(1.0, 0.3, clamp((hbFear - 0.42) / 0.68, 0, 1)); SFX.heartbeat(0.25 + Math.min(1, hbFear) * 0.55); } }
@@ -641,7 +572,7 @@ $('restartBtn').addEventListener('click', () => { UI.pause.classList.remove('on'
 $('retryBtn').addEventListener('click', () => { UI.hud.classList.add('on'); respawn(); });
 $('againBtn').addEventListener('click', () => location.reload());
 
-NOTES['6B'] = `<p>Para el chico de la pizza:</p><p>El dinero está en la mesa. Quédese con la vuelta.</p><p>Baje por la escalera despacio y sin hacer ruido. Si la oye cantar, no corra: escóndase en un armario.</p><p>Y por lo que más quiera, no le alumbre la cara.</p><p class="close">— Pilar, 6ºB</p>`;
+NOTES['6B'] = `<p>Perdóneme, hijo. La pizza era la única forma de que entrara alguien de fuera.</p><p>En este edificio mandan Rosario y los suyos. Todos los vecinos están con ella. Se llevaron a mi Lucía y dicen que fue «elegida». No me deje sola con esto.</p><p>Cuando lea esto ya sabrán que está aquí: cortarán la luz y el teléfono. Baje despacio y sin hacer ruido. Si la oye tararear, escóndase en un armario. No se fíe de ningún vecino, por muy amable que sea.</p><p>Salga como sea y llame a la policía.</p><p class="close">— Pilar, 6ºB</p>`;
 NOTES['panel'] = `<p><b>AVISO DE LA PORTERÍA</b></p><p>Fusibles retirados por impago de la comunidad:</p><p style="font-size:30px;letter-spacing:3px">2ºA · 4ºD · 5ºC</p><p>Quien quiera luz, que pague. Las llaves de los pisos las guardo yo.</p><p class="close">— Rosario</p>`;
 
 async function init() {

@@ -723,7 +723,7 @@ function buildBuilding() {
 }
 const LOCKED_LINES = {
   '3C': '¿Quién es? ... No esperamos a nadie. Váyase.',
-  '1A': 'Se oye una tele muy bajita al otro lado.',
+  '1A': 'Se oye una radio muy bajita al otro lado.',
   '5B': 'En la puerta hay una corona de flores secas.',
   '2B': 'Una pegatina: "AQUÍ NO HAY NADA QUE ROBAR".',
 };
@@ -1014,7 +1014,7 @@ function buildApt4D(FN) {
   WORLD.mirrorFace = mf; WORLD.mirrorPos = new V3(-1.1, y + 1.5, 3.9);
   addBattery(1.78, y + 0.56, 3.62);
   wardrobe(-4.45, 3.4, y, '+x');
-  noteObj('4D', -1.5, y + 0.85, 3.62, `<p>Hemos tapado los espejos.</p><p>Desde que Rosario se cayó por la escalera la vemos en ellos, detrás de nosotros, sonriendo.</p><p>Si la ves en un espejo, no te des la vuelta. Ya está ahí.</p>`);
+  noteObj('4D', -1.5, y + 0.85, 3.62, `<p>Nos vamos al pueblo esta misma noche. Que piensen que no hemos pagado la derrama.</p><p>Rosario quiere que el día 13 bajemos todos al sótano, «a la reunión de la comunidad». Lo mismo dijo antes de lo de Lucía, la niña del sexto. Pilar sigue preguntando por ella y todos miran al suelo.</p><p>Si alguien encuentra esto: Lucía no se fue a estudiar a Salamanca.</p>`);
   roomNodes(FN[f].c[-1.5], -1.5, -1.9, -0.8, 2.0, y, f, d);
 }
 
@@ -1036,7 +1036,7 @@ function buildApt5C(FN) {
   ach.put(M.sheet, 0.15, ach.L - 0.15, 0.1, 0.5, ach.D + 0.02, ach.D + 0.05, [0.06, 0, 0]);
   wardrobe(-11.5, 0.2, y, '+x');
   solid(M.woodPlain, -6.0, -5.1, y, y + 1.9, 2.6, 3.9);
-  noteObj('5C', -5.6, y + 1.9, 3.2, `<p>Papá no se levanta del sillón desde el martes. La tele no se apaga aunque quitemos el enchufe.</p><p>El fusible lo guardó en su caja de caudales. La combinación dice que la apuntó «en la tele, donde nunca se me olvide».</p><p>Por la noche alguien sube las escaleras tarareando una copla. Se para delante de cada puerta. Cuenta.</p>`);
+  noteObj('5C', -5.6, y + 1.9, 3.2, `<p>Nos vamos a casa de la abuela hasta que pase lo del día 13. Papá ha dejado la tele portátil de pilas encendida, para que desde la escalera parezca que seguimos en casa.</p><p>El fusible lo guardó en su caja de caudales. La combinación dice que la apuntó «en la tele, donde nunca se me olvide».</p><p>Por la noche Rosario sube las escaleras tarareando una copla. Se para delante de cada puerta y apunta quién está en casa.</p>`);
   roomNodes(FN[f].c[-8.5], -8.5, -1.9, -0.8, 1.9, y, f, d);
 }
 

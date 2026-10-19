@@ -7,7 +7,7 @@ const NPC_DEFS = {
   // 2ºC: enfrente de la puerta de Ana. Sale de golpe cuando pasas por delante.
   julian: { door: '2C', home: [-8.5, 2 * H, -1.3], yaw: Math.PI, arms: { sh: [0.2, 1.40], hand: [0.55, 0.85], ang: 0.42, torso: 0.215 },
     voice: { f: 135, v: 30, vol: 0.2, type: 'sawtooth', dur: 0.045, muffle: 1700 } },
-  // 1ºA: "se oye una tele muy bajita". Abre si llamas.
+  // 1ºA: "se oye una radio muy bajita". Abre si llamas.
   manolo: { door: '1A', home: [-8.3, H, -4.75], yaw: 0, arms: { sh: [0.2, 1.42], hand: [0.37, 0.84], ang: 0.2, torso: 0.2 },
     voice: { f: 105, v: 18, vol: 0.2, type: 'sawtooth', dur: 0.055, muffle: 1100 } },
 };
@@ -71,25 +71,28 @@ const DLG = { npc: null, node: null, text: '', who: '', i: 0, tt: 0, typing: fal
 const TREES = {
   julian: {
     start: { line: '¡¿Quién eres?! ¿Qué haces en mi rellano a estas horas? ...¿Te ha abierto ella?', opts: [['Soy el de las pizzas. Se ha ido la luz y no puedo salir.', 'n1'], ['¿Quién es «ella»?', 'n2'], ['(Apartarle de un empujón y salir corriendo)', 'run']] },
-    n1: { line: '¿Pizzas? ...Aquí nadie pide nada desde octubre. Si quieres salir necesitas la luz. Y para la luz, los fusibles que nos quitó esa bruja.', opts: [['¿Dónde están los fusibles?', 'n3'], ['¿Qué bruja?', 'n2'], ['Vale. Me voy.', 'ok']] },
-    n2: { line: 'Rosario. La portera. Se cayó por la escalera del cuarto en octubre... y sigue haciendo la ronda. Cuenta las puertas. Si te oye correr, te encuentra.', opts: [['¿Y los fusibles?', 'n3'], ['Usted está loco.', 'angry'], ['Gracias. Me voy.', 'ok']] },
+    n1: { line: '¿Pizzas? ...Aquí nadie pide nada desde octubre. Si quieres salir necesitas la luz. Y para la luz, los fusibles que nos quitó la portera.', opts: [['¿Dónde están los fusibles?', 'n3'], ['¿Qué portera?', 'n2'], ['Vale. Me voy.', 'ok']] },
+    n2: { line: 'Rosario. Lleva la comunidad desde hace veinte años: las cuentas, las llaves, las reuniones del sótano... Aquí se hace lo que dice ella.', opts: [['¿Y los fusibles?', 'n3'], ['¿Qué reuniones?', 'n5'], ['Aquí pasa algo raro.', 'angry']] },
+    n5: { line: '(Se le borra la sonrisa) De la comunidad. Cosas de vecinos. Tú no eres vecino.', opts: [['¿Y los fusibles?', 'n3'], ['Vale. Me voy.', 'ok']] },
     n3: { line: 'El de enfrente, el de la niña, lo metió en su baúl. La cría ponía de clave su cumpleaños... Lo tenía marcado en el calendario, la pobre.', opts: [['¿Y los otros dos?', 'n4'], ['Gracias.', 'ok']] },
     n4: { line: 'El del 4ºD, ni lo intentes sin llave. Rosario guarda copia de todas en su casa... y la de su casa, abajo, en el sótano. Ella nunca tira nada.', opts: [['Gracias. De verdad.', 'ok']] },
-    ok: { line: 'No hagas ruido. Y si la ves en un espejo... no te des la vuelta.', end: 'calm' },
-    angry: { line: '¿Loco? ...Ya verás tú. ¡ROSARIO! ¡AQUÍ HAY UNO QUE NO ES DE LA CASA!', end: 'noise' },
+    ok: { line: 'Venga, chaval. Sin hacer ruido. Y si ves a Rosario, escóndete... por tu bien.', end: 'calm', betray: true },
+    angry: { line: '¿Raro? ...Ya verás tú lo que es raro. ¡ROSARIO! ¡AQUÍ HAY UNO QUE NO ES DE LA CASA!', end: 'noise' },
     run: { line: '¡EH! ¡EEEH! ¡QUE SE ESCAPA!', end: 'noise', fast: true },
   },
   manolo: {
     start: { line: '...¿Sí? Yo no he pedido ninguna pizza.', opts: [['¿Ha visto a alguien en la escalera?', 'm1'], ['¿Sabe cómo salir del edificio?', 'm2'], ['Perdone, me he equivocado de puerta.', 'bye']] },
-    m1: { line: 'A Rosario. Sube y baja toda la noche, contando puertas. A la mía ya no llama: aquí nunca ha faltado un pago.', opts: [['¿Y si alguien no paga?', 'm3'], ['Gracias.', 'bye']] },
-    m2: { line: 'Por el portal no, chaval. Cuando se va la luz, el portal no abre. Mi mujer decía que el ascensor sube solo... cuando ella quiere que subas.', opts: [['¿Su mujer?', 'm3'], ['¿Ha visto a alguien en la escalera?', 'm1'], ['Gracias.', 'bye']] },
-    m3: { line: 'Está en el salón, viendo la tele. No se mueve desde el martes. Aquí ya no se mueve nadie.', opts: [['...Me tengo que ir.', 'bye']] },
+    m1: { line: 'A Rosario. Sube y baja toda la noche, mirando quién está en casa. A la mía ya no llama: aquí nunca ha faltado un pago.', opts: [['¿Y si alguien no paga?', 'm3'], ['Gracias.', 'bye']] },
+    m2: { line: 'Por el portal no, chaval. Cuando se va la luz, el portal no abre. Y esta noche no se va a ir nadie, ya lo verás.', opts: [['¿Por qué esta noche?', 'm4'], ['¿Ha visto a alguien en la escalera?', 'm1'], ['Gracias.', 'bye']] },
+    m3: { line: 'Pues que se le va la luz. Mi mujer también se quejaba, ¿sabe? Ahora baja conmigo a las reuniones del sótano y está mucho más tranquila.', opts: [['...Me tengo que ir.', 'bye']] },
+    m4: { line: 'Es trece. Los trece hay reunión. (Sonríe) Puede venir, si quiere. A Rosario le gusta la gente nueva.', opts: [['...Me tengo que ir.', 'bye']] },
     bye: { line: 'Cierra al salir. Bueno... ya cierro yo.', end: 'calm' },
   },
 };
 function dlgShow(id) {
   const n = DLG.tree[id]; DLG.node = n; DLG.text = n.line; DLG.i = 0; DLG.tt = 0; DLG.typing = true; DLG.opts = []; DLG.sel = 0;
   if (n.act === 'battery' && !ST.npcBatt) { ST.npcBatt = true; setTimeout(() => GAME.addBattery(), 900); }
+  if (n.betray) DLG.lastBetray = true;
   if (n.end && n.fast) { DLG.npc.g.position.lerp(DLG.npc.home, 0.3); }
   dlgRender();
 }
@@ -128,7 +131,7 @@ function npcStart(n, opts) {
 function npcBurst(key) {
   const n = NPC[key], d = n.door; ST['npc_' + key] = true;
   d.locked = false; d.angle = 1.2; d.target = 1.45; d.open = true; d.col.on = false; d.g.rotation.y = d.base + d.openSign * d.angle;
-  SFX.thump(d.pos.clone(), 1, 55); SFX.sting(1.0); SFX.staticBurst(0.22, 0.5); P.shake = 0.7; flash(0xffffff, 0.12); POST.glitch.value = 0.6;
+  SFX.thump(d.pos.clone(), 1, 55); SFX.sting(1.0); P.shake = 0.7;
   const dir = n.home.clone().sub(P.pos); dir.y = 0; dir.normalize();
   const tgt = P.pos.clone().addScaledVector(dir, 0.62); tgt.y = n.home.y;
   n.g.position.copy(n.home); n.anim = { kind: 'lunge', t: 0, from: n.home.clone(), to: tgt };
@@ -144,6 +147,8 @@ function npcKnock(key) {
 function npcEnd(kind) {
   const n = DLG.npc; $('dlg').style.display = 'none'; DLG.node = null;
   n.anim = { kind: 'back', t: 0, from: n.g.position.clone() };
+  // Julián parece ayudarte... y en cuanto cierra, avisa a Rosario por la emisora
+  if (DLG.lastBetray) { DLG.lastBetray = false; const dp = n.door.pos.clone(); setTimeout(() => { if (MODE === 'play') sub('VOZ: (al otro lado de la puerta, muy bajo) ...Rosario. Ha entrado uno. Va a por los fusibles, al segundo A. Cambio.', 5, { pos: dp }); }, 2600); }
   if (kind === 'noise') { SFX.sting(0.5); setTimeout(() => { makeNoise(P.pos.clone(), 60); if (S.state !== 'dormant' && S.state !== 'chase') { S.state = 'investigate'; S.investigateP = P.pos.clone(); planTo(P.pos.clone()); S.voice && S.voice.setMode('near'); } }, 400); }
 }
 function updateDialogue(dt) {
@@ -157,7 +162,7 @@ function updateDialogue(dt) {
   } else if (a && a.kind === 'back') {
     a.t += dt; const u = Math.min(1, a.t / 0.7);
     n.g.position.lerpVectors(a.from, n.home, u * u); n.g.rotation.y = angLerp(n.g.rotation.y, n.def.yaw, dt * 4);
-    if (u >= 1 && !a.closed) { a.closed = true; const d = n.door; d.setOpen(false); d.locked = true; d.lockedText = n.key === 'julian' ? 'No abre. Al otro lado, alguien respira pegado a la puerta.' : 'Ya no contesta. Al otro lado, la tele sigue sonando muy bajito.'; }
+    if (u >= 1 && !a.closed) { a.closed = true; const d = n.door; d.setOpen(false); d.locked = true; d.lockedText = n.key === 'julian' ? 'No abre. Al otro lado, alguien respira pegado a la puerta.' : 'Ya no contesta. Al otro lado, la radio sigue sonando muy bajito.'; }
     if (a.t > 1.3) { n.g.visible = false; n.anim = null; DLG.npc = null; MODE = 'play'; lockPointer(); return; }
   } else if (n.g.visible) {
     n.g.rotation.z = Math.sin(n.t * 1.1) * 0.012; n.body.position.y = Math.sin(n.t * 2.0) * 0.004;
@@ -170,7 +175,6 @@ function updateDialogue(dt) {
     P.yaw = angLerp(P.yaw, yT, k); P.pitch += (pT - P.pitch) * k;
   }
   placeCamera(dt, P.eyeH);
-  POST.glitch.value = Math.max(0, POST.glitch.value - dt * 2.5);
   // texto
   if (DLG.wait > 0) { DLG.wait -= dt; if (DLG.wait <= 0) dlgShow('start'); return; }
   if (!DLG.node) return;
@@ -192,7 +196,7 @@ function updateDialogue(dt) {
 function npcStory(dt, pf) {
   const j = NPC.julian;
   if (j && !ST.npc_julian && ST.phase === 1 && pf === 2 && MODE === 'play' && !P.hidden &&
-    P.pos.x < -6.9 && P.pos.x > -10.2 && P.pos.z > -4.0 && P.pos.z < -2.0 && S.state !== 'chase' && S.state !== 'mirror' && S.state !== 'rush') {
+    P.pos.x < -6.9 && P.pos.x > -10.2 && P.pos.z > -4.0 && P.pos.z < -2.0 && S.state !== 'chase') {
     if (S.state !== 'dormant' && S.pos.distanceTo(P.pos) < 8) { teleportFar(2); S.state = 'patrol'; S.path = []; }   // que Rosario no estropee la escena
     npcBurst('julian');
   }
