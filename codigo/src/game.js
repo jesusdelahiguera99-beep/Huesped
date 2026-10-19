@@ -220,7 +220,7 @@ function updateFlashlight(dt, t) {
   const fwdF = new V3(-Math.sin(P.yaw), 0, -Math.cos(P.yaw));
   U.flPos.value.copy(camera.position).addScaledVector(right, 0.24).addScaledVector(fwdF, 0.12).add(new V3(0, -0.32, 0));
   // hablando con un vecino: la linterna le apunta a la cara
-  if (MODE === 'dlg' && ST.hasFL && typeof DLG !== 'undefined' && DLG.npc && DLG.npc.g.visible) { const fp = DLG.npc.g.position.clone().add(new V3(0, 1.5, 0)); U.flPos.value.copy(camera.position).addScaledVector(right, 0.12).add(new V3(0, -0.18, 0)); U.flDir.value.copy(fp.sub(U.flPos.value).normalize()); }
+  if (MODE === 'dlg' && ST.hasFL && typeof DLG !== 'undefined' && DLG.npc && DLG.npc.g.visible) { const fp = DLG.npc.g.position.clone().add(new V3(0, 1.5, 0)); U.flPos.value.copy(camera.position).addScaledVector(right, 0.12).add(new V3(0, -0.18, 0)); U.flDir.value.copy(fp.sub(U.flPos.value).normalize()); U.flOn.value *= 0.55; }
   // en el susto la luz le da de lleno en la cara
   if (MODE === 'kill' || MODE === 'dead') { U.flOn.value = P.batt > 0 ? 1 : 0.6; U.flDir.value.copy(fwd); U.flPos.value.copy(camera.position).addScaledVector(right, 0.06).add(new V3(0, -0.1, 0)); }
 }
@@ -400,6 +400,7 @@ function endGame() {
   UI.endTxt.innerHTML = `<p>Nico bajó los siete pisos del edificio de al lado a oscuras y salió a la calle a las ${String(1 + Math.floor((13 + mins) / 60)).padStart(2, '0')}:${String((13 + mins) % 60).padStart(2, '0')}. Llamó al 091 desde la cabina de la esquina.</p>
   <p>Cuando llegaron los coches patrulla, el Bloque 13 tenía todas las luces encendidas. Rosario abrió el portal en bata, con el llavero en la mano. «Aquí no ha pasado nada, agentes. El chico estará confundido.»</p>
   <p>En cada ventana había un vecino mirando. En la del sexto B, nadie.</p>
+  <p>A la mañana siguiente, en la pizzería, el pedido seguía clavado en el tablón: «Bloque 13, 6ºB. Que lo suba el chico nuevo».</p>
   <p style="color:#8a8378;font-size:20px">Tiempo: ${mins} min ${secs} s · Veces atrapado: ${ST.deaths} · Persecuciones: ${ST.chases}</p>
   <p style="color:#a3121b">Capítulo 2: LA REUNIÓN DEL TRECE</p>`;
   UI.end.classList.add('on'); UI.fade.style.opacity = 0;
@@ -560,7 +561,7 @@ async function startGame() {
   UI.menu.classList.remove('on'); MODE = 'intro';
   P.pos.set(-9, 0, 2.4); P.yaw = 0; P.pitch = -0.05; P.fl = false; ST.hasFL = false;
   lockPointer();
-  const lines = ['Madrid. Noviembre de 1998.', '00:47 — Pizzería Bella Napoli.', 'Último pedido de la noche:<br>Bloque 13, sexto B.'];
+  const lines = ['Madrid. Noviembre de 1998.', '00:47 — Pizzería Bella Napoli.', 'Último pedido de la noche:<br>Bloque 13, sexto B.', '«Que lo suba el chico nuevo»,<br>pidió la señora al teléfono.'];
   UI.card.innerHTML = lines.map(l => `<p>${l}</p>`).join(''); UI.card.classList.add('on');
   const ps = UI.card.querySelectorAll('p');
   for (let i = 0; i < ps.length; i++) { await wait(400); ps[i].classList.add('on'); await wait(1700); }
@@ -582,8 +583,8 @@ $('restartBtn').addEventListener('click', () => { UI.pause.classList.remove('on'
 $('retryBtn').addEventListener('click', () => { UI.hud.classList.add('on'); respawn(); });
 $('againBtn').addEventListener('click', () => location.reload());
 
-NOTES['6B'] = `<p>Perdóneme, hijo. La pizza era la única forma de que entrara alguien de fuera.</p><p>En este edificio mandan Rosario y los suyos. Todos los vecinos están con ella. Se llevaron a mi Lucía y dicen que fue «elegida». No me deje sola con esto.</p><p>Cuando lea esto ya sabrán que está aquí: cortarán la luz y el teléfono. Baje despacio y sin hacer ruido. Si la oye tararear, escóndase en un armario. No se fíe de ningún vecino, por muy amable que sea.</p><p>Salga como sea y llame a la policía.</p><p class="close">— Pilar, 6ºB</p>`;
-NOTES['panel'] = `<p><b>AVISO DE LA PORTERÍA</b></p><p>Fusibles retirados por impago de la comunidad:</p><p style="font-size:30px;letter-spacing:3px">2ºA · 4ºD · 5ºC</p><p>Quien quiera luz, que pague. Las llaves de los pisos las guardo yo.</p><p class="close">— Rosario</p>`;
+NOTES['6B'] = `<p>Perdóneme, hijo. Me obligaron a pedir la pizza y a pedir que la subiera «el chico nuevo».</p><p>Rosario necesita a alguien de fuera para la reunión del trece. Me prometieron devolverme a mi Lucía. No puedo hacerle esto a nadie.</p><p>Van a cortar la luz y el teléfono. Baje sin hacer ruido, no se fíe de ningún vecino y llame a la policía desde fuera.</p><p class="close">— Pilar, 6ºB</p>`;
+NOTES['panel'] = `<p><b>AVISO DE LA PORTERÍA</b></p><p>Esta noche no hace falta luz. Fusibles GENERALES retirados por la portería.</p><p>Están a buen recaudo, uno en cada piso de los que se marcharon sin pagar:</p><p style="font-size:30px;letter-spacing:3px">2ºA · 4ºD · 5ºC</p><p>Nadie toque el cuadro. Las llaves de los pisos las guardo yo.</p><p class="close">— Rosario</p>`;
 
 async function init() {
   buildTextures();

@@ -1041,7 +1041,7 @@ function buildApt5C(FN) {
   ach.put(M.sheet, 0.15, ach.L - 0.15, 0.1, 0.5, ach.D + 0.02, ach.D + 0.05, [0.06, 0, 0]);
   wardrobe(-11.5, 0.2, y, '+x');
   solid(M.woodPlain, -6.0, -5.1, y, y + 1.9, 2.6, 3.9);
-  noteObj('5C', -5.6, y + 1.9, 3.2, `<p>Nos vamos a casa de la abuela hasta que pase lo del día 13. Papá ha dejado la tele portátil de pilas encendida, para que desde la escalera parezca que seguimos en casa.</p><p>El fusible lo guardó en su caja de caudales. La combinación dice que la apuntó «en la tele, donde nunca se me olvide».</p><p>Por la noche Rosario sube las escaleras tarareando una copla. Se para delante de cada puerta y apunta quién está en casa.</p>`);
+  noteObj('5C', -5.6, y + 1.9, 3.2, `<p>Nos vamos a casa de la abuela hasta que pase lo del día 13. Papá ha dejado la tele portátil de pilas encendida, para que desde la escalera parezca que seguimos en casa.</p><p>Rosario tiene llave de casa. Que no toque la caja de caudales de papá: la combinación solo la sabe él, apuntada «en la tele, donde nunca se me olvide».</p><p>Por la noche Rosario sube las escaleras tarareando una copla. Se para delante de cada puerta y apunta quién está en casa.</p>`);
   roomNodes(FN[f].c[-8.5], -8.5, -1.9, -0.8, 1.9, y, f, d);
 }
 

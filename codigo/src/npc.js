@@ -13,6 +13,12 @@ const NPC_DEFS = {
   // 6ºB: Pilar, la que pidió la pizza. Abre con la cadena puesta y te cuenta lo que pasa.
   pilar: { door: '6B', home: [-1.3, 6 * H, -4.72], yaw: 0, h: 1.62, pose: 0, arms: 'auto', who: 'PILAR',
     voice: { f: 230, v: 45, vol: 0.17, type: 'triangle', dur: 0.04, muffle: 2400 } },
+  // 3ºB: Marisa, inquilina nueva. Habla con la cadena puesta, con una vela (solo tras el apagón)
+  marisa: { door: '3B', home: [-1.3, 3 * H, -4.72], yaw: 0, h: 1.66, pose: 0, arms: 'auto', who: 'VECINA', knock: 1,
+    voice: { f: 250, v: 50, vol: 0.16, type: 'triangle', dur: 0.038, muffle: 2600 } },
+  // 5ºB: Ernesto, conductor de autobús. Muy simpático. Demasiado.
+  ernesto: { door: '5B', home: [-1.3, 5 * H, -4.72], yaw: 0, h: 1.8, arms: 'autoT', who: 'VECINO', knock: 1,
+    voice: { f: 125, v: 28, vol: 0.2, type: 'sawtooth', dur: 0.045, muffle: 1500 } },
   // rellano del 2º: un vecino mayor que te espera a oscuras al subir y te sonsaca
   ramiro: { door: null, home: [3.25, 2 * H, -3.05], yaw: Math.PI / 2, h: 1.7, pose: 0.4, headUp: 0.9, who: 'VECINO', stay: true,
     voice: { f: 118, v: 22, vol: 0.2, type: 'sawtooth', dur: 0.05, muffle: 1300 } },
@@ -69,11 +75,12 @@ function npcPose(gl, t, headUp) {
   out.updateMatrixWorld(true); return out;
 }
 // calcula hombro y mano de un modelo en pose de "A" para bajarle los brazos
-function npcAutoArms(group) {
+function npcAutoArms(group, tpose) {
   let top = 0, hx = 0, hy = 0;
   for (const m of group.children) { const p = m.geometry.attributes.position; for (let i = 0; i < p.count; i++) top = Math.max(top, p.getY(i)); }
-  for (const m of group.children) { const p = m.geometry.attributes.position; for (let i = 0; i < p.count; i++) { const y = p.getY(i), x = Math.abs(p.getX(i)); if (y < top * 0.78 && y > top * 0.35 && x > hx) { hx = x; hy = y; } } }
+  for (const m of group.children) { const p = m.geometry.attributes.position; for (let i = 0; i < p.count; i++) { const y = p.getY(i), x = Math.abs(p.getX(i)); if ((tpose ? y < top * 0.95 && y > top * 0.6 : y < top * 0.78 && y > top * 0.35) && x > hx) { hx = x; hy = y; } } }
   const sx = top * 0.115, sy = top * 0.815;
+  if (tpose) return { sh: [sx + 0.03, sy], hand: [hx, hy], ang: Math.max(0, Math.atan2(hx - sx, sy - hy) - 0.12), torso: sx + 0.02 };
   return { sh: [sx, sy], hand: [hx, hy], ang: Math.max(0, Math.atan2(hx - sx, sy - hy) - 0.06), torso: sx + 0.015 };
 }
 let NPC_FILL = null;
@@ -88,7 +95,7 @@ async function initNPCs() {
       if (def.pose !== undefined) src = npcPose(gl, def.pose, def.headUp);
       convertModel(src);
       const body = npcBake(src, def.h || (key === 'manolo' ? 1.74 : 1.76));
-      if (def.arms === 'auto') def.arms = npcAutoArms(body);
+      if (def.arms === 'auto' || def.arms === 'autoT') def.arms = npcAutoArms(body, def.arms === 'autoT');
       if (def.arms) npcLowerArms(body, def.arms);
       const g = new THREE.Group(); g.add(body); g.position.set(def.home[0], def.home[1], def.home[2]); g.rotation.y = def.yaw; g.visible = false; scene.add(g);
       NPC[key] = { key, def, g, body, door: def.door ? ROOMDOORS[def.door] : null, home: new V3(def.home[0], def.home[1], def.home[2]), t: 0, anim: null };
@@ -100,6 +107,16 @@ async function initNPCs() {
     d1.verbFn = () => ST.npcManolo ? 'Abrir' : 'Llamar a la puerta';
     d1.onTry = (d) => { if (ST.npcManolo || MODE !== 'play') return false; npcKnock('manolo'); return true; };
   }
+  // vecinos a los que se puede llamar a partir del apagón
+  for (const k in NPC) {
+    const n = NPC[k]; if (!n.def.knock || !n.door) continue;
+    n.door.verbFn = () => ST['npc_' + k] ? 'Abrir' : 'Llamar a la puerta';
+    n.door.onTry = (d) => {
+      if (ST['npc_' + k] || MODE !== 'play') return false;
+      if (ST.phase < n.def.knock) { SFX.knock(d.pos.clone(), 0.7); sub(pick(['Llamas. Nadie contesta... pero la mirilla se oscurece un momento.', 'Llamas. Al otro lado, alguien deja de moverse.']), 3); return true; }
+      npcKnock(k); return true;
+    };
+  }
 }
 
 /* ---------------- conversaciones ---------------- */
@@ -107,10 +124,10 @@ const DLG = { npc: null, node: null, text: '', who: '', i: 0, tt: 0, typing: fal
 const TREES = {
   julian: {
     start: { line: '¡¿Quién eres?! ¿Qué haces en mi rellano a estas horas? ...¿Te ha abierto ella?', opts: [['Soy el de las pizzas. Se ha ido la luz y no puedo salir.', 'n1'], ['¿Quién es «ella»?', 'n2'], ['(Apartarle de un empujón y salir corriendo)', 'run']] },
-    n1: { line: '¿Pizzas? ...Aquí nadie pide nada desde octubre. Si quieres salir necesitas la luz. Y para la luz, los fusibles que nos quitó la portera.', opts: [['¿Dónde están los fusibles?', 'n3'], ['¿Qué portera?', 'n2'], ['Vale. Me voy.', 'ok']] },
+    n1: { line: '¿Pizzas? ...Aquí nadie pide nada desde octubre. Si quieres salir necesitas la luz. Y para la luz, los fusibles que ha quitado la portera del cuadro.', opts: [['¿Dónde están los fusibles?', 'n3'], ['¿Qué portera?', 'n2'], ['Vale. Me voy.', 'ok']] },
     n2: { line: 'Rosario. Lleva la comunidad desde hace veinte años: las cuentas, las llaves, las reuniones del sótano... Aquí se hace lo que dice ella.', opts: [['¿Y los fusibles?', 'n3'], ['¿Qué reuniones?', 'n5'], ['Aquí pasa algo raro.', 'angry']] },
     n5: { line: '(Se le borra la sonrisa) De la comunidad. Cosas de vecinos. Tú no eres vecino.', opts: [['¿Y los fusibles?', 'n3'], ['Vale. Me voy.', 'ok']] },
-    n3: { line: 'El de enfrente, el de la niña, lo metió en su baúl. La cría ponía de clave su cumpleaños... Lo tenía marcado en el calendario, la pobre.', opts: [['¿Y los otros dos?', 'n4'], ['Gracias.', 'ok']] },
+    n3: { line: 'Los ha escondido en los pisos de los que se fueron, que tiene ella las llaves. El de enfrente, el de la niña: lo metió en el baúl de la cría, con su candado. La clave es el cumpleaños de la niña, lo tenía marcado en el calendario.', opts: [['¿Y los otros dos?', 'n4'], ['Gracias.', 'ok']] },
     n4: { line: 'El del 4ºD, ni lo intentes sin llave. Rosario guarda copia de todas en su casa... y la de su casa, abajo, en el sótano. Ella nunca tira nada.', opts: [['Gracias. De verdad.', 'ok']] },
     ok: { line: 'Venga, chaval. Sin hacer ruido. Y si ves a Rosario, escóndete... por tu bien.', end: 'calm', betray: true },
     angry: { line: '¿Raro? ...Ya verás tú lo que es raro. ¡ROSARIO! ¡AQUÍ HAY UNO QUE NO ES DE LA CASA!', end: 'noise' },
@@ -125,7 +142,7 @@ const TREES = {
     bye: { line: 'Cierra al salir. Bueno... ya cierro yo.', end: 'calm' },
   },
   ramiro: {
-    start: { line: '¿Esa pizza es para mí? ...Huele a pizza. Yo no he pedido ninguna pizza.', opts: [['No, es para otro piso.', 'r1'], ['¿Usted vive aquí?', 'r2'], ['(No contestar y seguir subiendo)', 'rq']] },
+    start: { line: '¿Esa pizza es para mí? ...Huele a pizza. (Te mira de arriba abajo) Así que tú eres el chico nuevo.', opts: [['No, es para otro piso.', 'r1'], ['¿Usted vive aquí?', 'r2'], ['(No contestar y seguir subiendo)', 'rq']] },
     rq: { line: '(Te agarra de la manga) Eh. Eh. Que te he hecho una pregunta, chaval. ...¿A qué piso vas?', opts: [['Al sexto B. Suélteme.', 'r6b'], ['A ninguno. Suélteme.', 'r4']] },
     r1: { line: '¿Para qué piso? Aquí ya no pide nadie. Dímelo, hombre, que yo conozco a todos.', opts: [['Para el sexto B.', 'r6b'], ['No sé, lo pone en el ticket.', 'r3'], ['Eso no es asunto suyo.', 'r4']] },
     r2: { line: 'Desde el sesenta y ocho. Conozco a todo el mundo. Y a todo el que entra. (Te mira la caja) ¿A qué piso vas?', opts: [['Al sexto B.', 'r6b'], ['A uno de arriba.', 'r3']] },
@@ -137,18 +154,38 @@ const TREES = {
     r5: { line: 'Ya la verás. Ella ve a todo el mundo. Sube, sube. Yo me quedo aquí.', end: 'calm' },
     rbye: { line: 'Sube, sube. Yo me quedo aquí. Mirando.', end: 'calm' },
   },
+  marisa: {
+    start: { line: '(Abre con la cadena puesta. Es joven y lleva una vela en la mano.) ¿Eres... eres el de la pizza? Baja la voz, por favor.', opts: [['Sí. ¿Cómo lo sabe?', 'k1'], ['Necesito salir de aquí.', 'k2'], ['Perdone, me he equivocado.', 'kbye']] },
+    k1: { line: 'Lo sabe todo el edificio. Rosario lo dijo esta tarde en la escalera: «Esta noche viene uno de fuera». Yo creía que era una forma de hablar.', opts: [['¿Uno de fuera para qué?', 'k3'], ['Necesito salir de aquí.', 'k2']] },
+    k2: { line: 'Por el portal no puedes: sin luz la puerta no abre, y la llave la tiene ella. (Mira hacia la escalera) Yo llevo aquí desde septiembre. Al principio todos eran muy amables.', opts: [['¿Y ahora?', 'k3'], ['¿Sabe dónde están los fusibles?', 'k4']] },
+    k3: { line: 'Ahora me invitan a las reuniones del sótano. Dicen que el trece ya me toca bajar, que me van a «presentar». ...Y me miran de una forma.', opts: [['Venga conmigo. Salimos juntos.', 'k5'], ['¿Sabe dónde están los fusibles?', 'k4']] },
+    k4: { line: 'Rosario los ha escondido en los pisos de los que se fueron. Tiene las llaves de todos. La del 4ºD, en su casa, en el cajón de la mesa camilla.', set: 'marisaHint', opts: [['Venga conmigo. Salimos juntos.', 'k5'], ['Gracias.', 'kbye']] },
+    k5: { line: 'No puedo. Si no estoy cuando bajen a buscarme, vendrán a por mí antes. (Te aprieta la mano por la rendija) Si sales... avisa a alguien. Di que hay una chica en el tercero B.', end: 'calm' },
+    kbye: { line: 'Ten cuidado con los de arriba. Y con los de abajo. ...Con todos.', end: 'calm' },
+  },
+  ernesto: {
+    start: { line: '(Abre de par en par, en camiseta, con una sonrisa enorme) ¡Hombre! ¡El chico de la pizza! Pasa, pasa, que con este apagón no se ve nada.', opts: [['Solo quiero salir del edificio.', 'e1'], ['¿Cómo sabe que soy el de la pizza?', 'e2'], ['No, gracias. Me voy.', 'ebye']] },
+    e1: { line: '¡Claro, hombre! Yo te acompaño. Me conozco esta escalera a oscuras como la palma de la mano. Bajamos juntos y te abro el portal.', opts: [['Vale... vamos.', 'e3'], ['¿Tiene llave del portal?', 'e4'], ['Prefiero ir solo.', 'ebye2']] },
+    e2: { line: '(Se ríe) En este edificio las noticias suben más rápido que el ascensor. Venga, que te acompaño abajo.', opts: [['Vale... vamos.', 'e3'], ['Prefiero ir solo.', 'ebye2']] },
+    e4: { line: 'Llave, llave... no. Pero Rosario sí. Y Rosario está abajo, esperándote. No te va a pasar nada, chaval.', opts: [['¿Esperándome a mí?', 'e3'], ['Prefiero ir solo.', 'ebye2']] },
+    e3: { line: '(Te agarra del brazo, muy fuerte) Eso es. Despacito. Rosario solo quiere conocerte. Es una reunión de vecinos, nada más... ¿Adónde vas? ¡EH!', end: 'grab' },
+    ebye: { line: 'Como quieras. Pero de aquí no se va nadie esta noche, ¿eh? (No deja de sonreír)', end: 'calm' },
+    ebye2: { line: '(La sonrisa no se le mueve ni un milímetro) Como veas. Ya nos veremos abajo.', end: 'calm' },
+  },
   pilar: {
     start: { line: '(Abre la puerta despacio, lo justo para asomarse. Mira hacia la escalera antes de mirarte a ti.) ¿Te ha visto alguien subir? ¿Te ha preguntado alguien a qué piso venías?', opts: [
       ['Un vecino en el segundo. Le he dicho que venía aquí.', 'p_seen', () => ST.told6B], ['Un vecino en el segundo, pero no le he dicho nada.', 'p_seen2', () => ST.npc_ramiro && !ST.told6B],
       ['Nadie. ¿Por qué?', 'p_noone', () => !ST.npc_ramiro], ['Señora, la pizza. Son mil ochocientas pesetas.', 'p_pizza'], ['¿Está usted bien?', 'p_ok']] },
-    p_seen: { line: '(Cierra los ojos) Entonces ella ya lo sabe. Aquí todo llega a Rosario. ...No hay tiempo. Escúchame bien.', opts: [['¿Quién es Rosario?', 'p_ros'], ['Yo solo traigo una pizza.', 'p_pizza']] },
+    p_seen: { line: '(Cierra los ojos) Ramiro. Entonces ella ya sabe que has llegado. Aquí todo llega a Rosario. ...No hay tiempo. Escúchame bien.', opts: [['¿Quién es Rosario?', 'p_ros'], ['Yo solo traigo una pizza.', 'p_pizza']] },
     p_seen2: { line: 'Ramiro. Si te ha visto Ramiro, lo sabrá ella antes de que bajes. ...Escúchame bien.', opts: [['¿Quién es «ella»?', 'p_ros'], ['Yo solo traigo una pizza.', 'p_pizza']] },
     p_noone: { line: 'Porque en este edificio nunca es nadie. Siempre hay alguien mirando. ...Escúchame bien.', opts: [['¿Mirando quién?', 'p_ros'], ['Yo solo traigo una pizza.', 'p_pizza']] },
     p_ok: { line: 'No. Hace un mes que no estoy bien. (Baja la voz) Y tú tampoco vas a estar bien si te quedas mucho aquí.', opts: [['¿Qué ha pasado?', 'p_ros'], ['Le doy la pizza y me voy.', 'p_pizza']] },
-    p_pizza: { line: '(Coge la caja sin mirarla) No quiero la pizza, hijo. Necesitaba que entrara alguien de fuera. A mí no me dejan salir del portal desde octubre.', act: 'pizza', opts: [['¿Quién no la deja salir?', 'p_ros'], ['Mire, esto no es asunto mío.', 'p_go']] },
-    p_go: { line: 'Ya lo es. Has subido seis pisos con una pizza para el sexto B. (Mira detrás de ti) Ya saben a qué has venido.', opts: [['¿Quién lo sabe?', 'p_ros']] },
-    p_ros: { line: 'Rosario, la portera. Hace «reuniones» en el sótano y baja todo el bloque. Todos. El mes pasado se llevaron a mi hija, a Lucía. Dicen que fue «elegida». Que es un honor.', act: 'pizza', opts: [['¿Elegida para qué?', 'p_luc'], ['Hay que llamar a la policía.', 'p_poli']] },
-    p_luc: { line: '(Se le quiebra la voz) No lo sé. Nadie me lo dice. Su cuarto sigue como lo dejó. Y los vecinos me sonríen en la escalera... como si no hubiera pasado nada.', opts: [['Hay que llamar a la policía.', 'p_poli'], ['¿Por qué no se va usted?', 'p_why']] },
+    p_pizza: { line: '(Coge la caja sin mirarla) Yo no quería pizza, hijo. Me hicieron llamar a la pizzería. Pedí que la subiera «el chico nuevo»... como me dijeron.', act: 'pizza', opts: [['¿Quién le hizo llamar?', 'p_ros'], ['¿Por qué el chico nuevo?', 'p_bait']] },
+    p_bait: { line: 'Porque a ti no te va a echar de menos nadie esta noche. Rosario necesitaba a alguien de fuera para la reunión del trece. (Se le quiebra la voz) Me prometieron que si llamaba me devolvían a Lucía.', opts: [['¿Quién es Lucía?', 'p_ros'], ['¿Y por qué me lo cuenta?', 'p_why2']] },
+    p_why2: { line: 'Porque no puedo. Te he visto subir con tu caja y tu gorra, y no puedo hacerte lo que le hicieron a ella.', opts: [['¿Qué le hicieron?', 'p_luc'], ['Hay que llamar a la policía.', 'p_poli']] },
+    p_go: { line: 'Ya lo es. Te estaban esperando a ti. (Mira detrás de ti) Desde que has entrado por el portal.', opts: [['¿Quién me esperaba?', 'p_ros'], ['¿A mí? ¿Por qué?', 'p_bait']] },
+    p_ros: { line: 'Rosario, la portera. Hace «reuniones» en el sótano y baja todo el bloque. Todos. El mes pasado se llevaron a mi hija, a Lucía. Dicen que fue «elegida». Esta noche el elegido eres tú.', act: 'pizza', opts: [['¿Elegido para qué?', 'p_luc'], ['¿Yo? ¿Por qué yo?', 'p_bait'], ['Hay que llamar a la policía.', 'p_poli']] },
+    p_luc: { line: '(Niega con la cabeza) No lo sé. Nadie me lo dice. Su cuarto sigue como lo dejó. Y los vecinos me sonríen en la escalera... como si no hubiera pasado nada.', opts: [['Hay que llamar a la policía.', 'p_poli'], ['¿Por qué no se va usted?', 'p_why']] },
     p_why: { line: 'Porque si me voy, Lucía se queda sola con ellos. Y porque no me dejarían llegar ni al portal.', opts: [['Hay que llamar a la policía.', 'p_poli']] },
     p_poli: { line: 'Mi teléfono lo escuchan. Tienes que salir tú y llamar desde fuera. Y no te fíes de nadie de este edificio. De nadie. Por muy amables que sean contigo.', opts: [['¿Y usted qué va a hacer?', 'p_end'], ['Vale. Me voy ya.', 'p_end']] },
     p_end: { line: 'Yo me encierro y espero. (Rebusca en el mueble del recibidor y te pone algo frío en la mano) Toma. Era de Lucía. Ahí abajo vas a necesitar una linterna. Baja despacio y, si la oyes tararear, escón...', end: 'pilar' },
@@ -207,7 +244,7 @@ function npcBurst(key) {
 }
 // 1ºA: llamas, tarda, y abre despacio
 function npcKnock(key) {
-  const n = NPC[key], d = n.door; ST.npcManolo = true;
+  const n = NPC[key], d = n.door; if (key === 'manolo') ST.npcManolo = true;
   SFX.knock(d.pos.clone(), 0.8); makeNoise(d.pos, 3.5);
   npcDoorTalk(key, 1.9, 3.4);
 }
@@ -233,6 +270,8 @@ function npcTakePizza() {
   ST.pizzaLeft = true;
 }
 const NPC_CLOSED = {
+  marisa: 'Marisa no abre. Por debajo de la puerta se ve la luz de su vela.',
+  ernesto: 'Ernesto no abre. Al otro lado se le oye reír solo.',
   julian: 'No abre. Al otro lado, alguien respira pegado a la puerta.',
   manolo: 'Ya no contesta. Al otro lado, la radio sigue sonando muy bajito.',
   pilar: 'Pilar no abre. Al otro lado la oyes llorar muy bajito.',
@@ -250,6 +289,11 @@ function npcEnd(kind) {
   }
   // Julián parece ayudarte... y en cuanto cierra, avisa a Rosario por la emisora
   if (DLG.lastBetray) { DLG.lastBetray = false; const dp = n.door.pos.clone(); setTimeout(() => { if (MODE === 'play') sub('VOZ: (al otro lado de la puerta, muy bajo) ...Rosario. Ha entrado uno. Va a por los fusibles, al segundo A. Cambio.', 5, { pos: dp }); }, 2600); }
+  if (kind === 'grab') {   // Ernesto te agarra del brazo; te sueltas de un tirón
+    SFX.sting(0.8); P.shake = 1.0; flash(0x000000, 0.4);
+    setTimeout(() => sub('ERNESTO: (gritando hacia la escalera) ¡ROSARIO! ¡EL DE LA PIZZA ESTÁ EN EL QUINTO!', 3.6), 900);
+    setTimeout(() => { if (MODE === 'play') farHum(Math.max(0, Math.round(P.pos.y / H) - 3), 9); }, 4200);
+  }
   if (kind === 'noise') { SFX.sting(0.5); setTimeout(() => { makeNoise(P.pos.clone(), 60); if (S.state !== 'dormant' && S.state !== 'chase') { S.state = 'investigate'; S.investigateP = P.pos.clone(); planTo(P.pos.clone()); S.voice && S.voice.setMode('near'); } }, 400); }
 }
 function updateDialogue(dt) {

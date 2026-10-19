@@ -293,7 +293,7 @@ function buildBasement(FN) {
   const tag = boxMesh(M.white, -0.025, 0.025, -0.13, -0.09, -0.003, 0.003); tag.position.copy(key.position); scene.add(tag);
   XW.houseKey = [key, tag];
   interact(new V3(-9.085, y + 1.45, BZM + 0.2), 1.5, () => ITEMS.casa ? null : 'Coger la llave', () => GAME.takeHouseKey());
-  noteObj('trastero', -8.12, y + 0.45, -2.6, `<p><b>MOROSOS — DERRAMA DEL ASCENSOR</b></p><p>2ºA ......... NO<br>4ºD ......... NO<br>5ºC ......... NO<br>6ºB ......... NO</p><p>Les quito los fusibles. Y si siguen sin pagar, les quito otra cosa.</p><p class="close">— R.</p>`);
+  noteObj('trastero', -8.12, y + 0.45, -2.6, `<p><b>MOROSOS — DERRAMA DEL ASCENSOR</b></p><p>2ºA ......... NO<br>4ºD ......... NO<br>5ºC ......... NO<br>6ºB ......... NO</p><p>Se han ido sin pagar. Sus casas, ahora, las uso yo.</p><p>Fusibles generales: 2ºA, en el baúl de la niña. 4ºD, en la cómoda. 5ºC, en la caja del padre.</p><p class="close">— R.</p>`);
   // ---- cuarto de calderas ----
   wall('z', 1.075, Z0, Z1, y, [{ a: -1.475, b: -0.525, top: 2.1 }], M.bsWall, { h: 2.75 });
   const cd = makeDoor('z', 1.075, -1.0, y, { mat: M.metalDoor, locked: false, openDir: 1 });
@@ -348,7 +348,7 @@ function buildRosarioFlat(FN) {
   // calendario de octubre en el tabique
   box(M.calRos, -1.0, -0.6, y + 1.3, y + 1.8, -7.32, -7.31, { faces: '+z', fit: [0, 0, 1, 1] });
   interact(new V3(-0.8, y + 1.5, -7.2), 1.5, () => 'Mirar el calendario', () => sub('Octubre. Los días tachados uno a uno hasta el 15. Después, nada. Nunca lo pasó a noviembre.', 4));
-  noteObj('diario', tx + 0.15, y + 0.75, tz - 0.05, `<p><b>Cuaderno de Rosario</b></p><p>2 de octubre. El 2ºA, el 4ºD y el 5ºC no quieren pagar la derrama del ascensor. Dicen que siempre está roto. Les he quitado los fusibles. Sin luz se aprende.</p><p>13 de octubre. Reunión. Lucía, la del 6ºB, ha sido elegida. Su madre llora mucho. Ya se le pasará.</p><p>2 de noviembre. Pilar ya no baja a las reuniones. Pregunta a los vecinos por su hija. Hay que vigilarla.</p><p style="font-style:italic;color:#7a1a14">13 de noviembre. Reunión. Que no falte nadie. Y que no entre nadie de fuera.</p>`);
+  noteObj('diario', tx + 0.15, y + 0.75, tz - 0.05, `<p><b>Cuaderno de Rosario</b></p><p>2 de octubre. El 2ºA, el 4ºD y el 5ºC no quieren pagar la derrama ni bajar a las reuniones. Se acabarán yendo. Todos se acaban yendo.</p><p>13 de octubre. Reunión. Lucía, la del 6ºB, ha sido elegida. Su madre llora mucho. Ya se le pasará.</p><p>2 de noviembre. Pilar ya no baja a las reuniones. Pregunta a los vecinos por su hija. Hay que vigilarla.</p><p>10 de noviembre. Para el trece hace falta uno de fuera. Que nadie eche de menos. Pilar hará la llamada; si quiere volver a ver a su hija, la hará.</p><p style="font-style:italic;color:#7a1a14">13 de noviembre. Reunión. Que no falte nadie. Cuando suba el chico, quitar la luz.</p>`);
   // dormitorio: cama hecha con un bulto, mesilla, armario, máquina de coser
   bed(-4.6, -3.1, -9.4, -7.475, y);
   box(M.colcha, -4.3, -3.4, y + 0.52, y + 0.68, -9.15, -8.0);
@@ -678,6 +678,8 @@ function buildNeighborDoors() {
   };
   vest(-8.5, 2 * H, -1.925, 1, false);
   vest(-8.5, H, -4.075, -1, true);
+  vest(-1.5, 3 * H, -4.075, -1, false);   // 3ºB (Marisa)
+  vest(-1.5, 5 * H, -4.075, -1, true);    // 5ºB (Ernesto)
   // resplandor de velas por debajo de la puerta del 1ºA
   const glow = ps1Mat(makeTex(16, 8, (g, w, h) => { const gr = g.createLinearGradient(0, 0, 0, h); gr.addColorStop(0, 'rgba(255,170,90,1)'); gr.addColorStop(1, 'rgba(0,0,0,1)'); g.fillStyle = gr; g.fillRect(0, 0, w, h); }, false), { emissive: 0xa87040 });
   box(glow, -8.95, -8.05, H + 0.004, H + 0.006, -3.99, -3.82, { faces: '+y', fit: [0, 1, 1, 0] });
