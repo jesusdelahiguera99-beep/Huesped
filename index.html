@@ -8541,8 +8541,10 @@ function updateDialogue(dt) {
 function npcStory(dt, pf) {
   const j = NPC.julian;
   if (j && !ST.npc_julian && ST.phase === 1 && pf === 2 && MODE === 'play' && !P.hidden &&
-    P.pos.x < -7.3 && P.pos.x > -9.7 && P.pos.z > -4.0 && P.pos.z < -2.1 &&
-    S.state !== 'chase' && S.state !== 'mirror' && (S.state === 'dormant' || S.pos.distanceTo(P.pos) > 7)) npcBurst('julian');
+    P.pos.x < -6.9 && P.pos.x > -10.2 && P.pos.z > -4.0 && P.pos.z < -2.0 && S.state !== 'chase' && S.state !== 'mirror' && S.state !== 'rush') {
+    if (S.state !== 'dormant' && S.pos.distanceTo(P.pos) < 8) { teleportFar(2); S.state = 'patrol'; S.path = []; }   // que Rosario no estropee la escena
+    npcBurst('julian');
+  }
 }
 </script>
 </body></html>
