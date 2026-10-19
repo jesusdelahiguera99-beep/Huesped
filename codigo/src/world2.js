@@ -634,6 +634,7 @@ function buildExtras(FN) {
   buildElevatorCab((TOP + 1) * H, 'roof');
   buildRoof();
   buildPuzzles();
+  buildNeighborDoors();
   for (const n of [...XW.bsZone]) n.zoneDoor = ROOMDOORS['0A'];
   for (const n of XW.rosZone) n.zoneDoor = ROOMDOORS['0B'];
 }
@@ -655,4 +656,23 @@ function updateExtras(dt, t) {
     s.position.y = 4 * H + 2.16 - k * 2.0; s.position.z = 3.86 - k * 0.5; s.rotation.x = -k * 1.35;
   }
   if (XW.candleBs) XW.candleBs.scale.y = 0.8 + Math.random() * 0.5;
+}
+
+/* ---------------- recibidores de los vecinos (lo que se ve al abrir) ---------------- */
+function buildNeighborDoors() {
+  const vest = (xc, y, zw, dir, lit) => {
+    const z0 = zw + dir * 0.075, z1 = zw + dir * 2.2, a = Math.min(z0, z1), b = Math.max(z0, z1);
+    box(M.parquet, xc - 0.85, xc + 0.85, y - 0.2, y, a, b, { faces: '+y' });
+    box(M.ceiling, xc - 0.85, xc + 0.85, y + H - 0.22, y + H - 0.2, a, b, { faces: '-y' });
+    box(M.wallpaper2, xc - 0.85, xc - 0.84, y, y + H - 0.2, a, b, { faces: '+x' }); box(M.wallpaper2, xc + 0.84, xc + 0.85, y, y + H - 0.2, a, b, { faces: '-x' });
+    box(M.wallpaper2, xc - 0.85, xc + 0.85, y, y + H - 0.2, dir > 0 ? b - 0.01 : a, dir > 0 ? b : a + 0.01, { faces: dir > 0 ? '-z' : '+z' });
+    box(M.woodPlain, xc - 0.85, xc + 0.85, y, y + 0.1, dir > 0 ? b - 0.03 : a, dir > 0 ? b - 0.01 : a + 0.03, { faces: dir > 0 ? '-z' : '+z' });
+    if (lit) addLight(xc + 0.4, y + 0.9, zw + dir * 1.9, 0x7f9cff, 3.4, { i: 0.9, band: [y - 0.1, y + 3], group: 'tv', flick: 0.6 });
+  };
+  vest(-8.5, 2 * H, -1.925, 1, false);
+  vest(-8.5, H, -4.075, -1, true);
+  // resplandor azulado de la tele por debajo de la puerta del 1ºA
+  const glow = ps1Mat(makeTex(16, 8, (g, w, h) => { const gr = g.createLinearGradient(0, 0, 0, h); gr.addColorStop(0, 'rgba(120,150,255,1)'); gr.addColorStop(1, 'rgba(0,0,0,1)'); g.fillStyle = gr; g.fillRect(0, 0, w, h); }, false), { emissive: 0x6a7aa8 });
+  box(glow, -8.95, -8.05, H + 0.004, H + 0.006, -3.99, -3.82, { faces: '+y', fit: [0, 1, 1, 0] });
+  addLight(-8.5, H + 0.15, -3.85, 0x7f9cff, 1.4, { i: 0.6, band: [H - 0.1, H + 1], group: 'tv', flick: 0.6 });
 }

@@ -181,6 +181,7 @@ function startRoof() {
 }
 function storyExtras(dt, pf) {
   updateMirror(dt);
+  npcStory(dt, pf);
   // la radio de Rosario se calla cuando llega ella
   if (XW.radioVoice && S.state !== 'dormant' && S.pos.distanceTo(XW.radioPos) < 2.2) {
     XW.radioVoice.setMode('off'); XW.radioVoice = null; if (ST.radioHiss) { ST.radioHiss.stop(); ST.radioHiss = null; }

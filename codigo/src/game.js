@@ -103,6 +103,7 @@ document.addEventListener('pointerlockchange', () => { if (!isLocked() && MODE =
 document.addEventListener('keydown', (e) => {
   KEYS[e.code] = true;
   if (MODE === 'lock') { lockKey(e); return; }
+  if (MODE === 'dlg') { if (e.code === 'Escape') return; dlgKey(e); return; }
   if (e.code === 'Escape') { if (MODE === 'play' && !isLocked()) pauseGame(); else if (MODE === 'pause') resumeGame(); else if (MODE === 'note') closeNote(); return; }
   if (e.repeat) return;
   if (e.code === 'KeyE' || e.code === 'Enter') {
@@ -219,6 +220,8 @@ function updateFlashlight(dt, t) {
   // la linterna va en la mano: abajo a la derecha, así las sombras se ven
   const fwdF = new V3(-Math.sin(P.yaw), 0, -Math.cos(P.yaw));
   U.flPos.value.copy(camera.position).addScaledVector(right, 0.24).addScaledVector(fwdF, 0.12).add(new V3(0, -0.32, 0));
+  // hablando con un vecino: la linterna le apunta a la cara
+  if (MODE === 'dlg' && typeof DLG !== 'undefined' && DLG.npc && DLG.npc.g.visible) { const fp = DLG.npc.g.position.clone().add(new V3(0, 1.5, 0)); U.flPos.value.copy(camera.position).addScaledVector(right, 0.12).add(new V3(0, -0.18, 0)); U.flDir.value.copy(fp.sub(U.flPos.value).normalize()); }
   // en el susto la luz le da de lleno en la cara
   if (MODE === 'kill' || MODE === 'dead') { U.flOn.value = P.batt > 0 ? 1 : 0.6; U.flDir.value.copy(fwd); U.flPos.value.copy(camera.position).addScaledVector(right, 0.06).add(new V3(0, -0.1, 0)); }
 }
@@ -595,6 +598,7 @@ function updateAudio(dt) {
 /* ---------------- interfaz ---------------- */
 function updateHUD(dt) {
   ST.subT -= dt; if (ST.subT <= 0 && UI.subs.innerHTML) UI.subs.innerHTML = '';
+  UI.subs.style.visibility = MODE === 'dlg' ? 'hidden' : 'visible';
   UI.stam.style.width = (P.stam * 100).toFixed(0) + '%';
   UI.batt.style.width = (P.batt * 100).toFixed(0) + '%';
   const keys = [ITEMS.sotano && 'SÓTANO', ITEMS.casa && 'CASA', ITEMS.llave4D && '4ºD'].filter(Boolean);
@@ -647,7 +651,7 @@ async function init() {
   buildMaterials(); applyTileOverrides(); buildWorldMaterials();
   buildBuilding();
   const tris = flushBatches(scene);
-  buildPortera(); buildViewmodel();
+  buildPortera(); buildViewmodel(); initNPCs();
   setGfx('ps2');
   ROOMDOORS['6B'].verbFn = () => ST.knocked ? 'Abrir' : 'Llamar a la puerta';
   window.__b13 = { P, S, ST, GAME, WORLD, NODES, DOORS, INTER, setMode: (m) => { MODE = m; }, tris, blackout, powerOn, setPorteraPos, porteraActivate, startChase, updateStory };
@@ -660,6 +664,7 @@ function loop(nowT) {
   const t = nowT / 1000;
   U.uTime.value = t; POST.time.value = t;
   if (MODE === 'play') { updatePlayer(dt); porteraUpdate(dt); updateStory(dt); updateInteract(); }
+  else if (MODE === 'dlg') updateDialogue(dt);
   else if (MODE === 'kill' || MODE === 'dead') { if (MODE === 'kill') updateKill(dt); else placeCamera(dt, P.eyeH); }
   else if (MODE === 'menu' || MODE === 'intro') {
     camera.position.set(-9.2 + Math.sin(t * 0.13) * 0.4, 1.6, 2.6); camera.rotation.set(-0.05, Math.sin(t * 0.08) * 0.5 + 0.15, 0);
