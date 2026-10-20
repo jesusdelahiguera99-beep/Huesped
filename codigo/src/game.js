@@ -24,6 +24,7 @@ const ST = { phase: 0, fuses: {}, fuseCount: 0, panelSeen: false, frontTried: fa
 // Cada voz tiene su tono: Nico, la voz tras la puerta (grave y apagada) y los avisos.
 const VOICES = {
   NICO: { f: 330, v: 120, vol: 0.16, type: 'triangle', dur: 0.03 },
+  VECINA: { f: 240, v: 40, vol: 0.16, type: 'triangle', dur: 0.04, muffle: 1300 },
   ROSARIO: { f: 175, v: 30, vol: 0.2, type: 'triangle', dur: 0.05, muffle: 1400 },
   PILAR: { f: 230, v: 45, vol: 0.17, type: 'triangle', dur: 0.04, muffle: 2400 },
   VOZ: { f: 190, v: 45, vol: 0.2, type: 'triangle', dur: 0.05, muffle: 900 },
