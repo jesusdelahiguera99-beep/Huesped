@@ -20,7 +20,7 @@ const NPC_DEFS = {
   ernesto: { door: '5B', home: [-1.3, 5 * H, -4.72], yaw: 0, h: 1.8, arms: 'autoT', who: 'VECINO', knock: 1,
     voice: { f: 125, v: 28, vol: 0.2, type: 'sawtooth', dur: 0.045, muffle: 1500 } },
   // rellano del 2º: un vecino mayor que te espera a oscuras al subir y te sonsaca
-  ramiro: { door: null, home: [3.25, 2 * H, -3.05], yaw: Math.PI / 2, h: 1.7, pose: 0.4, headUp: 0.9, who: 'VECINO', stay: true,
+  ramiro: { door: null, home: [3.25, 2 * H, -3.05], yaw: Math.PI / 2, h: 1.72, arms: 'autoT', who: 'VECINO', stay: true,
     voice: { f: 118, v: 22, vol: 0.2, type: 'sawtooth', dur: 0.05, muffle: 1300 } },
 };
 
