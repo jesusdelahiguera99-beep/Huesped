@@ -60,8 +60,8 @@ function pzTex() {
     g.fillStyle = 'rgba(255,255,255,0.05)'; for (let k = 0; k < 30; k++) g.fillRect(rnd2(8, w - 8), rnd2(8, h - 8), rnd2(10, 40), 2);
     g.fillStyle = '#f0ecd8'; g.font = 'bold 18px serif'; g.textAlign = 'center'; g.fillText('PIZZAS', w / 2, 28);
     g.font = '12px monospace'; g.textAlign = 'left';
-    const L = [['Margarita', '650'], ['Napolitana', '750'], ['Cuatro quesos', '850'], ['Barbacoa', '900'], ['Bella Napoli', '950'], ['Calzone', '850']];
-    L.forEach(([a, b], i) => { g.fillText(a, 18, 52 + i * 16); g.textAlign = 'right'; g.fillText(b + ' pts', w - 18, 52 + i * 16); g.textAlign = 'left'; });
+    const L = ['Margarita', 'Napolitana', 'Cuatro quesos', 'Barbacoa', 'Bella Napoli', 'Calzone'];
+    g.textAlign = 'center'; L.forEach((a, i) => g.fillText(a, w / 2, 52 + i * 16)); g.textAlign = 'left';
     g.fillStyle = '#e8b04a'; g.font = 'italic 11px serif'; g.textAlign = 'center'; g.fillText('Reparto a domicilio hasta la 1:00', w / 2, h - 12);
   }, false);
   // rótulo luminoso

@@ -122,6 +122,12 @@ async function initNPCs() {
   }
 }
 
+// al llegar a su rellano, se entreabre la puerta y te llaman (así se sabe que se puede hablar con ellos)
+const NPC_CALLS = {
+  manolo: { floor: 1, phase: 0, line: 'VECINO: (desde el fondo del pasillo, entreabriendo la puerta del 1ºA) ¿Quién anda ahí? ...Ven un momento, chaval.' },
+  marisa: { floor: 3, phase: 1, light: true, line: 'VECINA: (asomada a la puerta del 3ºB, con una vela) Psst... ¡Chico! Aquí. Pero no hagas ruido.' },
+  ernesto: { floor: 5, phase: 1, line: 'VECINO: (desde la puerta del 5ºB, en voz muy alta) ¡Eh, chaval! ¡El de la pizza! ¡Ven, ven, no te quedes ahí!' },
+};
 /* ---------------- conversaciones ---------------- */
 const DLG = { npc: null, node: null, text: '', who: '', i: 0, tt: 0, typing: false, opts: [], sel: 0, wait: 0, endT: 0, tree: null };
 const TREES = {
@@ -137,7 +143,7 @@ const TREES = {
     run: { line: '¡EH! ¡EEEH! ¡QUE SE ESCAPA!', end: 'noise', fast: true },
   },
   manolo: {
-    start: { line: '...¿Sí? Yo no he pedido ninguna pizza.', opts: [['¿Ha visto a alguien en la escalera?', 'm1'], ['¿Sabe cómo salir del edificio?', 'm2'], ['Perdone, me he equivocado de puerta.', 'bye']] },
+    start: { line: '(Un hombre en camiseta se asoma por la puerta del 1ºA) ...¿Sí? ¿Buscas a alguien? Yo no he pedido ninguna pizza.', opts: [['¿Ha visto a alguien en la escalera?', 'm1'], ['¿Sabe cómo salir del edificio?', 'm2'], ['Perdone, me he equivocado de puerta.', 'bye']] },
     m1: { line: 'A Rosario. Sube y baja toda la noche, mirando quién está en casa. A la mía ya no llama: aquí nunca ha faltado un pago.', opts: [['¿Y si alguien no paga?', 'm3'], ['Gracias.', 'bye']] },
     m2: { line: 'Por el portal no, chaval. Cuando se va la luz, el portal no abre. Y esta noche no se va a ir nadie, ya lo verás.', opts: [['¿Por qué esta noche?', 'm4'], ['¿Ha visto a alguien en la escalera?', 'm1'], ['Gracias.', 'bye']] },
     m3: { line: 'Pues que se le va la luz. Mi mujer también se quejaba, ¿sabe? Ahora baja conmigo a las reuniones del sótano y está mucho más tranquila.', opts: [['...Me tengo que ir.', 'bye']] },
@@ -178,7 +184,7 @@ const TREES = {
   pilar: {
     start: { line: '(Abre la puerta despacio, lo justo para asomarse. Mira hacia la escalera antes de mirarte a ti.) ¿Te ha visto alguien subir? ¿Te ha preguntado alguien a qué piso venías?', opts: [
       ['Un vecino en el segundo. Le he dicho que venía aquí.', 'p_seen', () => ST.told6B], ['Un vecino en el segundo, pero no le he dicho nada.', 'p_seen2', () => ST.npc_ramiro && !ST.told6B],
-      ['Nadie. ¿Por qué?', 'p_noone', () => !ST.npc_ramiro], ['Señora, la pizza. Son mil ochocientas pesetas.', 'p_pizza'], ['¿Está usted bien?', 'p_ok']] },
+      ['Nadie. ¿Por qué?', 'p_noone', () => !ST.npc_ramiro], ['Señora, su pizza.', 'p_pizza'], ['¿Está usted bien?', 'p_ok']] },
     p_seen: { line: '(Cierra los ojos) Ramiro. Entonces ella ya sabe que has llegado. Aquí todo llega a Rosario. ...No hay tiempo. Escúchame bien.', opts: [['¿Quién es Rosario?', 'p_ros'], ['Yo solo traigo una pizza.', 'p_pizza']] },
     p_seen2: { line: 'Ramiro. Si te ha visto Ramiro, lo sabrá ella antes de que bajes. ...Escúchame bien.', opts: [['¿Quién es «ella»?', 'p_ros'], ['Yo solo traigo una pizza.', 'p_pizza']] },
     p_noone: { line: 'Porque en este edificio nunca es nadie. Siempre hay alguien mirando. ...Escúchame bien.', opts: [['¿Mirando quién?', 'p_ros'], ['Yo solo traigo una pizza.', 'p_pizza']] },
@@ -196,7 +202,9 @@ const TREES = {
 };
 function dlgShow(id) {
   const n = DLG.tree[id]; DLG.node = n; DLG.text = n.line; DLG.i = 0; DLG.tt = 0; DLG.typing = true; DLG.sel = 0;
-  DLG.opts = (n.opts || []).filter(o => !o[2] || o[2]());
+  if (!DLG.seen || DLG.seenTree !== DLG.tree) { DLG.seen = new Set(); DLG.seenTree = DLG.tree; } DLG.seen.add(id);
+  const all = (n.opts || []).filter(o => !o[2] || o[2]()), fresh = all.filter(o => !DLG.seen.has(o[1]));
+  DLG.opts = fresh.length ? fresh : all;   // sin bucles: no se vuelve a preguntar lo que ya te han contestado
   if (n.set) ST[n.set] = true;
   if (n.act === 'pizza') npcTakePizza();
   if (n.act === 'battery' && !ST.npcBatt) { ST.npcBatt = true; setTimeout(() => GAME.addBattery(), 900); }
@@ -232,7 +240,7 @@ $('dlg').addEventListener('click', (e) => { const op = e.target.closest('.op'); 
 function npcFace(n) { const p = n.g.position; n.g.rotation.y = Math.atan2(P.pos.x - p.x, P.pos.z - p.z); }
 function npcStart(n, opts) {
   MODE = 'dlg'; UI.prompt.innerHTML = ''; for (const k in KEYS) KEYS[k] = false;
-  DLG.npc = n; DLG.tree = TREES[n.key]; DLG.node = null; DLG.wait = opts.wait; DLG.endT = 0;
+  DLG.npc = n; DLG.tree = TREES[n.key]; DLG.node = null; DLG.wait = opts.wait; DLG.endT = 0; DLG.seen = null;
   n.g.visible = true; n.t = 0;
 }
 // 2ºC: la puerta se abre de golpe y se te echa encima
@@ -354,6 +362,20 @@ function npcStory(dt, pf) {
     const n = NPC[k]; if (!n.watch) continue;
     if (ST.phase >= 1) { n.watch = false; n.g.visible = false; continue; }
     const p = n.g.position; n.g.rotation.y = angLerp(n.g.rotation.y, Math.atan2(P.pos.x - p.x, P.pos.z - p.z), dt * 2.5);
+  }
+  for (const k in NPC_CALLS) {
+    const n = NPC[k], c = NPC_CALLS[k]; if (!n || !n.door || ST['npc_' + k]) continue;
+    const onFloor = Math.abs(P.pos.y - c.floor * H) < 0.35;
+    if (!n.calling && !ST['call_' + k] && ST.phase >= c.phase && MODE === 'play' && onFloor && !P.hidden && S.state !== 'chase' && P.pos.x > 3.9) {
+      ST['call_' + k] = true; n.calling = true; const d = n.door;
+      d.locked = false; d.target = 0.32; d.open = true; playRec('doorOpen', d.pos.clone(), 0.45, 0.9);
+      if (c.light) { n.callL = addLight(d.pos.x, d.pos.y + 1.2, d.pos.z - 0.8, 0xffb060, 3.2, { i: 0.8, band: [d.pos.y - 0.2, d.pos.y + 3], group: 'misc', flick: 0.25 }); n.callL.pri = 0.3; }
+      sub(c.line, 4.2);
+    }
+    if (n.calling && onFloor && MODE === 'play' && !P.hidden && S.state !== 'chase' && Math.hypot(P.pos.x - n.door.pos.x, P.pos.z - n.door.pos.z) < 2.7) {
+      n.calling = false; if (n.callL) n.callL.on = false; if (k === 'manolo') ST.npcManolo = true;
+      npcDoorTalk(k, 0.25, 0.9);
+    }
   }
   const j = NPC.julian;
   if (j && !ST.npc_julian && ST.phase === 1 && pf === 2 && MODE === 'play' && !P.hidden &&

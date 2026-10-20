@@ -569,7 +569,7 @@ async function startGame() {
   UI.menu.classList.remove('on'); MODE = 'intro';
   P.pos.set(-9, 0, 2.4); P.yaw = 0; P.pitch = -0.05; P.fl = false; ST.hasFL = false;
   lockPointer();
-  const lines = ['Madrid. Noviembre de 1998.', '00:47 — Pizzería Bella Napoli.', 'Último pedido de la noche:<br>Bloque 13, sexto B.', '«Que lo suba el chico nuevo»,<br>pidió la señora al teléfono.'];
+  const lines = ['Madrid. Noviembre de 1998.', '00:47 — Pizzería Bella Napoli.', 'Último pedido de la noche:<br>Bloque 13, sexto B.'];
   UI.card.innerHTML = lines.map(l => `<p>${l}</p>`).join(''); UI.card.classList.add('on');
   const ps = UI.card.querySelectorAll('p');
   for (let i = 0; i < ps.length; i++) { await wait(400); ps[i].classList.add('on'); await wait(1700); }
