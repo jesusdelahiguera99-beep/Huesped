@@ -8,7 +8,7 @@ const NPC_DEFS = {
   julian: { door: '2C', home: [-8.5, 2 * H, -1.3], yaw: Math.PI, arms: { sh: [0.2, 1.40], hand: [0.55, 0.85], ang: 0.42, torso: 0.215 },
     who: 'VECINO', voice: { f: 135, v: 30, vol: 0.2, type: 'sawtooth', dur: 0.045, muffle: 1700 } },
   // 1ºA: "se oye una radio muy bajita". Abre si llamas.
-  manolo: { door: '1A', home: [-8.3, H, -4.75], yaw: 0, h: 1.76, arms: 'autoT',
+  manolo: { door: '1A', home: [-8.3, H, -4.75], yaw: 0, arms: { sh: [0.2, 1.42], hand: [0.37, 0.84], ang: 0.2, torso: 0.2 },
     who: 'VECINO', voice: { f: 105, v: 18, vol: 0.2, type: 'sawtooth', dur: 0.055, muffle: 1100 } },
   // 6ºB: Pilar, la que pidió la pizza. Abre con la cadena puesta y te cuenta lo que pasa.
   pilar: { door: '6B', home: [-1.3, 6 * H, -4.72], yaw: 0, h: 1.62, pose: 0, arms: 'auto', who: 'PILAR',
@@ -20,7 +20,7 @@ const NPC_DEFS = {
   ernesto: { door: '5B', home: [-1.3, 5 * H, -4.72], yaw: 0, h: 1.8, arms: 'autoT', who: 'VECINO', knock: 1,
     voice: { f: 125, v: 28, vol: 0.2, type: 'sawtooth', dur: 0.045, muffle: 1500 } },
   // rellano del 2º: un vecino mayor que te espera a oscuras al subir y te sonsaca
-  ramiro: { door: null, home: [3.25, 2 * H, -3.05], yaw: Math.PI / 2, h: 1.69, arms: 'autoT', who: 'VECINO', stay: true,
+  ramiro: { door: null, home: [3.25, 2 * H, -3.05], yaw: Math.PI / 2, h: 1.71, arms: 'autoT', who: 'VECINO', stay: true,
     voice: { f: 118, v: 22, vol: 0.2, type: 'sawtooth', dur: 0.05, muffle: 1300 } },
 };
 

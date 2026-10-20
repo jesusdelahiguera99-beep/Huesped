@@ -383,10 +383,10 @@ function buildRosarioFlat(FN) {
   interact(new V3(-0.8, y + 1.5, -7.2), 1.5, () => 'Mirar el calendario', () => sub('Octubre. Todos los martes, una cruz y una palabra: «Reunión». En la esquina, a lápiz: «13 noviembre — el de fuera».', 4));
   noteObj('diario', tx + 0.15, y + 0.75, tz - 0.05, `<p><b>Cuaderno de Rosario</b></p><p>2 de octubre. El 2ºA, el 4ºD y el 5ºC no quieren pagar la derrama ni bajar a las reuniones. Se acabarán yendo. Todos se acaban yendo.</p><p>13 de octubre. Reunión. Lucía, la del 6ºB, ha sido elegida. Su madre llora mucho. Ya se le pasará.</p><p>2 de noviembre. Pilar ya no baja a las reuniones. Pregunta a los vecinos por su hija. Hay que vigilarla.</p><p>10 de noviembre. Para el trece hace falta uno de fuera. Que nadie eche de menos. Pilar hará la llamada; si quiere volver a ver a su hija, la hará.</p><p style="font-style:italic;color:#7a1a14">13 de noviembre. Reunión. Que no falte nadie. Cuando suba el chico, quitar la luz.</p>`);
   // dormitorio: cama hecha con un bulto, mesilla, armario, máquina de coser
-  bed(-4.6, -3.1, -9.4, -7.475, y);
-  box(M.colcha, -4.3, -3.4, y + 0.52, y + 0.68, -9.15, -8.0);
-  interact(new V3(-3.85, y + 0.8, -8.6), 1.6, () => ST.bultoSeen ? null : 'Levantar la colcha', () => { ST.bultoSeen = true; SFX.click(null, 0.3); sub('Debajo solo hay almohadas... y su vestido negro, estirado como si alguien estuviera tumbado.', 4); });
-  mesita(-3.05, -2.6, -7.95, -7.5, y, true);
+  bed(-4.75, -3.75, -9.85, -7.95, y, true);   // cabecero al norte: antes tapaba media puerta del dormitorio
+  box(M.colcha, -4.5, -4.0, y + 0.52, y + 0.68, -9.35, -8.25);
+  interact(new V3(-4.25, y + 0.8, -8.8), 1.6, () => ST.bultoSeen ? null : 'Levantar la colcha', () => { ST.bultoSeen = true; SFX.click(null, 0.3); sub('Debajo solo hay almohadas... y su vestido negro, estirado como si alguien estuviera tumbado.', 4); });
+  mesita(-3.6, -3.15, -9.85, -9.4, y, true);
   wardrobe(0.9, -8.6, y, '-x');
   solid(M.woodPlain, -0.6, 0.4, y, y + 0.75, -9.85, -9.4);
   box(M.dark, -0.35, 0.15, y + 0.75, y + 0.95, -9.75, -9.55); box(M.dark, -0.35, -0.25, y + 0.95, y + 1.1, -9.72, -9.58); box(M.dark, -0.35, 0.05, y + 1.1, y + 1.16, -9.72, -9.58);   // máquina de coser

@@ -308,7 +308,12 @@ function wardrobe(x, z, y, front) {
   return hd;
 }
 // cama de matrimonio de los 60: nogal, cabecero tallado, colcha de ganchillo que cae por los lados, almohadas
-function bed(x0, x1, z0, z1, y) {
+function bed(x0, x1, z0, z1, y, headNorth = false) {
+  // headNorth: cabecero contra la pared de z0 (se construye igual y se refleja en z)
+  const box = !headNorth ? window.box : (m, a, b, ya, yb, za, zb, o = {}) => {
+    const o2 = Object.assign({}, o); if (o.faces) o2.faces = o.faces.replace(/\+z/g, '#').replace(/-z/g, '+z').replace(/#/g, '-z');
+    window.box(m, a, b, ya, yb, z0 + z1 - zb, z0 + z1 - za, o2);
+  };
   collider(x0, x1, y, y + 0.55, z0, z1, { los: false });
   const W = M.walnut, hz = z1;                                            // cabecero contra la pared (z1)
   box(W, x0 - 0.03, x1 + 0.03, y, y + 1.1, hz - 0.07, hz, { faces: '+x-x+y+z' });

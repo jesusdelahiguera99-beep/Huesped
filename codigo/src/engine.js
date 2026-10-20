@@ -366,7 +366,7 @@ void main(){
           float dpt = unpackRGBAToDepth(texture2D(flShadow, sp.xy + vec2(float(sx), float(sy)) * flShadowTexel * 1.5));
           acc += step(sp.z - bias, dpt);
         }
-        sh = acc / 9.0;
+        sh = 0.2 + 0.8 * (acc / 9.0);   // la sombra de la linterna no llega a negro: si no, el canto de una puerta parece un agujero
       }
     }
   }
