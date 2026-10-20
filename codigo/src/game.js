@@ -594,14 +594,39 @@ $('againBtn').addEventListener('click', () => location.reload());
 NOTES['6B'] = `<p>Perdóneme, hijo. Me obligaron a pedir la pizza y a pedir que la subiera «el chico nuevo».</p><p>Rosario necesita a alguien de fuera para la reunión del trece. Me prometieron devolverme a mi Lucía. No puedo hacerle esto a nadie.</p><p>Van a cortar la luz y el teléfono. Baje sin hacer ruido, no se fíe de ningún vecino y llame a la policía desde fuera.</p><p class="close">— Pilar, 6ºB</p>`;
 NOTES['panel'] = `<p><b>AVISO DE LA PORTERÍA</b></p><p>Esta noche no hace falta luz. Fusibles GENERALES retirados por la portería.</p><p>Están a buen recaudo, uno en cada piso de los que se marcharon sin pagar:</p><p style="font-size:30px;letter-spacing:3px">2ºA · 4ºD · 5ºC</p><p>Nadie toque el cuadro. Las llaves de los pisos las guardo yo.</p><p class="close">— Rosario</p>`;
 
+/* ---------------- estilo Fears to Fathom: texturas pequeñas, limpias y pixeladas ----------------
+   Resolución de pantalla normal; las texturas se reducen (promediando, sin ruido) a 128 px las que se repiten
+   (suelos, paredes...) y a 256 px las que llevan letras o dibujos (carteles, calendarios). */
+const FTF_TEX = 128, FTF_DECAL = 256;
+function applyFtfStyle() {
+  const seen = new Set();
+  const doTex = (t) => {
+    if (!t || !t.isTexture || t.isRenderTargetTexture || seen.has(t) || t === T.tvs) return; seen.add(t);
+    if (!t.userData) t.userData = {};
+    if (t.userData.ftf) return;
+    const im = t.image; if (!im) return; const w = im.width || 0, h = im.height || 0; if (!w || !h) return;
+    const lim = t.wrapS === THREE.RepeatWrapping ? FTF_TEX : FTF_DECAL;
+    t.userData.ftf = true;
+    t.magFilter = THREE.NearestFilter; t.minFilter = THREE.NearestFilter; t.generateMipmaps = false; t.anisotropy = 1;
+    if (Math.max(w, h) <= lim) { t.needsUpdate = true; return; }
+    const s = lim / Math.max(w, h), W = Math.max(4, Math.round(w * s)), Hh = Math.max(4, Math.round(h * s));
+    let src = im, cw = w, ch = h;
+    while (cw / 2 >= W && ch / 2 >= 2) { const c = document.createElement('canvas'); c.width = Math.round(cw / 2); c.height = Math.round(ch / 2); const g = c.getContext('2d'); g.imageSmoothingQuality = 'high'; g.drawImage(src, 0, 0, c.width, c.height); src = c; cw = c.width; ch = c.height; }
+    const c = document.createElement('canvas'); c.width = W; c.height = Hh; const g = c.getContext('2d'); g.imageSmoothingQuality = 'high'; g.drawImage(src, 0, 0, W, Hh);
+    try { const d = g.getImageData(0, 0, W, Hh); for (let i = 0; i < d.data.length; i += 4) for (let k = 0; k < 3; k++) d.data[i + k] = Math.round(d.data[i + k] / 10) * 10; g.putImageData(d, 0, 0); } catch (e) { }
+    t.image = c; t.needsUpdate = true;
+  };
+  scene.traverse(o => { if (!o.material) return; for (const m of [].concat(o.material)) { if (m.uniforms && m.uniforms.map) doTex(m.uniforms.map.value); if (m.map) doTex(m.map); } });
+}
 async function init() {
   buildTextures();
   try { await loadAssets(); } catch (e) { console.warn('recursos', e); }
   buildMaterials(); applyTileOverrides(); buildWorldMaterials();
   buildBuilding();
+  buildPizzeria();
   const tris = flushBatches(scene);
   buildPortera(); buildViewmodel(); initNPCs();
-  setGfx('ps2');
+  setGfx('ps2'); applyFtfStyle();
   ROOMDOORS['6B'].verbFn = () => ST.knocked ? 'Abrir' : 'Llamar a la puerta';
   window.__b13 = { P, S, ST, GAME, WORLD, NODES, DOORS, INTER, setMode: (m) => { MODE = m; }, tris, blackout, powerOn, setPorteraPos, porteraActivate, startChase, updateStory };
   requestAnimationFrame(loop);
