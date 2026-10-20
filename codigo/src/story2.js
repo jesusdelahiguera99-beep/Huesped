@@ -92,14 +92,14 @@ Object.assign(GAME, {
   },
   // Rosario vuelve a su casa: escondido en el armario hasta que se vaya
   rosVisit() {
-    if (ST.visitDone || ST.visit || MODE === 'kill' || MODE === 'dead') return;
+    if (ST.visitDone || ST.visit || ST.phase !== 1 || MODE === 'kill' || MODE === 'dead') return;
     if (MODE !== 'play') { setTimeout(() => GAME.rosVisit(), 1000); return; }
     ST.visit = true; ST.visitArrived = false;
     SFX.keys(new V3(-1.5, 1.0, -3.7), 1.0); SFX.click(new V3(-1.5, 1.0, -3.9), 0.6);
     sub('Llaves en la puerta de la portería. ¡Viene a casa! ¡Al armario del dormitorio, rápido!', 4.5);
     setObjective('¡Escóndete en el armario del dormitorio!');
     setTimeout(() => {
-      if (!ST.visit || MODE === 'kill' || MODE === 'dead') return;
+      if (!ST.visit || ST.phase !== 1 || MODE === 'kill' || MODE === 'dead') { ST.visit = false; return; }
       ST.visitArrived = true;
       const d = ROOMDOORS['0B']; d.locked = false; if (!d.open) d.setOpen(true);
       porteraActivate(); setPorteraPos(WORLD.floorNodes[0].c[-1.5].p); S.yaw = Math.PI; S.seeAcc = 0;
@@ -121,7 +121,8 @@ Object.assign(GAME, {
   },
   openDrawer4D() {
     ST.drawer4D = true; SFX.click(new V3(-1.1, 4 * H + 0.7, 3.3), 0.5);
-    sub('Dentro del cajón, entre pañuelos: el fusible.', 2.2);
+    ITEMS.camara = true;
+    sub('Dentro del cajón, entre pañuelos: el fusible... y una cámara de usar y tirar. Quedan tres fotos.', 3.6);
     setTimeout(() => { GAME.takeFuse('4D', new V3(-1.1, 4 * H + 0.7, 3.3)); setTimeout(() => { if (MODE === 'play') { SFX.keys(new V3(1, 4 * H + 1, -3), 0.5); sub('Unas llaves pasan por el rellano. Se paran. Se alejan.', 3.2); } }, 1500); }, 600);
   },
   // tras hablar con Pilar: Rosario sube al 6º a mirar quién ha llamado a su puerta
@@ -131,11 +132,110 @@ Object.assign(GAME, {
     rosarioComes(6, new V3(-1.5, 6 * H, -3.0), 'Alguien sube la escalera tarareando. Viene al sexto. ¡Apaga la linterna (F) y aléjate de la escalera!');
   },
   callElevator(f) {
+    return false;   // el final ya no es por el ascensor
     if (ST.phase !== 2) return false;
     if (f === 0 && !ST.elevCalled) { elevArrive(); return true; }
     sub(f === 0 ? 'Ya está aquí. Las puertas abiertas.' : 'El ascensor no viene. Está esperando en el bajo.'); return true;
   },
 });
+
+/* ---------------- la reunión del trece: espiar, la foto y la huida ---------------- */
+const RIT_LINES = [
+  ['ROSARIO', 'Esta noche la comunidad recibe a uno de fuera.'], ['TODOS', 'Uno de fuera.'],
+  ['ROSARIO', 'Como recibimos a Lucía. Como recibiremos a Marisa.'], ['TODOS', 'Como a Lucía.'],
+  ['ROSARIO', 'Nadie se va del Bloque 13.'], ['TODOS', 'Nadie se va.'],
+  ['ROSARIO', 'Cuando baje el chico, que se siente en su silla. Y que no tenga miedo.'], ['TODOS', 'Que no tenga miedo.'],
+];
+function ritualPlaceRosario() {
+  const R = XW.ritual; porteraActivate(); setPorteraPos(R.ros); S.state = 'cameo'; S.moving = 0; S.g.visible = true;
+  S.yaw = Math.atan2(R.cx - R.ros.x, R.cz - R.ros.z); if (S.voice) S.voice.setMode('off');
+  if (XW.s3bNode) { S.cur = XW.s3bNode.id; S.path = []; S.finalP = null; }
+}
+function npcCandle(g) {
+  const c = new THREE.Group(); c.add(boxMesh(M.white, -0.02, 0.02, 0, 0.15, -0.02, 0.02)); const f = boxMesh(M.flame, -0.014, 0.014, 0.15, 0.2, -0.014, 0.014); c.add(f);
+  c.position.set(0.12, 0.98, 0.26); c.traverse(o => o.frustumCulled = false); g.add(c); return f;
+}
+Object.assign(GAME, {
+  startRitual() {
+    const R = XW.ritual; if (!R || ST.ritual) return;
+    ST.ritual = true; ST.ritT = 0; ST.ritLine = 0; ST.ritNext = 2;
+    R.flames.forEach(f => f.visible = true); R.lights.forEach(L => L.on = true);
+    ritualPlaceRosario();
+    // la puerta de la sala, cerrada; la del trastero del 6ºB, entornada (desde ahí se ve todo)
+    const ds = XW.cellDoors.S3; ds.setOpen(false, true); ds.locked = true; ds.aiBlock = false; ds.lockedText = 'Cerrada por dentro. Al otro lado, muchas voces tarareando.';
+    const d2 = XW.cellDoors.S2; d2.locked = false; d2.ajar();
+    // los vecinos, de pie en corro, mirando a la silla vacía, cada uno con su vela
+    const R2 = R; ST.ritNPC = [];
+    const put = (g, p, face) => { g.position.copy(p); g.rotation.set(0, Math.atan2(face.x - p.x, face.z - p.z), 0); g.visible = true; ST.ritNPC.push({ g, flame: npcCandle(g), delay: rnd(0.1, 0.9) }); };
+    const ctr = new V3(R2.cx, R2.y, R2.cz), keys = ['julian', 'manolo', 'ramiro', 'ernesto'];
+    let si = 0;
+    for (const k of keys) { const n = NPC[k]; if (!n) continue; n.watch = false; put(n.g, R2.spots[si++], ctr); }
+    for (const k of ['julian', 'manolo']) { const n = NPC[k]; if (!n || si >= R2.spots.length) continue; const c = n.g.clone(); c.scale.setScalar(k === 'julian' ? 0.96 : 1.03); scene.add(c); put(c, R2.spots[si++], ctr); }
+    if (NPC.marisa) { const m = NPC.marisa.g; m.position.set(R2.cx + 0.05, R2.y, R2.cz + 0.6); m.rotation.set(0, Math.atan2(R2.ros.x - m.position.x, R2.ros.z - m.position.z), 0); m.visible = true; ST.ritNPC.push({ g: m, delay: rnd(0.1, 0.5) }); }
+    // el coro: la copla de Rosario, tarareada por muchos a la vez
+    ST.chorus = [];
+    if (SND.ctx) for (let i = 0; i < 4; i++) { const v = makeVoice(); if (!v) continue; v.o.detune.value = [-30, -8, 12, 34][i]; v.setPos(R2.spots[i].clone().add(new V3(0, 1.5, 0))); v.setMode('hum'); ST.chorus.push(v); }
+    // la foto: desde el trastero, por los listones
+    if (!ST.photoInter) {
+      ST.photoInter = true;
+      for (const dz of [-1.6, -0.5, 0.6, 1.6]) interact(new V3(-5.42, R2.y + 1.55, R2.cz + dz), 1.7, () => ST.ritual && !ST.photo && ITEMS.camara && P.pos.x < -5.42 ? 'Hacer una foto' : null, () => GAME.takePhoto());
+    }
+  },
+  takePhoto() {
+    if (ST.photo) return;
+    ST.photo = true; checkpoint();
+    SFX.click(null, 1.0); setTimeout(() => SFX.click(null, 0.6), 90);
+    flash(0xffffff, 1.0); P.shake = 0.25;
+    if (!XW.flashL) { XW.flashL = addLight(0, -50, 0, 0xffffff, 9, { i: 2.5, group: 'misc', on: false }); XW.flashL.pri = 0.001; }
+    XW.flashL.pos.copy(camera.position); XW.flashL.on = true; setTimeout(() => { XW.flashL.on = false; }, 160);
+    // silencio de golpe: se callan todos y se giran hacia ti
+    for (const v of ST.chorus || []) v.setMode('off');
+    ST.turnT = 0; ST.fearHold = 30; clearTimeout(ST.typeTO); UI.subs.innerHTML = '';
+    setTimeout(() => SFX.sting(0.8), 650);
+    setTimeout(() => { if (MODE === 'play') sub('NICO: ...Mierda.', 2); }, 900);
+    setTimeout(() => { if (MODE === 'play') sub('ROSARIO: (sin levantar la voz) ...Hijo. Baja esa cámara.', 2.6, { pos: S.pos.clone().add(new V3(0, 1.5, 0)) }); }, 1900);
+    setTimeout(() => { if (MODE === 'play') { sub('ROSARIO: ¡Que no salga del edificio!', 2.4, { pos: S.pos.clone().add(new V3(0, 1.5, 0)) }); GAME.ritualChase(false); } }, 3700);
+  },
+  ritualChase(again) {
+    ST.escape = true;
+    const ds = XW.cellDoors.S3; ds.locked = false;
+    if (again) { porteraActivate(); setPorteraPos(XW.ritual.ros.clone()); }
+    if (XW.s3bNode) { S.cur = XW.s3bNode.id; S.path = []; S.finalP = null; }
+    S.g.visible = true; startChase(); S.windup = again ? 0.9 : 0.25; S.knowT = 30; S.lastSeen.copy(P.pos);
+    setObjective('¡CORRE! ¡Al portal: ahora sí abre!');
+    setTimeout(() => { if (MODE === 'play') sub('NICO: ¡CORRE! ¡Al portal!'); }, 300);
+  },
+});
+function updateRitual(dt, pf) {
+  if (!ST.ritual) return;
+  const R = XW.ritual;
+  for (const v of ST.chorus || []) v.update(dt);
+  for (const o of ST.ritNPC || []) if (o.flame) o.flame.scale.y = 0.8 + Math.random() * 0.5;
+  if (S.state === 'cameo' && !ST.cam) { S.g.position.copy(S.pos); S.g.rotation.y = S.yaw; animPortera(dt); }
+  const inBase = P.pos.y < -1.5, dc = Math.hypot(P.pos.x - R.cx, P.pos.z - R.cz);
+  // lo primero que piensa Nico al ver el corro
+  if (!ST.photo && inBase && P.pos.x > -7.85 && P.pos.x < -5.42 && P.pos.z > -3.05 && P.pos.z < 2.3 && !ST.ritSeen) { ST.ritSeen = true; setTimeout(() => { if (MODE === 'play' && !ST.photo) sub('NICO: (susurrando) Están todos... hasta Marisa. Y esa silla vacía es para mí. La cámara. Ahora.', 4.5); }, 1200); }
+  // lo que dice Rosario (solo se entiende de cerca)
+  if (!ST.photo && inBase && dc < 9 && MODE === 'play') {
+    ST.ritNext -= dt;
+    if (ST.ritNext <= 0) {
+      const [who, txt] = RIT_LINES[ST.ritLine % RIT_LINES.length]; ST.ritLine++;
+      sub(`${who}: ${txt}`, 3.2, { pos: who === 'ROSARIO' ? S.pos.clone().add(new V3(0, 1.5, 0)) : new V3(R.cx, R.y + 1.5, R.cz) });
+      ST.ritNext = who === 'ROSARIO' ? 3.6 : 4.8;
+      if (who === 'TODOS') for (const v of ST.chorus || []) { v.hum.gain.setTargetAtTime(0.05, now(), 0.1); setTimeout(() => v.mode === 'hum' && v.hum.gain.setTargetAtTime(0.32, now(), 0.3), 1800); }
+    }
+  }
+  // tras el flash: se giran todos hacia ti, cada uno a su tiempo
+  if (ST.photo && ST.turnT !== undefined) {
+    ST.turnT += dt;
+    for (const o of ST.ritNPC || []) {
+      if (ST.turnT < o.delay) continue;
+      const p = o.g.position, yT = Math.atan2(P.pos.x - p.x, P.pos.z - p.z);
+      o.g.rotation.y = angLerp(o.g.rotation.y, yT, Math.min(1, dt * 7));
+    }
+    if (S.state === 'cameo') { S.yaw = angLerp(S.yaw, Math.atan2(P.pos.x - S.pos.x, P.pos.z - S.pos.z), dt * 4); }
+  }
+}
 
 /* ---------------- Rosario hace la ronda (escenas preparadas, con aviso) ---------------- */
 // sube (o baja) por la escalera hasta tu planta tarareando, mira donde le ha parecido oír algo y se va
@@ -215,6 +315,7 @@ function storyExtras(dt, pf) {
   npcStory(dt, pf);
   updateRondas(dt, pf);
   updateDoorSteps(dt);
+  updateRitual(dt, pf);
   updateCameo(dt, pf);
   // en su casa: coge la emisora y la oyes hablar de ti desde el armario
   if (ST.visit && ST.visitArrived && S.state === 'search' && !ST.visitTalk) {
@@ -242,7 +343,6 @@ function storyExtras(dt, pf) {
     SFX.click(XW.radioPos.clone(), 0.5); M.radioDial.uniforms.emissive.value.setHex(0x000000); XW.radioL.on = false;
   }
   // fase 2: si no llamas al ascensor, baja él solo
-  if (ST.phase === 2 && !ST.elevCalled) { ST.elevAuto = (ST.elevAuto || 0) + dt; if (ST.elevAuto > 14) elevArrive(); }
   if (ST.rosSpawnT > 0) { ST.rosSpawnT -= dt; if (ST.rosSpawnT <= 0) { if (ST.elev !== 'open' && ST.elev !== undefined) ST.rosSpawnT = 0; else if (!finaleSpawn()) ST.rosSpawnT = 0.5; } }
   const cab = XW.cabs.bajo, rcab = XW.cabs.roof;
   const inCab = (y) => Math.abs(P.pos.y - y) < 0.5 && P.pos.x > 2.05 && P.pos.x < 2.95 && P.pos.z < -4.3 && P.pos.z > -5.45;
@@ -374,7 +474,10 @@ function respawnExtras() {
     const d = WORLD.roofDoor; d.setOpen(false, true); d.locked = true; ST.roofChase = false; ST.roofT = 0;
     return true;
   }
-  if (ST.phase === 2) {
+  if (ST.phase === 2) {   // la reunión: antes de la foto ella sigue en el corro; después, vuelve a por ti
+    if (ST.escape) { S.state = 'dormant'; S.g.visible = false; setTimeout(() => { if (MODE === 'play' && ST.escape) GAME.ritualChase(true); }, 1800); }
+    else ritualPlaceRosario();
+    return true;
     if (ST.elev === 'closing') ST.elev = 'open';
     if (ST.elevCalled && XW.cabs.bajo.target === 1) { S.state = 'dormant'; S.g.visible = false; ST.rosSpawnT = 3.0; } else { porteraActivate(); teleportFar(2); S.state = 'patrol'; S.cooldown = 20; }
     return true;

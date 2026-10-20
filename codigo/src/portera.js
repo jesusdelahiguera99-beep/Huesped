@@ -299,10 +299,10 @@ function porteraUpdate(dt) {
         if (Math.hypot(hp.x - S.pos.x, hp.z - S.pos.z) < 1.1) { GAME.kill('armario'); return; }
         if (Math.abs(hp.y - S.pos.y) < 1) directMove(dt, 3.0, hp); else { S.replanT -= dt; if (S.replanT <= 0) { planTo(hp.clone()); S.replanT = 0.6; } followPath(dt, 3.0); }
       } else if (los && dy < 1.1) {
-        directMove(dt, 3.35, P.pos);
+        directMove(dt, 3.35 * (ST.escape ? 1.12 : 1), P.pos);
       } else {
         S.replanT -= dt; if (S.replanT <= 0) { planTo(S.lastSeen.clone()); S.replanT = 0.5; }
-        if (followPath(dt, 3.1) && !los) S.lostT += dt;
+        if (followPath(dt, 3.1 * (ST.escape ? 1.12 : 1)) && !los) S.lostT += dt;
       }
       if (!P.hidden && dy < 1.2 && Math.hypot(P.pos.x - S.pos.x, P.pos.z - S.pos.z) < 0.85) { GAME.kill('chase'); return; }
       if (S.lostT > 5.5) { S.state = 'search'; S.searchT = rnd(4, 6); S.voice && S.voice.setMode('near'); S.cooldown = 12; GAME.onChaseLost(); }

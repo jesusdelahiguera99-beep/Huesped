@@ -2,7 +2,7 @@
 
 Juego de terror en primera persona, estilo PS2.
 
-**Madrid, noviembre de 1998.** Nico, repartidor de pizzas, lleva el último pedido de la noche al 6ºB del Bloque 13. Pilar, la mujer que hizo el pedido, solo quería que entrara alguien de fuera: el edificio entero obedece a Rosario, la portera, y a sus «reuniones del sótano», y su hija Lucía desapareció tras ser «elegida». En cuanto Nico entra, cortan la luz y el teléfono. Sin nada sobrenatural: para salir tiene que recuperar los tres fusibles (2ºA, 4ºD y 5ºC) sin que Rosario le pille y sin fiarse de unos vecinos que fingen ayudar. Cada piso tiene su puzle (candados con código, llaves, una tele portátil, una emisora), y hay más edificio del que parece: el sótano con los trasteros, la casa de la portera y la azotea. Dura unos 20-30 minutos.
+**Madrid, noviembre de 1998.** Nico, repartidor de pizzas, lleva el último pedido de la noche al 6ºB del Bloque 13. La pizza es un cebo: el edificio entero obedece a Rosario, la portera, y a sus «reuniones del sótano», y para la reunión del trece necesitan a alguien de fuera. Pilar, obligada a pedirla, se arrepiente y le avisa. En cuanto Nico habla con ella, cortan la luz y el teléfono. Sin nada sobrenatural: tiene que recuperar los tres fusibles (2ºA, 4ºD y 5ºC) sin fiarse de unos vecinos que fingen ayudar, esconderse de Rosario en su propia casa y, cuando vuelve la luz, bajar al sótano a sacar una foto de la reunión como prueba antes de huir por el portal. Dura unos 25-30 minutos.
 
 ## Cómo jugar
 

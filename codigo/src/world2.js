@@ -223,7 +223,11 @@ function buildBasement(FN) {
   wall('x', BZM, BX0, BX1, y, [], M.brick, { h: 2.75 });
   wall('z', -7.625, -4.15, BZM, y, [], M.brick, { h: 2.75 });
   for (const x of [-5.2, -2.9]) wall('z', x, BZ0, BZM, y, [], M.brick, { h: 2.75 });
-  for (const x of [-7.85, -5.4, -2.95]) wall('z', x, BZM, BZ1, y, [], M.brick, { h: 2.75 });
+  wall('z', -7.85, BZM, BZ1, y, [], M.brick, { h: 2.75 });
+  // tabique de listones (trasteros de madera): desde el trastero del 6ºB se ve la sala de la comunidad
+  for (let z = BZM + 0.03; z < BZ1 - 0.05; z += 0.19) box(M.woodDark || M.door, -5.45, -5.35, y, y + 2.75, z, z + 0.08);
+  box(M.woodDark || M.door, -5.47, -5.33, y + 2.6, y + 2.75, BZM, BZ1); box(M.woodDark || M.door, -5.47, -5.33, y, y + 0.12, BZM, BZ1);
+  collider(-5.47, -5.33, y, y + 2.75, BZM, BZ1);   // tapa la vista a Rosario (si no, intentaría atravesarlo)
   // suelos de los trasteros abiertos y nodos
   const cn = {};
   const corr = (x, z, tag) => node(x, y, z, -1, tag || 'c');
@@ -240,7 +244,7 @@ function buildBasement(FN) {
   // ---- puertas de los trasteros ----
   const cellLines = ['Candado. Huele a humedad.', 'Cerrado con candado y una cadena.', 'Candado. Detrás se oye gotear algo.', 'Un candado oxidado. No cede.', 'Candado. Alguien ha escrito con tiza: «NO».'];
   const cells = [['N2', 'x', BZ0 - 0.075, dn.N2, '1ºA', true, -1], ['N3', 'x', BZ0 - 0.075, dn.N3, '3ºC', false, -1], ['N4', 'x', BZ0 - 0.075, dn.N4, '2ºB', true, -1],
-    ['S1', 'x', BZ1 + 0.075, ds.S1, 'PORTERÍA', false, 1], ['S2', 'x', BZ1 + 0.075, ds.S2, '6ºB', true, 1], ['S3', 'x', BZ1 + 0.075, ds.S3, '5ºA', false, 1], ['S4', 'x', BZ1 + 0.075, ds.S4, '4ºA', true, 1]];
+    ['S1', 'x', BZ1 + 0.075, ds.S1, 'PORTERÍA', false, 1], ['S2', 'x', BZ1 + 0.075, ds.S2, '6ºB', true, 1], ['S3', 'x', BZ1 + 0.075, ds.S3, 'COMUNIDAD', false, 1], ['S4', 'x', BZ1 + 0.075, ds.S4, 'COMUNIDAD', true, 1]];
   XW.cellDoors = {};
   cells.forEach(([id, run, c, center, label, locked, dir], i) => {
     const mat = ps1Mat(slatDoorTex(label, 100 + i, id === 'S1' ? [70, 52, 40] : [96, 70, 44], dir < 0));
@@ -251,8 +255,10 @@ function buildBasement(FN) {
   // nodos de los trasteros abiertos
   const n3 = node(-4.05, y, -6.2, -1, 'room'); link(N[3], n3, XW.cellDoors.N3);
   const s1 = node(-9.075, y, 0.6, -1, 'room'); link(Sx[1], s1, XW.cellDoors.S1);
-  const s3 = node(-4.175, y, 0.3, -1, 'room'); link(Sx[3], s3, XW.cellDoors.S3);
-  XW.bsZone.push(n3, s1, s3);
+  const s3 = node(-4.175, y, 1.2, -1, 'room'); link(Sx[3], s3, XW.cellDoors.S3); XW.s3Node = s3;
+  const s3b = node(-1.6, y, -0.5, -1, 'room'); link(s3, s3b); XW.s3bNode = s3b;
+  const s2 = node(-6.625, y, 0.6, -1, 'room'); link(Sx[2], s2, XW.cellDoors.S2); XW.s2Node = s2;
+  XW.bsZone.push(n3, s1, s3, s3b, s2);
   // ---- trastero 3ºC (abierto): trastos y un armario viejo para esconderse ----
   wardrobe(-4.05, -3.5, y, '-z');
   for (const [x0, x1, a, b, z0, z1] of [[-5.1, -4.5, 0, 0.5, -8.3, -7.6], [-5.05, -4.6, 0.5, 0.85, -8.2, -7.7], [-3.6, -3.0, 0, 0.6, -6.0, -5.2], [-3.55, -3.1, 0.6, 0.9, -5.9, -5.4]]) solid(M.cardboard, x0, x1, y + a, y + b, z0, z1, { fit: [0, 0, 1, 1] });
@@ -260,14 +266,11 @@ function buildBasement(FN) {
   box(M.metal, -3.31, -3.29, y + 0.33, y + 0.36, -7.5, -6.6); box(M.metal, -3.31, -3.29, y + 0.33, y + 0.85, -6.95, -6.9); box(M.dark, -3.36, -3.24, y + 0.85, y + 0.88, -7.05, -6.8);
   collider(-3.4, -3.2, y, y + 0.9, -7.85, -6.25, { los: false });
   cyl(M.colcha, -4.9, y + 0.12, -5.0, 0.12, 1.4, 'z', 8);   // alfombra enrollada
-  // ---- trastero 5ºA (abierto): muebles tapados con sábanas y una cuna ----
-  for (const [x0, x1, hh, z0, z1] of [[-5.28, -4.8, 1.1, 1.1, 2.0], [-3.55, -3.05, 0.8, 1.3, 2.0], [-5.28, -4.75, 1.6, -2.9, -2.2]]) {   // con sitio para pasar (antes te quedabas atascado)
-    solid(M.sheet, x0, x1, y, y + hh, z0, z1); box(M.sheet, x0 - 0.04, x1 + 0.04, y, y + 0.3, z0 - 0.04, z1 + 0.04, { faces: '+x-x+z-z' });
-  }
-  const crib = ps1Mat(T.woodPlain, { tile: 0.5, color: 0xd8d0c0 });
-  box(crib, -3.9, -3.1, y + 0.3, y + 0.34, -2.8, -2.2); for (let i = 0; i < 9; i++) { const x = -3.9 + i * 0.1; box(crib, x, x + 0.02, y, y + 0.85, -2.82, -2.8); box(crib, x, x + 0.02, y, y + 0.85, -2.2, -2.18); }
-  collider(-3.92, -3.08, y, y + 0.85, -2.84, -2.16);
-  interact(new V3(-3.5, y + 0.8, -2.5), 1.4, () => 'Mirar la cuna', () => sub(pick(['Una cuna vieja. Dentro, una manta doblada... todavía caliente.', 'Hay una muesca en la madera por cada noche. Muchas.'])));
+  // ---- sala de la COMUNIDAD (antes trasteros 5ºA y 4ºA): sillas en círculo, una silla vacía en el centro, velas ----
+  buildMeetingRoom(y, BZM, BZ1);
+  // ---- trastero del 6ºB (de Pilar): las cajas de Lucía ----
+  for (const [x0, x1, hh, z0, z1] of [[-7.7, -7.1, 0.5, -2.95, -2.35], [-7.7, -7.2, 0.4, -2.3, -1.8], [-7.65, -7.2, 0.35, -2.92, -2.4]]) solid(M.cardboard, x0, x1, y + (hh === 0.35 ? 0.5 : 0), y + (hh === 0.35 ? 0.85 : hh), z0, z1, { fit: [0, 0, 1, 1] });
+  interact(new V3(-7.3, y + 0.6, -2.3), 1.4, () => 'Mirar las cajas', () => sub('Cajas de cartón. En todas pone lo mismo, a rotulador: «LUCÍA».', 3.2));
   // ---- trastero de la PORTERÍA (S1): estanterías, conservas, maniquí, vela y la llave de su casa ----
   const shelf = (x0, x1, z0, z1) => { for (const [a, b] of [[x0, x0 + 0.04], [x1 - 0.04, x1]]) for (const z of [z0, z1 - 0.04]) box(M.metal, a, b, y, y + 1.9, z, z + 0.04); for (const hh of [0.2, 0.75, 1.3, 1.85]) box(M.metal, x0, x1, y + hh, y + hh + 0.03, z0, z1); collider(x0, x1, y, y + 1.95, z0, z1); };
   shelf(-10.25, -9.8, -2.95, -0.6);
@@ -315,6 +318,36 @@ function buildBasement(FN) {
   const shovel = boxMesh(M.door, -0.015, 0.015, 0, 1.1, -0.015, 0.015); shovel.position.set(3.6, y, 1.4); shovel.rotation.x = -0.25; scene.add(shovel);
   // tuberías por el techo del pasillo
   cyl(M.metal, -5, yc - 0.12, -9.6, 0.06, 13.5, 'x'); cyl(M.metal, -5, yc - 0.25, -9.75, 0.035, 13.5, 'x'); cyl(M.metal, 0.6, yc - 0.12, -3, 0.06, 13, 'z');
+}
+
+/* ---------------- sala de la comunidad (la reunión del trece) ---------------- */
+function buildMeetingRoom(y, BZM, BZ1) {
+  const cx = -3.0, cz = (BZM + BZ1) / 2 - 0.1, R = 1.75;
+  XW.ritual = { cx, cz, y, R, flames: [], lights: [], spots: [] };
+  // suelo con una alfombra vieja y una mesa camilla al fondo con un mantel
+  box(M.colcha || M.sheet, cx - 1.3, cx + 1.3, y + 0.002, y + 0.006, cz - 1.3, cz + 1.3, { faces: '+y' });
+  // sillas en círculo, mirando al centro (algunas apartadas: la gente está de pie)
+  for (let i = 0; i < 9; i++) {
+    const a = i / 9 * Math.PI * 2 + 0.2, x = cx + Math.cos(a) * (R + 0.55), z = cz + Math.sin(a) * (R + 0.55);
+    const back = Math.abs(Math.cos(a)) > Math.abs(Math.sin(a)) ? (Math.cos(a) > 0 ? '+x' : '-x') : (Math.sin(a) > 0 ? '+z' : '-z');
+    if (x < -5.15 || x > -0.85 || z < BZM + 0.3 || z > BZ1 - 0.3) continue;
+    chair(x, z, y, back);
+  }
+  // la silla vacía en el centro, mirando al tabique de listones
+  chair(cx, cz, y, '+x');
+  interact(new V3(cx, y + 0.6, cz), 1.6, () => ST.phase < 2 ? 'Mirar la silla' : null, () => sub('Una silla sola en medio del círculo. En el asiento, una tarjeta escrita a mano: «Para el de fuera».', 3.6));
+  // velas en el suelo alrededor de la silla (encendidas solo durante la reunión)
+  for (let i = 0; i < 8; i++) {
+    const a = i / 8 * Math.PI * 2, x = cx + Math.cos(a) * 0.85, z = cz + Math.sin(a) * 0.85;
+    box(M.white, x - 0.025, x + 0.025, y, y + 0.16, z - 0.025, z + 0.025);
+    const fl = boxMesh(M.flame, -0.014, 0.014, 0, 0.045, -0.014, 0.014); fl.position.set(x, y + 0.16, z); fl.visible = false; scene.add(fl); XW.ritual.flames.push(fl);
+  }
+  for (const [lx, lz] of [[cx, cz], [cx + 1.2, cz - 1.2], [cx - 1.1, cz + 1.3]]) {
+    const L = addLight(lx, y + 0.7, lz, 0xffa858, 3.6, { i: 0.95, band: [y - 0.1, y + 2.8], group: 'misc', on: false, flick: 0.3 }); L.pri = 0.3; XW.ritual.lights.push(L);
+  }
+  // sitios del corro (de pie, mirando al centro); Rosario al fondo, de cara a los listones
+  XW.ritual.ros = new V3(-1.15, y, cz);
+  for (const k of [0.3, -0.3, 0.55, -0.55, 0.8, -0.8]) { const a = Math.PI * k; XW.ritual.spots.push(new V3(cx + Math.cos(a) * R, y, cz + Math.sin(a) * R)); }   // el lado de los listones queda libre
 }
 
 /* ---------------- casa de Rosario (Bajo B) ---------------- */

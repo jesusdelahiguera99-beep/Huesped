@@ -264,9 +264,10 @@ const GAME = {
   tryFrontDoor(d) {
     if (ST.phase === 0) { sub('NICO: Primero la pizza. El 6ºB.'); return true; }
     if (ST.phase >= 2) {
-      SFX.click(d.pos.clone(), 0.6); makeNoise(d.pos, 3.5);
-      sub('La cerradura zumba... pero no abre. Por fuera alguien ha echado una cadena con candado.', 3.5);
-      if (!ST.elevCalled) setTimeout(elevArrive, 1800);
+      if (!ST.photo) { SFX.click(d.pos.clone(), 0.5); sub('NICO: Ya abre... Pero sin pruebas no me va a creer nadie. Primero, la foto.', 3.4); return true; }
+      // con la foto: el portal abre y sales a la calle
+      d.locked = false; d.setOpen(true); SFX.buzzer(d.pos.clone(), 1.2); P.shake = 0.3;
+      if (!ST.ended) { ST.ended = true; setTimeout(endGame, 900); }
       return true;
     }
     if (ST.phase === 1) {
@@ -384,27 +385,30 @@ function powerOn() {
   ST.phase = 2; WORLD.power = 'on';
   SFX.powerOn(); flash(0xffffff, 0.5);
   if (SND.loops.amb) SND.loops.amb.hum.gain.setTargetAtTime(0.035, now(), 0.5);
-  sub('NICO: ¡Luz! El portal. ¡YA!', 3);
-  setObjective('¡SAL DEL EDIFICIO!');
+  sub('NICO: ¡Luz! El portal ya abrirá...', 3);
+  setTimeout(() => sub('NICO: ...Pero, ¿quién me va a creer? ¿Una portera y un bloque entero? Me tomarán por loco.'), 3600);
+  setTimeout(() => sub('Abajo, en el sótano, empiezan a tararear. Muchas voces a la vez. La misma copla.', 4), 8400);
+  setTimeout(() => { sub('NICO: Están todos abajo. Necesito una prueba. Una foto.'); setObjective('Baja al sótano y haz una foto de la reunión.'); }, 13000);
+  setObjective('La luz ha vuelto.');
   WORLD.tvOn = false; WORLD.tvLight.on = false; if (ST.tvLoop) ST.tvLoop.stop();
   for (const fl of WORLD.candles) fl.visible = false; WORLD.candleLight.on = false;
   const fd = WORLD.frontDoor;
   setTimeout(() => SFX.buzzer(fd.pos.clone(), 2.2), 1200);
-  // ella se aparta un rato: el portal no abre (cadena) y el ascensor baja solo
-  if (S.state !== 'dormant') { teleportFar(3); S.state = 'patrol'; S.path = []; S.cooldown = 25; }
-  ST.elevAuto = 0;
+  // todos bajan a la reunión
+  GAME.startRitual();
   checkpoint();
 }
 function endGame() {
   MODE = 'end'; UI.hud.classList.remove('on'); UI.prompt.innerHTML = '';
   if (isLocked()) { ST.ignoreUnlock = true; document.exitPointerLock(); }
   const mins = Math.floor(ST.playT / 60), secs = Math.floor(ST.playT % 60);
-  UI.endTxt.innerHTML = `<p>Nico bajó los siete pisos del edificio de al lado a oscuras y salió a la calle a las ${String(1 + Math.floor((13 + mins) / 60)).padStart(2, '0')}:${String((13 + mins) % 60).padStart(2, '0')}. Llamó al 091 desde la cabina de la esquina.</p>
+  UI.endTxt.innerHTML = `<p>Nico salió por el portal a las ${String(1 + Math.floor((13 + mins) / 60)).padStart(2, '0')}:${String((13 + mins) % 60).padStart(2, '0')} y no paró de correr hasta la cabina de la esquina. Llamó al 091 con la cámara apretada en la mano.</p>
   <p>Cuando llegaron los coches patrulla, el Bloque 13 tenía todas las luces encendidas. Rosario abrió el portal en bata, con el llavero en la mano. «Aquí no ha pasado nada, agentes. El chico estará confundido.»</p>
+  <p>Nico les enseñó la cámara. Quedaban dos fotos sin hacer. La otra, la del sótano, tardaría una semana en revelarse.</p>
   <p>En cada ventana había un vecino mirando. En la del sexto B, nadie.</p>
   <p>A la mañana siguiente, en la pizzería, el pedido seguía clavado en el tablón: «Bloque 13, 6ºB. Que lo suba el chico nuevo».</p>
   <p style="color:#8a8378;font-size:20px">Tiempo: ${mins} min ${secs} s · Veces atrapado: ${ST.deaths} · Persecuciones: ${ST.chases}</p>
-  <p style="color:#a3121b">Capítulo 2: LA REUNIÓN DEL TRECE</p>`;
+  <p style="color:#a3121b">Capítulo 2: EL REVELADO</p>`;
   UI.end.classList.add('on'); UI.fade.style.opacity = 0;
   setTension(0, false); setRiser(0, true); POST.tunnel.value = 0; POST.glitch.value = 0; if (S.voice) S.voice.setMode('off');
 }
