@@ -598,6 +598,11 @@ NOTES['panel'] = `<p><b>AVISO DE LA PORTERÍA</b></p><p>Esta noche no hace falta
    Resolución de pantalla normal; las texturas se reducen (promediando, sin ruido) a 128 px las que se repiten
    (suelos, paredes...) y a 256 px las que llevan letras o dibujos (carteles, calendarios). */
 const FTF_TEX = 128, FTF_DECAL = 256;
+// las caras de los personajes necesitan más resolución: su textura lleva el cuerpo entero y a 256 px la cara se queda en un borrón
+function ftfKeep(obj, lim = 512) {
+  if (!obj) return;
+  obj.traverse(o => { if (!o.material) return; for (const m of [].concat(o.material)) for (const t of [m.uniforms && m.uniforms.map && m.uniforms.map.value, m.map]) if (t && t.isTexture) { if (!t.userData) t.userData = {}; t.userData.ftfLim = lim; } });
+}
 function applyFtfStyle() {
   const seen = new Set();
   const doTex = (t) => {
@@ -605,7 +610,7 @@ function applyFtfStyle() {
     if (!t.userData) t.userData = {};
     if (t.userData.ftf) return;
     const im = t.image; if (!im) return; const w = im.width || 0, h = im.height || 0; if (!w || !h) return;
-    const lim = t.wrapS === THREE.RepeatWrapping ? FTF_TEX : FTF_DECAL;
+    const lim = t.userData.ftfLim || (t.wrapS === THREE.RepeatWrapping ? FTF_TEX : FTF_DECAL);
     t.userData.ftf = true;
     t.magFilter = THREE.NearestFilter; t.minFilter = THREE.NearestFilter; t.generateMipmaps = false; t.anisotropy = 1;
     if (Math.max(w, h) <= lim) { t.needsUpdate = true; return; }
@@ -626,7 +631,7 @@ async function init() {
   buildPizzeria();
   const tris = flushBatches(scene);
   buildPortera(); buildViewmodel(); initNPCs();
-  setGfx('ps2'); applyFtfStyle();
+  setGfx('ps2'); ftfKeep(S.g); applyFtfStyle();
   ROOMDOORS['6B'].verbFn = () => ST.knocked ? 'Abrir' : 'Llamar a la puerta';
   window.__b13 = { P, S, ST, GAME, WORLD, NODES, DOORS, INTER, setMode: (m) => { MODE = m; }, tris, blackout, powerOn, setPorteraPos, porteraActivate, startChase, updateStory };
   requestAnimationFrame(loop);

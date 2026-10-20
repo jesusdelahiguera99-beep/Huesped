@@ -101,6 +101,7 @@ async function initNPCs() {
       NPC[key] = { key, def, g, body, door: def.door ? ROOMDOORS[def.door] : null, home: new V3(def.home[0], def.home[1], def.home[2]), t: 0, anim: null };
     } catch (e) { console.warn('vecino', key, e); }
   }
+  if (typeof ftfKeep === 'function') for (const k in NPC) ftfKeep(NPC[k].g);
   if (typeof applyFtfStyle === 'function') applyFtfStyle();   // los vecinos también, con el mismo estilo
   // 1ºA: la puerta se llama, no se abre
   const d1 = ROOMDOORS['1A'], man = NPC.manolo;
