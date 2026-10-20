@@ -188,13 +188,19 @@ Object.assign(GAME, {
     flash(0xffffff, 1.0); P.shake = 0.25;
     if (!XW.flashL) { XW.flashL = addLight(0, -50, 0, 0xffffff, 9, { i: 2.5, group: 'misc', on: false }); XW.flashL.pri = 0.001; }
     XW.flashL.pos.copy(camera.position); XW.flashL.on = true; setTimeout(() => { XW.flashL.on = false; }, 160);
-    // silencio de golpe: se callan todos y se giran hacia ti
+    // se callan de golpe; un instante después se giran TODOS a la vez hacia ti, con un golpe de sonido... y silencio
     for (const v of ST.chorus || []) v.setMode('off');
-    ST.turnT = 0; ST.fearHold = 30; clearTimeout(ST.typeTO); UI.subs.innerHTML = '';
-    setTimeout(() => SFX.sting(0.8), 650);
-    setTimeout(() => { if (MODE === 'play') sub('NICO: ...Mierda.', 2); }, 900);
-    setTimeout(() => { if (MODE === 'play') sub('ROSARIO: (sin levantar la voz) ...Hijo. Baja esa cámara.', 2.6, { pos: S.pos.clone().add(new V3(0, 1.5, 0)) }); }, 1900);
-    setTimeout(() => { if (MODE === 'play') { sub('ROSARIO: ¡Que no salga del edificio!', 2.4, { pos: S.pos.clone().add(new V3(0, 1.5, 0)) }); GAME.ritualChase(false); } }, 3700);
+    ST.fearHold = 0; clearTimeout(ST.typeTO); UI.subs.innerHTML = '';
+    setTimeout(() => {
+      for (const o of ST.ritNPC || []) { const p = o.g.position; o.g.rotation.y = Math.atan2(P.pos.x - p.x, P.pos.z - p.z); }
+      S.yaw = Math.atan2(P.pos.x - S.pos.x, P.pos.z - S.pos.z); S.g.rotation.y = S.yaw;
+      SFX.stinger(1.0); SFX.thump(null, 1, 42); P.shake = 0.9; flash(0x000000, 0.35);
+      ST.silenceT = 2.6; setRiser(0, true);   // después del golpe, silencio total (sin coro, sin drone, sin latidos)
+    }, 380);
+    setTimeout(() => { ST.fearHold = 30; }, 2600);
+    setTimeout(() => { if (MODE === 'play') sub('NICO: (casi sin voz) ...Mierda.', 2); }, 2300);
+    setTimeout(() => { if (MODE === 'play') sub('ROSARIO: (sin levantar la voz) ...Hijo. Baja esa cámara.', 2.6, { pos: S.pos.clone().add(new V3(0, 1.5, 0)) }); }, 3500);
+    setTimeout(() => { if (MODE === 'play') { sub('ROSARIO: ¡Que no salga del edificio!', 2.4, { pos: S.pos.clone().add(new V3(0, 1.5, 0)) }); GAME.ritualChase(false); } }, 5600);
   },
   ritualChase(again) {
     ST.escape = true;
@@ -225,15 +231,10 @@ function updateRitual(dt, pf) {
       if (who === 'TODOS') for (const v of ST.chorus || []) { v.hum.gain.setTargetAtTime(0.05, now(), 0.1); setTimeout(() => v.mode === 'hum' && v.hum.gain.setTargetAtTime(0.32, now(), 0.3), 1800); }
     }
   }
-  // tras el flash: se giran todos hacia ti, cada uno a su tiempo
-  if (ST.photo && ST.turnT !== undefined) {
-    ST.turnT += dt;
-    for (const o of ST.ritNPC || []) {
-      if (ST.turnT < o.delay) continue;
-      const p = o.g.position, yT = Math.atan2(P.pos.x - p.x, P.pos.z - p.z);
-      o.g.rotation.y = angLerp(o.g.rotation.y, yT, Math.min(1, dt * 7));
-    }
-    if (S.state === 'cameo') { S.yaw = angLerp(S.yaw, Math.atan2(P.pos.x - S.pos.x, P.pos.z - S.pos.z), dt * 4); }
+  // tras el flash: siguen mirándote mientras te mueves
+  if (ST.photo && ST.ritNPC && S.state !== 'kill') {
+    for (const o of ST.ritNPC) { const p = o.g.position; o.g.rotation.y = angLerp(o.g.rotation.y, Math.atan2(P.pos.x - p.x, P.pos.z - p.z), Math.min(1, dt * 3)); }
+    if (S.state === 'cameo') S.yaw = angLerp(S.yaw, Math.atan2(P.pos.x - S.pos.x, P.pos.z - S.pos.z), dt * 3);
   }
 }
 

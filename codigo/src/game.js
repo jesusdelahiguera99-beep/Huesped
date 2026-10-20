@@ -520,6 +520,7 @@ function updateAudio(dt) {
     if (P.hidden && S.state !== 'chase') target *= 0.8;
   }
   if (ST.fearHold > 0) { ST.fearHold -= dt; if (MODE === 'play') target = Math.max(target, 0.78); }
+  if (ST.silenceT > 0) { ST.silenceT -= dt; target = 0; ST.fear = 0; }
   // en cuanto dejas la pizza, el edificio ya no está tranquilo
   if (MODE === 'play' && ST.pizzaLeft && ST.phase < 2) target = Math.max(target, ST.phase === 0 ? 0.32 : 0.22);
   ST.fear += (target - ST.fear) * Math.min(1, dt * (target > ST.fear ? 2.5 : 0.6));
@@ -540,7 +541,7 @@ function updateAudio(dt) {
     POST.glitch.value = 0;
   }
   const hbFear = Math.max(ST.fear, (ST.near || 0) * 1.1);
-  if (hbFear > 0.42 && MODE === 'play') { ST.hbT -= dt; if (ST.hbT <= 0) { ST.hbT = lerp(1.0, 0.3, clamp((hbFear - 0.42) / 0.68, 0, 1)); SFX.heartbeat(0.25 + Math.min(1, hbFear) * 0.55); } }
+  if (hbFear > 0.42 && MODE === 'play' && !(ST.silenceT > 0)) { ST.hbT -= dt; if (ST.hbT <= 0) { ST.hbT = lerp(1.0, 0.3, clamp((hbFear - 0.42) / 0.68, 0, 1)); SFX.heartbeat(0.25 + Math.min(1, hbFear) * 0.55); } }
 }
 
 /* ---------------- interfaz ---------------- */
