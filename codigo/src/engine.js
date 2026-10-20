@@ -333,7 +333,7 @@ const PS1_FRAG = `
 #define NL ${NL}
 #include <packing>
 uniform sampler2D flShadow; uniform mat4 flShadowMat; uniform float flShadowOn; uniform float flShadowTexel;
-uniform sampler2D map; uniform vec3 color; uniform vec3 emissive; uniform float uAffine; uniform float selfLit; uniform float fogK;
+uniform sampler2D map; uniform vec3 color; uniform vec3 emissive; uniform float uAffine; uniform float selfLit; uniform float fogK; uniform float wrapL; uniform float flK;
 uniform vec3 ambient; uniform vec3 fogColor; uniform float fogNear; uniform float fogFar;
 uniform vec3 flPos; uniform vec3 flDir; uniform float flOn; uniform float flCos1; uniform float flCos2; uniform float flRange; uniform vec3 flColor;
 uniform vec3 lPos[NL]; uniform vec3 lCol[NL]; uniform float lRange[NL]; uniform vec2 lBand[NL];
@@ -352,7 +352,7 @@ void main(){
   float ring = 1.0 + 0.25 * smoothstep(flCos1 + 0.02, flCos1 + 0.045, sd) - 0.18 * smoothstep(0.985, 0.995, sd);
   float att = clamp(1.0 - d / flRange, 0.0, 1.0); att *= att;
   float nd = dot(n, ld);
-  float ndl = max(nd, 0.0) * 0.82 + 0.18 * step(0.0, nd);
+  float ndl = mix(max(nd, 0.0) * 0.82 + 0.18 * step(0.0, nd), clamp(nd * 0.5 + 0.5, 0.0, 1.0) * 0.9 + 0.1, wrapL);   // personajes: luz envolvente, sin bordes negros
   // sombra de la linterna (mapa de profundidad desde la propia linterna, 9 muestras)
   float sh = 1.0;
   if (flShadowOn > 0.5 && cone * att > 0.001) {
@@ -370,12 +370,13 @@ void main(){
       }
     }
   }
-  light += flColor * (flOn * cone * att * ndl * ring * 2.2 * sh);
+  light += flColor * (flOn * cone * att * ndl * ring * 2.2 * sh * flK);
   for (int i = 0; i < NL; i++) {
     vec3 pl = lPos[i] - vWorld; float pd = length(pl);
     float a = clamp(1.0 - pd / lRange[i], 0.0, 1.0); a *= a;
     a *= step(lBand[i].x, vWorld.y) * step(vWorld.y, lBand[i].y);
-    light += lCol[i] * a * max(dot(n, pl / max(pd, 0.001)), 0.0);
+    float pnd = dot(n, pl / max(pd, 0.001));
+    light += lCol[i] * a * mix(max(pnd, 0.0), clamp(pnd * 0.5 + 0.5, 0.0, 1.0), wrapL);
   }
   vec3 col = base * light + base * emissive;
   float f = smoothstep(fogNear, fogFar, vDepth) * fogK;
@@ -391,6 +392,7 @@ function ps1Mat(map, opts = {}) {
       emissive: { value: new THREE.Color(opts.emissive !== undefined ? opts.emissive : 0x000000) },
       selfLit: { value: opts.selfLit || 0 },
       fogK: { value: opts.fogK !== undefined ? opts.fogK : 1 },
+      wrapL: { value: opts.wrapL || 0 }, flK: { value: opts.flK !== undefined ? opts.flK : 1 },
     }, U),
     vertexShader: PS1_VERT, fragmentShader: PS1_FRAG,
     side: opts.side !== undefined ? opts.side : THREE.FrontSide,

@@ -603,6 +603,11 @@ function ftfKeep(obj, lim = 512) {
   if (!obj) return;
   obj.traverse(o => { if (!o.material) return; for (const m of [].concat(o.material)) for (const t of [m.uniforms && m.uniforms.map && m.uniforms.map.value, m.map]) if (t && t.isTexture) { if (!t.userData) t.userData = {}; t.userData.ftfLim = lim; } });
 }
+// luz de personaje: envolvente (sin la mitad de la cara negra) y la linterna algo más suave para que la ropa clara no se queme
+function charLight(obj, wrap = 0.6, fk = 0.72) {
+  if (!obj) return;
+  obj.traverse(o => { if (!o.material) return; for (const m of [].concat(o.material)) if (m.uniforms && m.uniforms.wrapL) { m.uniforms.wrapL.value = wrap; m.uniforms.flK.value = fk; } });
+}
 function applyFtfStyle() {
   const seen = new Set();
   const doTex = (t) => {
@@ -631,7 +636,7 @@ async function init() {
   buildPizzeria();
   const tris = flushBatches(scene);
   buildPortera(); buildViewmodel(); initNPCs();
-  setGfx('ps2'); ftfKeep(S.g); applyFtfStyle();
+  setGfx('ps2'); ftfKeep(S.g); charLight(S.g, 0.45, 0.85); applyFtfStyle();
   ROOMDOORS['6B'].verbFn = () => ST.knocked ? 'Abrir' : 'Llamar a la puerta';
   window.__b13 = { P, S, ST, GAME, WORLD, NODES, DOORS, INTER, setMode: (m) => { MODE = m; }, tris, blackout, powerOn, setPorteraPos, porteraActivate, startChase, updateStory };
   requestAnimationFrame(loop);
