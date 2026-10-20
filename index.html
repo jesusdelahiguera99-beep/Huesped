@@ -5951,7 +5951,7 @@ function buildBuilding() {
   const DX = { A: -8.5, B: -1.5, C: -8.5, D: -1.5 };
   for (let f = 0; f <= TOP; f++) {
     const y = f * H, band = [y - 0.05, y + 2.95];
-    floorRect(-12, 4, -4, -2, y, 'stone');
+    floorRect(-12.15, 4, -4.15, -1.85, y, 'stone');   // igual que la losa: antes quedaba una rendija de 15 cm por la que se caía al sótano
     slab(-12.15, 4, -4.15, -1.85, y);
     if (f === TOP) slab(-12.15, 4, -4.15, -1.85, y + H);
     // pared norte (A, B, ascensor)
