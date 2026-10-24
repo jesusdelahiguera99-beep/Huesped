@@ -74,6 +74,30 @@ function npcPose(gl, t, headUp) {
   });
   out.updateMatrixWorld(true); return out;
 }
+// cambia la forma de la cabeza (mismo modelo, otra cara): ancho, mandíbula, nariz, altura del cráneo y cuello
+function npcMorphHead(group, M) {
+  let top = 0, zf = -1e9;
+  for (const m of group.children) { const p = m.geometry.attributes.position; for (let i = 0; i < p.count; i++) top = Math.max(top, p.getY(i)); }
+  const chin = top * 0.872, nose = top * 0.928, neck0 = top * 0.83;
+  for (const m of group.children) { const p = m.geometry.attributes.position; for (let i = 0; i < p.count; i++) { const y = p.getY(i); if (y > nose - 0.03 && y < nose + 0.03 && Math.abs(p.getX(i)) < 0.03) zf = Math.max(zf, p.getZ(i)); } }
+  const sm = (a, b, x) => { const t = clamp((x - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };
+  for (const m of group.children) {
+    const p = m.geometry.attributes.position;
+    for (let i = 0; i < p.count; i++) {
+      let x = p.getX(i), y = p.getY(i), z = p.getZ(i);
+      const hw = sm(chin - 0.04, chin + 0.01, y);                       // 0 en el cuello, 1 en la cabeza
+      const nw = sm(neck0 - 0.05, neck0, y) * (1 - sm(chin - 0.02, chin + 0.02, y));   // cuello
+      const jw = hw * (1 - sm(chin + 0.02, nose, y));                  // mandíbula (de la barbilla a la nariz)
+      const sx = 1 + (M.w - 1) * hw + (M.jaw - 1) * jw + (M.neck - 1) * nw, sz = 1 + (M.d - 1) * hw + (M.neck - 1) * nw * 0.8;
+      x *= sx; z *= sz;
+      if (hw > 0) y = chin + (y - chin) * (1 + (M.hy - 1) * hw);       // cráneo más alto o más bajo
+      if (M.nose && Math.abs(x) < 0.03 && Math.abs(p.getY(i) - nose) < 0.028 && z > zf - 0.04) z += M.nose * (1 - Math.abs(x) / 0.03) * (1 - Math.abs(p.getY(i) - nose) / 0.028);
+      if (M.chin) { const cw = hw * (1 - sm(chin, chin + 0.04, p.getY(i))); y -= M.chin * cw; z += M.chin * 0.5 * cw * (z > 0 ? 1 : 0); }
+      p.setXYZ(i, x, y, z);
+    }
+    p.needsUpdate = true; m.geometry.computeVertexNormals(); m.geometry.computeBoundingBox(); m.geometry.computeBoundingSphere();
+  }
+}
 // calcula hombro y mano de un modelo en pose de "A" para bajarle los brazos
 function npcAutoArms(group, tpose) {
   let top = 0, hx = 0, hy = 0;
@@ -97,6 +121,8 @@ async function initNPCs() {
       const body = npcBake(src, def.h || (key === 'manolo' ? 1.74 : 1.76));
       if (def.arms === 'auto' || def.arms === 'autoT') def.arms = npcAutoArms(body, def.arms === 'autoT');
       if (def.arms) npcLowerArms(body, def.arms);
+      if (def.head) npcMorphHead(body, def.head);
+      if (def.wide) body.scale.set(def.wide, 1, def.wide * 1.04);   // más ancho: otra complexión con el mismo cuerpo
       const g = new THREE.Group(); g.add(body); g.position.set(def.home[0], def.home[1], def.home[2]); g.rotation.y = def.yaw; g.visible = false; scene.add(g);
       NPC[key] = { key, def, g, body, door: def.door ? ROOMDOORS[def.door] : null, home: new V3(def.home[0], def.home[1], def.home[2]), t: 0, anim: null };
     } catch (e) { console.warn('vecino', key, e); }

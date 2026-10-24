@@ -58,7 +58,24 @@ function buildPortera() {
     const lean = new THREE.Group(); lean.add(holder); g.add(lean);
     root.visible = false;
     S.model = lean; S.headH = 1.70 * 0.92;
-    if (gl.animations && gl.animations.length) {
+    const clipN = n => (gl.animations || []).find(a => a.name === n);
+    if (clipN('walk') && clipN('idle')) {
+      // Mixamo: andar y respirar de pie, mezclados según la velocidad (brazos libres, paso natural)
+      S.mixer = new THREE.AnimationMixer(model);
+      S.walk = S.mixer.clipAction(clipN('walk')); S.idle = S.mixer.clipAction(clipN('idle'));
+      S.walk.play(); S.idle.play(); S.walk.setEffectiveWeight(0); S.idle.setEffectiveWeight(1); S.wW = 0;
+      S.mixer.update(0);
+      // el esqueleto de Mixamo reposa en otro eje: medir la altura ya en la pose de pie
+      holder.scale.setScalar(1); model.position.set(0, 0, 0); g.updateMatrixWorld(true);
+      const bb2 = new THREE.Box3(), gp = g.getWorldPosition(new V3());
+      sk.skeleton.bones.forEach(b => bb2.expandByPoint(b.getWorldPosition(new V3()).sub(gp)));
+      const s2 = bb2.getSize(new V3()), c2 = bb2.getCenter(new V3()), k2 = 1.70 / Math.max(s2.y, 1e-3);
+      model.position.set(-c2.x, -bb2.min.y, -c2.z); holder.scale.setScalar(k2);
+      S.armRest = null;
+      const alias = { Head: 'Head', neck: 'Neck', Spine02: 'Spine2', Spine01: 'Spine1', LeftArm: 'LeftArm', RightArm: 'RightArm' };
+      S.bones = {}; model.traverse(o => { if (o.isBone) for (const k in alias) if (o.name === alias[k]) S.bones[k] = o; });
+      S.lurch = 1; S.lurchT = 0; S.twT = 1; S.tw = 0; S.twK = 0;
+    } else if (gl.animations && gl.animations.length) {
       S.mixer = new THREE.AnimationMixer(model);
       S.walk = S.mixer.clipAction(gl.animations[0]); S.walk.play();
       // pose de reposo: el instante del paso en que los pies están más juntos
@@ -124,7 +141,22 @@ function animPortera(dt) {
     S.model.rotation.x = lerp(S.model.rotation.x, chase ? 0.06 : 0, Math.min(1, dt * 4));
     S.model.rotation.z = 0;
     if (S.mixer) {
-      if (sp > 0.05) {
+      if (S.idle) {
+        // mezcla andar / de pie; el paso va al ritmo real del desplazamiento
+        S.wW += ((sp > 0.05 ? 1 : 0) - S.wW) * Math.min(1, dt * 7);
+        S.walk.setEffectiveWeight(S.wW); S.idle.setEffectiveWeight(1 - S.wW);
+        S.walk.timeScale = sp > 0.05 ? clamp(sp / 1.2, 0.55, 1.7) : 1;
+        S.mixer.update(kill ? 0 : dt);
+        // brazos un poco más pegados al cuerpo (el rig los deja algo abiertos)
+        if (!kill && S.bones.LeftArm && S.bones.RightArm) {
+          const fw = new V3(Math.sin(S.yaw), 0, Math.cos(S.yaw)), q = new THREE.Quaternion(), pw = new THREE.Quaternion();
+          for (const [b, a] of [[S.bones.LeftArm, -0.2], [S.bones.RightArm, 0.2]]) {
+            b.parent.getWorldQuaternion(pw); const bw = pw.clone().multiply(b.quaternion);
+            bw.premultiply(q.setFromAxisAngle(fw, a)); b.quaternion.copy(pw.invert().multiply(bw));
+          }
+        }
+      }
+      else if (sp > 0.05) {
         // paso normal de señora mayor; persiguiendo, más rápido
         S.mixer.update(dt * Math.min(1.6, (sp / 1.15) * (chase ? 1 : 0.85)));
       }
