@@ -20,7 +20,7 @@ const NPC_DEFS = {
   ernesto: { door: '5B', home: [-1.3, 5 * H, -4.72], yaw: 0, h: 1.8, arms: 'autoT', who: 'VECINO', knock: 1,
     voice: { f: 125, v: 28, vol: 0.2, type: 'sawtooth', dur: 0.045, muffle: 1500 } },
   // rellano del 2º: un vecino mayor que te espera a oscuras al subir y te sonsaca
-  ramiro: { door: null, home: [3.25, 2 * H, -3.05], yaw: Math.PI / 2, h: 1.71, arms: 'autoT', who: 'VECINO', stay: true,
+  ramiro: { door: null, home: [3.25, 2 * H, -3.05], yaw: Math.PI / 2, h: 1.71, arms: 'autoT', skel: true, who: 'VECINO', stay: true,
     voice: { f: 118, v: 22, vol: 0.2, type: 'sawtooth', dur: 0.05, muffle: 1300 } },
 };
 
@@ -107,6 +107,48 @@ function npcAutoArms(group, tpose) {
   if (tpose) return { sh: [sx + 0.03, sy], hand: [hx, hy], ang: Math.max(0, Math.atan2(hx - sx, sy - hy) - 0.12), torso: sx + 0.02 };
   return { sh: [sx, sy], hand: [hx, hy], ang: Math.max(0, Math.atan2(hx - sx, sy - hy) - 0.06), torso: sx + 0.015 };
 }
+/* ---------------- vecinos con esqueleto (animaciones de Mixamo) ---------------- */
+const npcBoneKey = n => n.replace(/^mixamorig:?/, '').replace(/_\d+$/, '');
+function npcClip(name, bones) {
+  const a = NPC_ANIM[name], tracks = [];
+  const hip = a.tracks.find(t => t[0] === 'Hips' && t[1] === 'position');
+  const k = hip && bones.Hips ? bones.Hips.position.y / hip[2][1] : 1;   // misma altura de cadera que el modelo
+  for (const [b, prop, v] of a.tracks) {
+    const bn = bones[b]; if (!bn) continue;
+    const st = prop === 'quaternion' ? 4 : 3, cnt = v.length / st, times = [];
+    for (let i = 0; i < cnt; i++) times.push(i / a.fps);
+    const vals = prop === 'position' ? v.map(x => x * k) : v;
+    tracks.push(new (prop === 'quaternion' ? THREE.QuaternionKeyframeTrack : THREE.VectorKeyframeTrack)(bn.name + '.' + prop, times, vals));
+  }
+  return new THREE.AnimationClip(name, a.dur, tracks);
+}
+function npcSkel(key, def, gl) {
+  const model = gl.scene; convertModel(model);
+  const bones = {}; model.traverse(o => { if (o.isBone) bones[npcBoneKey(o.name)] = o; });
+  const body = new THREE.Group(); body.add(model);
+  const g = new THREE.Group(); g.add(body); g.position.set(def.home[0], def.home[1], def.home[2]); g.rotation.y = def.yaw; g.visible = false; scene.add(g);
+  const mixer = new THREE.AnimationMixer(model);
+  const idle = mixer.clipAction(npcClip(def.idle || 'idle', bones)), walk = mixer.clipAction(npcClip(def.walk || 'walk', bones));
+  idle.play(); walk.play(); walk.setEffectiveWeight(0); idle.time = Math.random() * 3; mixer.update(0);
+  // tamaño: de pie, por los huesos
+  g.updateMatrixWorld(true); const gp = g.position.clone(), bb = new THREE.Box3();
+  model.traverse(o => { if (o.isBone) bb.expandByPoint(o.getWorldPosition(new V3()).sub(gp)); });
+  const sc = (def.h || 1.72) / Math.max(1e-3, bb.max.y - bb.min.y);
+  body.scale.setScalar(sc); body.position.y = -bb.min.y * sc + 0.01;
+  NPC[key] = { key, def, g, body, door: def.door ? ROOMDOORS[def.door] : null, home: new V3(def.home[0], def.home[1], def.home[2]), t: 0, anim: null,
+    skel: { mixer, idle, walk, w: 0, last: g.position.clone(), head: bones.Head } };
+}
+// avanza la animación: anda si se está moviendo, respira si está quieto
+function npcAnimTick(dt) {
+  for (const k in NPC) {
+    const n = NPC[k], s = n.skel; if (!s || !n.g.visible) continue;
+    const p = n.g.position, sp = Math.hypot(p.x - s.last.x, p.z - s.last.z) / Math.max(dt, 1e-3); s.last.copy(p);
+    s.w += ((sp > 0.25 ? 1 : 0) - s.w) * Math.min(1, dt * 6);
+    s.walk.setEffectiveWeight(s.w); s.idle.setEffectiveWeight(1 - s.w);
+    s.walk.timeScale = clamp(sp / 1.0, 0.6, 1.4);
+    s.mixer.update(dt);
+  }
+}
 let NPC_FILL = null;
 async function initNPCs() {
   if (typeof NPC_DATA === 'undefined' || !THREE.GLTFLoader) return;
@@ -115,6 +157,7 @@ async function initNPCs() {
     try {
       const def = NPC_DEFS[key];
       const gl = await new Promise((r, e) => new THREE.GLTFLoader().parse(b64ToBuf(NPC_DATA[key]), '', r, e));
+      if (def.skel && typeof NPC_ANIM !== 'undefined') { npcSkel(key, def, gl); continue; }
       let src = gl.scene;
       if (def.pose !== undefined) src = npcPose(gl, def.pose, def.headUp);
       convertModel(src);
@@ -348,9 +391,10 @@ function updateDialogue(dt) {
     n.g.position.lerpVectors(a.from, n.home, u * u); n.g.rotation.y = angLerp(n.g.rotation.y, n.def.yaw, dt * 4);
     if (u >= 1 && !a.closed && n.door) { a.closed = true; const d = n.door; d.setOpen(false); d.locked = true; d.lockedText = NPC_CLOSED[n.key] || 'No abre.'; d.onTry = null; if (n.key === 'pilar') d.verbFn = null; }
     if (a.t > 1.3) { if (NPC_FILL) NPC_FILL.on = false; if (n.def.stay) n.watch = true; else n.g.visible = false; n.anim = null; DLG.npc = null; MODE = 'play'; lockPointer(); return; }
-  } else if (n.g.visible) {
+  } else if (n.g.visible && !n.skel) {
     n.g.rotation.z = Math.sin(n.t * 1.1) * 0.012; n.body.position.y = Math.sin(n.t * 2.0) * 0.004;
   }
+  npcAnimTick(dt);
   // la cámara le mira a la cara
   if (n.g.visible) {
     const p = n.g.position, yT = Math.atan2(-(p.x - P.pos.x), -(p.z - P.pos.z));
@@ -380,6 +424,7 @@ function updateDialogue(dt) {
 
 /* ---------------- disparadores ---------------- */
 function npcStory(dt, pf) {
+  npcAnimTick(dt);
   // el vecino del 2º: al llegar a su rellano antes de la entrega
   const r = NPC.ramiro;
   if (r && !ST.npc_ramiro && ST.phase === 0 && !ST.knocked && MODE === 'play' && Math.abs(P.pos.y - 2 * H) < 0.35 && P.pos.x > 4.15 && P.pos.x < 8 && P.pos.z < -1.95 && P.pos.z > -4.1) npcAppear('ramiro');
