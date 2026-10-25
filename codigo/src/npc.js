@@ -132,9 +132,10 @@ function npcSkel(key, def, gl) {
   idle.play(); walk.play(); walk.setEffectiveWeight(0); idle.time = Math.random() * 3; mixer.update(0);
   // tamaño: de pie, por los huesos
   g.updateMatrixWorld(true); const gp = g.position.clone(), bb = new THREE.Box3();
-  model.traverse(o => { if (o.isBone) bb.expandByPoint(o.getWorldPosition(new V3()).sub(gp)); });
+  const v = new V3();   // la malla ya deformada (los huesos solos se quedan cortos: falta la cabeza y la suela)
+  model.traverse(o => { if (!o.isMesh) return; const p = o.geometry.attributes.position; for (let i = 0; i < p.count; i += 2) { v.fromBufferAttribute(p, i); if (o.isSkinnedMesh) o.boneTransform(i, v); v.applyMatrix4(o.matrixWorld); bb.expandByPoint(v.sub(gp)); } });
   const sc = (def.h || 1.72) / Math.max(1e-3, bb.max.y - bb.min.y);
-  body.scale.setScalar(sc); body.position.y = -bb.min.y * sc + 0.01;
+  body.scale.setScalar(sc); body.position.y = -bb.min.y * sc;
   NPC[key] = { key, def, g, body, door: def.door ? ROOMDOORS[def.door] : null, home: new V3(def.home[0], def.home[1], def.home[2]), t: 0, anim: null,
     skel: { mixer, idle, walk, w: 0, last: g.position.clone(), head: bones.Head } };
 }
