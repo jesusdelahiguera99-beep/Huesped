@@ -9078,7 +9078,7 @@ function npcAutoArms(group, tpose) {
   return { sh: [sx, sy], hand: [hx, hy], ang: Math.max(0, Math.atan2(hx - sx, sy - hy) - 0.06), torso: sx + 0.015 };
 }
 /* ---------------- vecinos con esqueleto (animaciones de Mixamo) ---------------- */
-const npcBoneKey = n => n.replace(/^mixamorig:?/, '').replace(/_\d+$/, '');
+const npcBoneKey = n => n.replace(/^mixamorig\d*:?/, '').replace(/_\d+$/, '');
 function npcClip(name, bones) {
   const a = NPC_ANIM[name], tracks = [];
   const hip = a.tracks.find(t => t[0] === 'Hips' && t[1] === 'position');
@@ -9094,7 +9094,14 @@ function npcClip(name, bones) {
 }
 function npcSkel(key, def, gl) {
   const model = gl.scene; convertModel(model);
-  const bones = {}; model.traverse(o => { if (o.isBone) bones[npcBoneKey(o.name)] = o; });
+  const bones = {}; model.traverse(o => { if (o.isBone) { const k = npcBoneKey(o.name); if (!bones[k]) bones[k] = o; } });   // el primero: el FBX repite huesos por dentro
+  // los FBX de Mixamo con varias mallas traen huesos repetidos: cada malla se ata al hueso «bueno» (el que anima el clip)
+  model.updateMatrixWorld(true);
+  const M1 = new THREE.Matrix4();
+  model.traverse(o => { if (!o.isSkinnedMesh) return; const sk = o.skeleton;
+    sk.bones.forEach((b, i) => { const c = bones[npcBoneKey(b.name)]; if (!c || c === b) return;
+      M1.copy(c.matrixWorld).invert().multiply(b.matrixWorld).multiply(sk.boneInverses[i]); sk.boneInverses[i].copy(M1); sk.bones[i] = c; });
+    sk.boneMatrices.fill(0); sk.update(); });
   const body = new THREE.Group(); body.add(model);
   const g = new THREE.Group(); g.add(body); g.position.set(def.home[0], def.home[1], def.home[2]); g.rotation.y = def.yaw; g.visible = false; scene.add(g);
   const mixer = new THREE.AnimationMixer(model);
@@ -9279,6 +9286,7 @@ $('dlg').addEventListener('click', (e) => { const op = e.target.closest('.op'); 
 /* ---------------- escenas ---------------- */
 function npcFace(n) { const p = n.g.position; n.g.rotation.y = Math.atan2(P.pos.x - p.x, P.pos.z - p.z); }
 function npcStart(n, opts) {
+  DLG.spot = null;
   MODE = 'dlg'; UI.prompt.innerHTML = ''; for (const k in KEYS) KEYS[k] = false;
   DLG.npc = n; DLG.tree = TREES[n.key]; DLG.node = null; DLG.wait = opts.wait; DLG.endT = 0; DLG.seen = null;
   n.g.visible = true; n.t = 0;
@@ -9302,8 +9310,16 @@ function npcKnock(key) {
 // la puerta se abre despacio y el vecino se asoma a hablar
 function npcDoorTalk(key, openDelay, wait) {
   const n = NPC[key], d = n.door; ST['npc_' + key] = true;
-  npcStart(n, { wait }); n.g.visible = false; n.anim = { kind: 'wait', t: 0 };
-  setTimeout(() => { d.locked = false; d.target = 1.45; d.open = true; d.col.on = false; playRec('doorOpen', d.pos.clone(), 0.6, 0.8); n.g.visible = true; n.g.position.copy(n.home); npcFace(n); }, openDelay * 1000);
+  npcStart(n, { wait });
+  // el jugador se coloca delante de la puerta (si llega en diagonal, el marco tapa al vecino)
+  const ins = Math.sign(n.home.z - d.pos.z) || -1; DLG.spot = new V3(d.pos.x, P.pos.y, d.pos.z - ins * 1.3); n.g.visible = false; n.anim = { kind: 'wait', t: 0 };
+  setTimeout(() => { d.locked = false; d.target = 1.45; d.open = true; d.col.on = false; playRec('doorOpen', d.pos.clone(), 0.6, 0.8); n.g.visible = true; n.g.position.copy(npcThreshold(n)); npcFace(n); }, openDelay * 1000);
+}
+// en el umbral, centrado en el hueco de la puerta: desde el pasillo, en diagonal, el marco lo tapaba si se quedaba dentro del piso
+function npcThreshold(n) {
+  const d = n.door; if (!d) return n.home.clone();
+  const ins = Math.sign(n.home.z - d.pos.z) || -1;
+  return new V3(d.pos.x, n.home.y, d.pos.z + ins * 0.08);
 }
 // rellano: está ahí, a oscuras, cuando subes. Da un paso hacia ti y empieza a preguntar.
 function npcAppear(key) {
@@ -9366,6 +9382,8 @@ function updateDialogue(dt) {
     n.g.rotation.z = Math.sin(n.t * 1.1) * 0.012; n.body.position.y = Math.sin(n.t * 2.0) * 0.004;
   }
   npcAnimTick(dt);
+  if (DLG.spot) { const k = Math.min(1, dt * 3.2); P.pos.x += (DLG.spot.x - P.pos.x) * k; P.pos.z += (DLG.spot.z - P.pos.z) * k; if (Math.hypot(DLG.spot.x - P.pos.x, DLG.spot.z - P.pos.z) < 0.02) DLG.spot = null; }
+  if (n.g.visible && (!a || a.kind === 'wait' || a.kind === 'hold')) { const q = n.g.position; n.g.rotation.y = angLerp(n.g.rotation.y, Math.atan2(P.pos.x - q.x, P.pos.z - q.z), Math.min(1, dt * 5)); }   // te sigue con la mirada
   // la cámara le mira a la cara
   if (n.g.visible) {
     const p = n.g.position, yT = Math.atan2(-(p.x - P.pos.x), -(p.z - P.pos.z));
