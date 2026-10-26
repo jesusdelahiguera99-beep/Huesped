@@ -150,34 +150,47 @@ function buildCar() {
   const prof = [[-2.2, 0.32], [-2.22, 0.78], [-1.95, 0.9], [-1.25, 0.94], [-0.98, 1.36], [0.5, 1.39], [1.05, 0.98], [2.02, 0.86], [2.22, 0.68], [2.2, 0.32]];
   const sh = new THREE.Shape(); prof.forEach(([x, y], i) => i ? sh.lineTo(x, y) : sh.moveTo(x, y)); sh.closePath();
   const geo = new THREE.ExtrudeGeometry(sh, { depth: W2 * 2, bevelEnabled: true, bevelThickness: 0.05, bevelSize: 0.04, bevelSegments: 2, curveSegments: 4 }); geo.translate(0, 0, -W2);
-  const Mbody = ps1Mat(T.white, { color: 0xeeeeea, emissive: 0x2a2a2a });
+  const paint = makeTex(128, 128, (c, w, h) => {   // blanco sucio: polvo, churretes, golpes y algún arañazo
+    c.fillStyle = '#cfcfc8'; c.fillRect(0, 0, w, h); noiseFill(c, w, h, 0, 14);
+    stain(c, w, h, 'rgba(90,80,60,.22)', 10, 26); stain(c, w, h, 'rgba(255,255,250,.12)', 4, 30);
+    for (let i = 0; i < 26; i++) { c.fillStyle = `rgba(70,62,50,${0.08 + RNG() * 0.12})`; const x = RNG() * w; c.fillRect(x, RNG() * h, 1, 6 + RNG() * 22); }
+    for (let i = 0; i < 6; i++) { c.strokeStyle = 'rgba(60,60,60,.35)'; c.beginPath(); const x = RNG() * w, y = RNG() * h; c.moveTo(x, y); c.lineTo(x + 8 + RNG() * 14, y + RNG() * 4 - 2); c.stroke(); }
+  });
+  const Mbody = ps1Mat(paint, { tile: 0.9, emissive: 0x161614 });
   g.add(new THREE.Mesh(geo, Mbody));
   // laterales pintados (con la misma silueta que la carrocería): banda azul, POLICÍA, puertas, cristales, pasos de rueda
-  const sideTex = (flip) => makeTex(256, 64, (c, w, h) => {
+  const sideTex = (flip) => makeTex(512, 128, (c, w, h) => {
     const U = (x) => (flip ? (2.25 - x) : (x + 2.25)) / 4.5 * w, V = (y) => h - (y - 0.3) / 1.12 * h;
-    c.fillStyle = '#eeeeea'; c.fillRect(0, 0, w, h);
+    c.fillStyle = '#d2d2cb'; c.fillRect(0, 0, w, h); noiseFill(c, w, h, 0, 12);
+    const rf = c.createLinearGradient(0, V(1.0), 0, V(0.8)); rf.addColorStop(0, 'rgba(255,255,255,.18)'); rf.addColorStop(1, 'rgba(255,255,255,0)'); c.fillStyle = rf; c.fillRect(0, V(1.0), w, V(0.8) - V(1.0));   // reflejo del cielo en la línea de cintura
     c.fillStyle = '#1f3c8c'; c.fillRect(0, V(0.74), w, V(0.6) - V(0.74));                               // banda
     c.fillStyle = '#121a26'; c.beginPath(); c.moveTo(U(-1.0), V(0.96)); c.lineTo(U(-0.82), V(1.31)); c.lineTo(U(0.47), V(1.33)); c.lineTo(U(0.95), V(0.99)); c.closePath(); c.fill();   // ventanillas
     c.fillStyle = 'rgba(150,170,200,.25)'; c.beginPath(); c.moveTo(U(-0.5), V(0.97)); c.lineTo(U(-0.3), V(1.3)); c.lineTo(U(-0.1), V(1.3)); c.lineTo(U(-0.3), V(0.97)); c.fill();
     c.fillStyle = '#e8e8e4'; c.fillRect(U(0.0) - 2, V(1.33), 4, V(0.96) - V(1.33));                     // pilar central
-    c.strokeStyle = 'rgba(40,40,40,.6)'; c.lineWidth = 1; c.beginPath(); for (const x of [-1.0, 0.02, 1.0]) { c.moveTo(U(x), V(0.95)); c.lineTo(U(x), V(0.42)); } c.stroke();   // puertas
+    c.strokeStyle = 'rgba(40,40,40,.6)'; c.lineWidth = 2; c.beginPath(); for (const x of [-1.0, 0.02, 1.0]) { c.moveTo(U(x), V(0.95)); c.lineTo(U(x), V(0.42)); } c.stroke();   // puertas
     c.fillStyle = '#0c0c0c'; for (const x of [-1.35, 1.35]) { c.beginPath(); c.arc(U(x), V(0.3), 0.37 / 4.5 * w, Math.PI, 0); c.fill(); }   // pasos de rueda
     c.fillStyle = '#2a2a2a'; for (const x of [-0.6, 0.4]) c.fillRect(U(x) - 3, V(0.83), 7, 2);       // manetas
-    c.fillStyle = '#f2f2ee'; c.font = 'bold 10px monospace'; c.textAlign = 'center'; c.fillText('POLICÍA', U(0.05), V(0.62));
-    noiseFill(c, w, h, 0, 8);
+    c.fillStyle = '#f2f2ee'; c.font = 'bold 20px monospace'; c.textAlign = 'center'; c.fillText('POLICÍA', U(0.05), V(0.625));
+    c.fillStyle = '#1a1a1a'; c.fillRect(0, V(0.53), w, 3);                                          // moldura de goma
+    const dg = c.createLinearGradient(0, V(0.62), 0, h); dg.addColorStop(0, 'rgba(80,66,46,0)'); dg.addColorStop(1, 'rgba(70,58,40,.75)'); c.fillStyle = dg; c.fillRect(0, V(0.62), w, h - V(0.62));   // barro de la calzada
+    for (const x of [-1.35, 1.35]) for (let i = 0; i < 40; i++) { c.fillStyle = `rgba(60,48,32,${0.2 + RNG() * 0.4})`; const dx = (flip ? 1 : -1) * (0.35 + RNG() * 0.5); c.fillRect(U(x + dx), V(0.32 + RNG() * 0.35), 1 + RNG() * 3, 1 + RNG() * 2); }   // salpicaduras detrás de las ruedas
+    for (let i = 0; i < 18; i++) { c.fillStyle = `rgba(80,70,55,${0.08 + RNG() * 0.15})`; c.fillRect(RNG() * w, V(0.95), 1, 4 + RNG() * 18); }   // churretes bajo las ventanillas
+    c.strokeStyle = 'rgba(40,40,40,.4)'; for (let i = 0; i < 4; i++) { c.beginPath(); const x = RNG() * w, y = V(0.45 + RNG() * 0.4); c.moveTo(x, y); c.lineTo(x + 6 + RNG() * 16, y + RNG() * 3); c.stroke(); }   // arañazos
+    noiseFill(c, w, h, 0, 10);
   }, false);
   for (const sz of [1, -1]) {
     const sg = new THREE.ShapeGeometry(sh), pos = sg.attributes.position, uv = sg.attributes.uv;
     for (let i = 0; i < pos.count; i++) { const x = pos.getX(i), y = pos.getY(i); uv.setXY(i, (sz > 0 ? x + 2.25 : 2.25 - x) / 4.5, (y - 0.3) / 1.12); }
     sg.translate(0, 0, sz * (W2 + 0.056));
-    g.add(new THREE.Mesh(sg, ps1Mat(sideTex(sz < 0), { emissive: 0x2a2a2a, side: THREE.DoubleSide })));
+    g.add(new THREE.Mesh(sg, ps1Mat(sideTex(sz < 0), { emissive: 0x161614, side: THREE.DoubleSide })));
   }
   // parabrisas y luneta (inclinados, siguiendo el perfil)
   const Mgl = ps1Mat(T.white, { color: 0x101722, emissive: 0x080c12 });
   const glass = (xa, ya, xb, yb) => { const L = Math.hypot(xb - xa, yb - ya), m = boxMesh(Mgl, -L / 2, L / 2, -0.005, 0.005, -W2 + 0.08, W2 - 0.08); m.position.set((xa + xb) / 2, (ya + yb) / 2 + 0.012, 0); m.rotation.z = Math.atan2(yb - ya, xb - xa); g.add(m); };
   glass(0.52, 1.37, 1.03, 0.99); glass(-1.23, 0.95, -0.98, 1.34);
   // rueda: neumático y tapacubos
-  const Mtire = ps1Mat(T.white, { color: 0x111111 }), Mhub = ps1Mat(T.white, { color: 0x8a8d90, emissive: 0x111111 });
+  const Mtire = ps1Mat(makeTex(32, 32, (c, w, h) => { c.fillStyle = '#1c1c1c'; c.fillRect(0, 0, w, h); for (let x = 0; x < w; x += 4) { c.fillStyle = '#121212'; c.fillRect(x, 0, 2, h); } noiseFill(c, w, h, 0, 12); }), { tile: 0.3 });
+  const Mhub = ps1Mat(makeTex(32, 32, (c, w, h) => { c.fillStyle = '#6d7074'; c.fillRect(0, 0, w, h); c.fillStyle = '#3a3c3e'; for (let a = 0; a < 6; a++) { c.beginPath(); c.arc(16 + Math.cos(a) * 8, 16 + Math.sin(a) * 8, 3, 0, 6.3); c.fill(); } c.fillStyle = '#2a2a2a'; c.beginPath(); c.arc(16, 16, 3, 0, 6.3); c.fill(); noiseFill(c, w, h, 0, 16); stain(c, w, h, 'rgba(60,45,30,.4)', 3, 10); }, false), { emissive: 0x0c0c0c });
   for (const [x, z] of [[-1.35, -1], [1.35, -1], [-1.35, 1], [1.35, 1]]) {
     const t = new THREE.Mesh(new THREE.CylinderGeometry(0.31, 0.31, 0.22, 14), Mtire); t.rotation.x = Math.PI / 2; t.position.set(x, 0.31, z * (W2 - 0.02)); g.add(t);
     const hb = new THREE.Mesh(new THREE.CylinderGeometry(0.17, 0.17, 0.03, 10), Mhub); hb.rotation.x = Math.PI / 2; hb.position.set(x, 0.31, z * (W2 + 0.1)); g.add(hb);
@@ -189,6 +202,10 @@ function buildCar() {
   for (const sz of [1, -1]) { g.add(boxMesh(Mhead, 2.2, 2.25, 0.6, 0.74, sz * 0.48, sz * 0.78)); g.add(boxMesh(Mtail, -2.25, -2.2, 0.62, 0.76, sz * 0.5, sz * 0.78)); }
   const plate = ps1Mat(signText(['M-4813-JK'], 64, 14, '#e8e6dc', '#141414', 'bold 10px monospace'), { emissive: 0x333333 });
   g.add(boxMesh(plate, 2.3, 2.31, 0.33, 0.44, -0.26, 0.26, { faces: '+x', fit: [0, 0, 1, 1] })); g.add(boxMesh(plate, -2.31, -2.3, 0.48, 0.59, -0.26, 0.26, { faces: '-x', fit: [1, 0, 0, 1] }));
+  const Mgr = ps1Mat(makeTex(32, 16, (c, w, h) => { c.fillStyle = '#151515'; c.fillRect(0, 0, w, h); for (let y = 2; y < h; y += 3) { c.fillStyle = '#3a3a3a'; c.fillRect(2, y, w - 4, 1); } }, false), { emissive: 0x080808 });
+  g.add(boxMesh(Mgr, 2.205, 2.24, 0.5, 0.74, -0.42, 0.42, { faces: '+x', fit: [0, 0, 1, 1] }));                  // calandra
+  for (const sz of [1, -1]) { g.add(boxMesh(Mbump, 0.88, 0.98, 1.0, 1.1, sz * (W2 + 0.05), sz * (W2 + 0.2))); g.add(boxMesh(Mbump, -1.72, -1.66, 0.12, 0.42, sz * (W2 - 0.1), sz * (W2 + 0.02))); }   // retrovisores y faldillas
+  const ant = new THREE.Mesh(new THREE.CylinderGeometry(0.006, 0.006, 0.7, 4), Mbump); ant.position.set(-1.7, 1.25, -0.5); ant.rotation.z = 0.25; g.add(ant);
   // puente de luces: dos focos azules que se alternan
   g.add(boxMesh(Mbump, -0.42, 0.42, 1.43, 1.47, -0.5, 0.5));
   END.barA = ps1Mat(T.white, { color: 0x2a50ff, emissive: 0x2a50ff }); END.barB = ps1Mat(T.white, { color: 0x2a50ff, emissive: 0x2a50ff });
