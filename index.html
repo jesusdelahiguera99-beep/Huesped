@@ -85,6 +85,37 @@ canvas#c{position:fixed;inset:0;width:100%;height:100%;display:block;image-rende
 #deadTxt{font-size:clamp(52px,10vw,110px);color:#b3141e;letter-spacing:4px;text-shadow:0 0 18px #400}
 #endTxt p{font-size:clamp(20px,2.8vw,30px);color:#cfc6b2;margin:8px 0;max-width:760px}
 @media (max-width:640px){#objective{font-size:18px}#subs{font-size:21px}.panel{grid-template-columns:auto 130px}.panel input[type=range]{width:130px}}
+/* móvil */
+#tc{display:none;position:fixed;inset:0;z-index:5;pointer-events:none}
+body.touch #tc{display:block}
+body.touch canvas#c{cursor:auto}
+#tc>*{display:none}
+body.touch.tplay #tc>*{display:block}
+#tcR{position:fixed;inset:0;pointer-events:auto;touch-action:none;z-index:1}
+#tcL{position:fixed;left:0;bottom:0;width:48vw;height:55vh;pointer-events:auto;touch-action:none;z-index:2}
+#tcStick{position:fixed;left:26px;bottom:34px;width:140px;height:140px;border-radius:50%;border:2px solid rgba(220,210,190,.28);background:rgba(0,0,0,.18);pointer-events:none;opacity:.55;z-index:3}
+#tcStick.on{opacity:1;bottom:auto}
+#tcKnob{position:absolute;left:43px;top:43px;width:54px;height:54px;border-radius:50%;background:rgba(220,210,190,.35);border:2px solid rgba(240,230,210,.5)}
+#tc button{position:fixed;font-family:inherit;color:#efe7d6;background:rgba(0,0,0,.42);border:2px solid rgba(220,210,190,.45);border-radius:50%;
+  pointer-events:auto;touch-action:none;letter-spacing:1px;text-shadow:1px 1px 0 #000;padding:0;-webkit-tap-highlight-color:transparent;z-index:4}
+#tcUse{right:22px;bottom:120px;width:96px;height:96px;font-size:24px}
+#tcUse.ready{border-color:#e0a040;color:#e0a040;background:rgba(224,160,64,.18);box-shadow:0 0 14px rgba(224,160,64,.35)}
+#tcFl{right:132px;bottom:64px;width:70px;height:70px;font-size:20px}
+#tcCr{right:22px;bottom:26px;width:84px;height:84px;font-size:16px}
+#tcRun{left:30px;bottom:196px;width:74px;height:74px;font-size:16px}
+#tcPause{right:14px;top:14px;width:52px;height:52px;font-size:22px;border-radius:8px}
+#tc button.lit{border-color:#e0a040;color:#e0a040}
+body.touch #subs{bottom:auto;top:62%;font-size:22px}
+body.touch #prompt{top:56%;font-size:22px}
+body.touch #objective{font-size:18px;max-width:calc(100vw - 90px)}
+body.touch #dlg .op{font-size:22px;padding:8px 14px;margin:7px auto}
+body.touch #dlg .dl{font-size:23px}
+#lock .lb{display:flex;justify-content:center;gap:16px;margin:10px 0 4px}
+#lock .lb span{font-size:24px;border:2px solid #8a826f;padding:4px 18px;cursor:pointer;letter-spacing:2px}
+#lock .lb span:first-child{color:#e0a040;border-color:#e0a040}
+body.touch #lock .dial{width:58px}
+body.touch #lock .dial i{font-size:30px;height:40px;line-height:40px}
+@media (orientation:portrait){.title{font-size:clamp(54px,17vw,110px)}.panel{grid-template-columns:auto 140px;font-size:19px}.panel input[type=range]{width:140px}}
 </style>
 </head>
 <body>
@@ -4430,7 +4461,10 @@ postScene.add(new THREE.Mesh(new THREE.PlaneGeometry(2, 2), postMat));
 function resize() {
   const w = window.innerWidth || 800, h = window.innerHeight || 600;
   renderer.setSize(w, h, false);
-  camera.aspect = w / h; camera.updateProjectionMatrix();
+  camera.aspect = w / h;
+  // en vertical (móvil) el ángulo horizontal se quedaba en nada: se fija en unos 74º y se abre el vertical
+  camera.fov = w < h ? THREE.MathUtils.radToDeg(2 * Math.atan(Math.tan(THREE.MathUtils.degToRad(37)) / (w / h))) : 72;
+  camera.updateProjectionMatrix();
   const g = GFX[GFX_MODE] || GFX.ps2;
   const rh = Math.min(RES_H, Math.max(240, h)), rw = Math.max(160, Math.round(rh * w / h));
   if (rt) rt.dispose();
@@ -6708,6 +6742,7 @@ function porteraUpdate(dt) {
   if (S.state === 'rush') { animPortera(dt); return; }
   if (S.state === 'mirror' || S.state === 'edge') { S.moving = 0; animPortera(dt); voiceUpdate(dt); return; }
   if (S.state === 'cameo') { voiceUpdate(dt); return; }
+  if (S.state === 'scene') { S.moving = 0; animPortera(dt); return; }
 
   // ---- percepción ----
   if (S.state !== 'chase') {
@@ -6778,7 +6813,7 @@ function porteraUpdate(dt) {
 function voiceUpdate(dt) {
   if (!S.voice) return;
   S.voice.setPos(porteraEye());
-  if (S.state === 'stare' || S.state === 'dormant' || S.state === 'rush' || S.state === 'mirror' || S.state === 'cameo') S.voice.setMode('off');
+  if (S.state === 'stare' || S.state === 'dormant' || S.state === 'rush' || S.state === 'mirror' || S.state === 'cameo' || S.state === 'scene') S.voice.setMode('off');
   else if (S.state === 'edge') S.voice.setMode('hum');
   else if (S.voice.lisa && S.voice.mode === 'off' && S.state !== 'kill') S.voice.setMode(S.state === 'chase' ? 'chase' : (S.state === 'investigate' || S.state === 'search') ? 'near' : 'hum');
   S.voice.update(dt);
@@ -6874,6 +6909,8 @@ function buildViewmodel() {
 }
 
 /* ---------------- entrada ---------------- */
+const keyTag = () => window.TOUCH && TOUCH.on ? '' : '<b>[E]</b> ';   // en el móvil se usa el botón USAR
+document.addEventListener('visibilitychange', () => { if (document.hidden) pauseGame(); });
 const isLocked = () => document.pointerLockElement === canvas;
 function lockPointer() { try { const r = canvas.requestPointerLock && canvas.requestPointerLock(); if (r && r.catch) r.catch(() => { }); } catch (e) { } }
 let drag = null;
@@ -6945,15 +6982,17 @@ function updatePlayer(dt) {
     P.stam = Math.min(1, P.stam + dt / 7); updateBreath(dt);
     placeCamera(dt, 1.52); return;
   }
-  const fw = (KEYS.KeyW || KEYS.KeyZ ? 1 : 0) - (KEYS.KeyS ? 1 : 0), st = (KEYS.KeyD ? 1 : 0) - (KEYS.KeyA || KEYS.KeyQ ? 1 : 0);
-  const moving = fw !== 0 || st !== 0;
-  const wantRun = (KEYS.ShiftLeft || KEYS.ShiftRight) && fw > 0 && !P.exhausted;
+  let fw = (KEYS.KeyW || KEYS.KeyZ ? 1 : 0) - (KEYS.KeyS ? 1 : 0), st = (KEYS.KeyD ? 1 : 0) - (KEYS.KeyA || KEYS.KeyQ ? 1 : 0);
+  const tc = window.TOUCH && TOUCH.on && (TOUCH.mx || TOUCH.my);
+  if (tc) { fw = TOUCH.my; st = TOUCH.mx; }   // joystick del móvil
+  const moving = Math.abs(fw) > 0.06 || Math.abs(st) > 0.06;
+  const wantRun = (KEYS.ShiftLeft || KEYS.ShiftRight || (window.TOUCH && TOUCH.run)) && fw > 0 && !P.exhausted;
   if (wantRun && P.crouch) P.crouch = false;
   const running = wantRun && moving;
   const speed = P.crouch ? 1.15 : running ? 4.0 : 2.15;
   const sy = Math.sin(P.yaw), cy = Math.cos(P.yaw);
   let wx = -sy * fw + cy * st, wz = -cy * fw - sy * st; const wl = Math.hypot(wx, wz) || 1;
-  wx = wx / wl * speed * (moving ? 1 : 0); wz = wz / wl * speed * (moving ? 1 : 0);
+  const amt = moving ? Math.min(1, Math.hypot(fw, st)) : 0; wx = wx / wl * speed * amt; wz = wz / wl * speed * amt;
   const k = Math.min(1, dt * 10); P.vel.x += (wx - P.vel.x) * k; P.vel.z += (wz - P.vel.z) * k;
   const np = new V3(P.pos.x + P.vel.x * dt, P.pos.y, P.pos.z + P.vel.z * dt);
   pushOut(np, 0.3, P.pos.y + 0.38, P.pos.y + P.eyeH + 0.1);
@@ -7015,7 +7054,7 @@ function updateFlashlight(dt, t) {
 /* ---------------- interacción ---------------- */
 function updateInteract() {
   ST.best = null;
-  if (P.hidden) { UI.prompt.innerHTML = '<b>[E]</b> Salir del armario'; return; }
+  if (P.hidden) { UI.prompt.innerHTML = keyTag() + 'Salir del armario'; return; }
   const cam = camera.position, fwd = new V3(0, 0, -1).applyQuaternion(camera.quaternion);
   let best = null, bs = -1e9, bt = '';
   for (const it of INTER) {
@@ -7031,7 +7070,7 @@ function updateInteract() {
     best = it; bs = sc; bt = text;
   }
   ST.best = best;
-  UI.prompt.innerHTML = best ? `<b>[E]</b> ${bt}` : '';
+  UI.prompt.innerHTML = best ? `${keyTag()}${bt}` : '';
 }
 
 /* ---------------- GAME: acciones de la historia ---------------- */
@@ -7044,7 +7083,7 @@ const GAME = {
   },
   openNote(id, cb) {
     MODE = 'note'; ST.noteCb = cb || null; paper();
-    UI.note.innerHTML = NOTES[id] + '<div class="close">[E] cerrar</div>'; UI.note.style.display = 'block'; UI.prompt.innerHTML = '';
+    UI.note.innerHTML = NOTES[id] + '<div class="close">' + (window.TOUCH && TOUCH.on ? 'Toca para cerrar' : '[E] cerrar') + '</div>'; UI.note.style.display = 'block'; UI.prompt.innerHTML = '';
   },
   tryFrontDoor(d) {
     if (ST.phase === 0) { sub('NICO: Primero la pizza. El 6ºB.'); return true; }
@@ -7052,7 +7091,7 @@ const GAME = {
       if (!ST.photo) { SFX.click(d.pos.clone(), 0.5); sub('NICO: Ya abre... Pero sin pruebas no me va a creer nadie. Primero, la foto.', 3.4); return true; }
       // con la foto: el portal abre y sales a la calle
       d.locked = false; d.setOpen(true); SFX.buzzer(d.pos.clone(), 1.2); P.shake = 0.3;
-      if (!ST.ended) { ST.ended = true; setTimeout(endGame, 900); }
+      if (!ST.exitSaid) { ST.exitSaid = true; setTimeout(() => sub('NICO: ¡Abre! ¡Fuera, fuera!', 1.8), 300); }
       return true;
     }
     if (ST.phase === 1) {
@@ -7187,12 +7226,22 @@ function endGame() {
   MODE = 'end'; UI.hud.classList.remove('on'); UI.prompt.innerHTML = '';
   if (isLocked()) { ST.ignoreUnlock = true; document.exitPointerLock(); }
   const mins = Math.floor(ST.playT / 60), secs = Math.floor(ST.playT % 60);
-  UI.endTxt.innerHTML = `<p>Nico salió por el portal a las ${String(1 + Math.floor((13 + mins) / 60)).padStart(2, '0')}:${String((13 + mins) % 60).padStart(2, '0')} y no paró de correr hasta la cabina de la esquina. Llamó al 091 con la cámara apretada en la mano.</p>
-  <p>Cuando llegaron los coches patrulla, el Bloque 13 tenía todas las luces encendidas. Rosario abrió el portal en bata, con el llavero en la mano. «Aquí no ha pasado nada, agentes. El chico estará confundido.»</p>
-  <p>Nico les enseñó la cámara. Quedaban dos fotos sin hacer. La otra, la del sótano, tardaría una semana en revelarse.</p>
-  <p>En cada ventana había un vecino mirando. En la del sexto B, nadie.</p>
-  <p>A la mañana siguiente, en la pizzería, el pedido seguía clavado en el tablón: «Bloque 13, 6ºB. Que lo suba el chico nuevo».</p>
-  <p style="color:#8a8378;font-size:20px">Tiempo: ${mins} min ${secs} s · Veces atrapado: ${ST.deaths} · Persecuciones: ${ST.chases}</p>
+  const hh = String(1 + Math.floor((13 + mins) / 60)).padStart(2, '0'), mm = String((13 + mins) % 60).padStart(2, '0');
+  const P_ = [];
+  if (ST.called) {
+    P_.push(`Nico llamó al 091 desde la cabina de la esquina a ${hh === '01' ? 'la' : 'las'} ${hh}:${mm}. La patrulla estuvo dentro del Bloque 13 cuarenta minutos.`);
+    P_.push('En el sótano encontraron sillas, velas apagadas y un tocadiscos. «Una reunión de vecinos», firmó Rosario en el acta. Nadie más quiso declarar.');
+    P_.push(ST.toldMarisa ? 'Marisa durmió esa noche en comisaría. Fue la primera vecina en salir del Bloque 13 en dieciséis años. Al día siguiente se fue a casa de su hermana, en otro barrio, sin volver a por sus cosas.'
+      : 'Nadie preguntó por la chica del tercero B. Nadie sabía que existía. A la semana, en su buzón ya ponía otro nombre.');
+    P_.push(ST.toldLucia ? 'El grupo de menores reabrió el caso de Lucía. En comisaría había una denuncia de hacía un mes: «fuga voluntaria», firmada por la madre. La firma no era de Pilar.'
+      : 'De Lucía no se habló esa noche. En el sexto B la luz no se encendió.');
+  } else {
+    P_.push(`Nico salió por el portal a ${hh === '01' ? 'la' : 'las'} ${hh}:${mm} y no paró de correr hasta la cabina de la esquina.`);
+  }
+  P_.push('La foto del sótano tardaría una semana en revelarse. Hasta entonces Nico no se fijó en lo que había en la pared, detrás de Rosario: una foto suya con la gorra de la pizzería, hecha desde la acera de enfrente. Era de hacía un mes.');
+  P_.push('A la mañana siguiente, en la pizzería, el pedido seguía clavado en el tablón: «Bloque 13, 6ºB. Que lo suba el chico nuevo».');
+  UI.endTxt.innerHTML = P_.map(t => `<p>${t}</p>`).join('') +
+    `<p style="color:#8a8378;font-size:20px">Tiempo: ${mins} min ${secs} s · Veces atrapado: ${ST.deaths} · Persecuciones: ${ST.chases}${ST.called ? ' · Lo que contaste: ' + ((ST.toldMarisa ? 1 : 0) + (ST.toldLucia ? 1 : 0)) + ' de 2' : ''}</p>
   <p style="color:#a3121b">Capítulo 2: EL REVELADO</p>`;
   UI.end.classList.add('on'); UI.fade.style.opacity = 0;
   setTension(0, false); setRiser(0, true); POST.tunnel.value = 0; POST.glitch.value = 0; if (S.voice) S.voice.setMode('off');
@@ -7419,6 +7468,7 @@ async function init() {
   buildMaterials(); applyTileOverrides(); buildWorldMaterials();
   buildBuilding();
   buildPizzeria();
+  buildEnding();
   const tris = flushBatches(scene);
   buildPortera(); buildViewmodel(); initNPCs();
   setGfx('ps2'); ftfKeep(S.g); charLight(S.g, 0.45, 0.85); applyFtfStyle();
@@ -7434,6 +7484,7 @@ function loop(nowT) {
   U.uTime.value = t; POST.time.value = t;
   if (MODE === 'play') { updatePlayer(dt); porteraUpdate(dt); updateStory(dt); updateInteract(); }
   else if (MODE === 'dlg') updateDialogue(dt);
+  else if (MODE === 'cine') updateCine(dt);
   else if (MODE === 'kill' || MODE === 'dead') { if (MODE === 'kill') updateKill(dt); else placeCamera(dt, P.eyeH); }
   else if (MODE === 'menu' || MODE === 'intro') {
     camera.position.set(-9.2 + Math.sin(t * 0.13) * 0.4, 1.6, 2.6); camera.rotation.set(-0.05, Math.sin(t * 0.08) * 0.5 + 0.15, 0);
@@ -8492,7 +8543,7 @@ function lockRender() {
   const el = $('lock'), o = LOCK.o;
   el.innerHTML = `<div class="lt">${o.title}</div><div class="lh">${o.hint}</div><div class="dials">` +
     LOCK.cur.map((v, i) => `<div class="dial${i === LOCK.sel ? ' on' : ''}" data-i="${i}"><i data-d="1">▲</i><b>${v}</b><i data-d="-1">▼</i></div>`).join('') +
-    `</div><div class="lk">↑ ↓ cambiar · ← → mover · números · <b style="color:#e0a040;font-weight:normal">E</b> probar · ESC salir</div>`;
+    `</div><div class="lb"><span data-a="try">PROBAR</span><span data-a="exit">SALIR</span></div>` + (window.TOUCH && TOUCH.on ? '' : `<div class="lk">↑ ↓ cambiar · ← → mover · números · <b style="color:#e0a040;font-weight:normal">E</b> probar · ESC salir</div>`);
 }
 function lockSpin(i, d) { LOCK.sel = i; LOCK.cur[i] = (LOCK.cur[i] + d + 10) % 10; SFX.click(null, 0.18); lockRender(); }
 function lockTry() {
@@ -8516,6 +8567,7 @@ function lockKey(e) {
   e.preventDefault();
 }
 $('lock').addEventListener('click', (e) => {
+  const act = e.target.closest('[data-a]'); if (act) { if (act.dataset.a === 'try') lockTry(); else closeLock(); return; }
   const dial = e.target.closest('.dial'); if (!dial) return;
   const i = +dial.dataset.i, d = e.target.dataset.d ? +e.target.dataset.d : 1; lockSpin(i, d);
 });
@@ -8797,6 +8849,7 @@ function startRoof() {
 }
 function storyExtras(dt, pf) {
   npcStory(dt, pf);
+  endingTick(dt);
   updateRondas(dt, pf);
   updateDoorSteps(dt);
   updateRitual(dt, pf);
@@ -9178,56 +9231,79 @@ const NPC_CALLS = {
 /* ---------------- conversaciones ---------------- */
 const DLG = { npc: null, node: null, text: '', who: '', i: 0, tt: 0, typing: false, opts: [], sel: 0, wait: 0, endT: 0, tree: null };
 const TREES = {
+  // 2ºC — JULIÁN: parece que te ayuda; en cuanto cierra, avisa a Rosario por la emisora
   julian: {
     start: { line: '¡¿Quién eres?! ¿Qué haces en mi rellano a estas horas? ...¿Te ha abierto ella?', opts: [['Soy el de las pizzas. Se ha ido la luz y no puedo salir.', 'n1'], ['¿Quién es «ella»?', 'n2'], ['(Apartarle de un empujón y salir corriendo)', 'run']] },
-    n1: { line: '¿Pizzas? ...Aquí nadie pide nada desde octubre. Si quieres salir necesitas la luz. Y para la luz, los fusibles que ha quitado la portera del cuadro.', opts: [['¿Dónde están los fusibles?', 'n3'], ['¿Qué portera?', 'n2'], ['Vale. Me voy.', 'ok']] },
-    n2: { line: 'Rosario. Lleva la comunidad desde hace veinte años: las cuentas, las llaves, las reuniones del sótano... Aquí se hace lo que dice ella.', opts: [['¿Y los fusibles?', 'n3'], ['¿Qué reuniones?', 'n5'], ['Aquí pasa algo raro.', 'angry']] },
+    n1: { line: '¿Pizzas? ...Aquí nadie pide nada desde octubre. Si quieres salir necesitas la luz. Y para la luz, los fusibles que ha quitado la portera del cuadro.', opts: [['¿Dónde están los fusibles?', 'n3'], ['¿Qué portera?', 'n2'], ['¿Por qué iba a quitarlos?', 'n6'], ['Vale. Me voy.', 'ok']] },
+    n2: { line: 'Rosario. Lleva la comunidad desde hace veinte años: las cuentas, las llaves, las reuniones del sótano... Aquí se hace lo que dice ella.', opts: [['¿Y los fusibles?', 'n3'], ['¿Qué reuniones?', 'n5'], ['¿Y usted también le hace caso?', 'n7'], ['Aquí pasa algo raro.', 'angry']] },
     n5: { line: '(Se le borra la sonrisa) De la comunidad. Cosas de vecinos. Tú no eres vecino.', opts: [['¿Y los fusibles?', 'n3'], ['Vale. Me voy.', 'ok']] },
-    n3: { line: 'Los ha escondido en los pisos de los que se fueron, que tiene ella las llaves. El de enfrente, el de la niña: lo metió en el baúl de la cría, con su candado. La clave es el cumpleaños de la niña, lo tenía marcado en el calendario.', opts: [['¿Y los otros dos?', 'n4'], ['Gracias.', 'ok']] },
+    n6: { line: 'Para que nadie entre ni salga mientras hay reunión. Siempre lo hace los trece. (Mira hacia la escalera) Esta noche le ha tocado a ella apagar... y a ti estar dentro.', opts: [['¿Dónde están los fusibles?', 'n3'], ['¿Qué pasa los trece?', 'n5']] },
+    n7: { line: '¿Yo? Yo arreglo radios. Tengo la emisora ahí dentro y me paso la noche escuchando a los camioneros. (Se ríe) A mí Rosario me deja tranquilo.', opts: [['¿Una emisora? ¿Puede pedir ayuda con ella?', 'n8'], ['¿Y los fusibles?', 'n3']] },
+    n8: { line: '(Se pone delante de la puerta) Está rota. Se rompió ayer. ...Mira, lo de los fusibles sí te lo puedo decir. Así sales antes.', opts: [['Vale. ¿Dónde están?', 'n3']] },
+    n3: { line: 'Los ha escondido en los pisos de los que se fueron, que tiene ella las llaves. El de enfrente, el de la niña: lo metió en el baúl de la cría, con su candado. La clave es el cumpleaños de la niña, lo tenía marcado en el calendario.', opts: [['¿Y los otros dos?', 'n4'], ['¿Qué le pasó a esa familia?', 'n9'], ['Gracias.', 'ok']] },
+    n9: { line: 'Se fueron. Una noche, con lo puesto. La niña lloraba mucho, se la oía por el patio. (Se encoge de hombros) Hay gente que no aguanta vivir en comunidad.', opts: [['¿Y los otros dos fusibles?', 'n4'], ['Gracias.', 'ok']] },
     n4: { line: 'El del 4ºD, ni lo intentes sin llave. Rosario guarda copia de todas en su casa... y la de su casa, abajo, en el sótano. Ella nunca tira nada.', opts: [['Gracias. De verdad.', 'ok']] },
     ok: { line: 'Venga, chaval. Sin hacer ruido. Y si ves a Rosario, escóndete... por tu bien.', end: 'calm', betray: true },
     angry: { line: '¿Raro? ...Ya verás tú lo que es raro. ¡ROSARIO! ¡AQUÍ HAY UNO QUE NO ES DE LA CASA!', end: 'noise' },
     run: { line: '¡EH! ¡EEEH! ¡QUE SE ESCAPA!', end: 'noise', fast: true },
   },
+  // 1ºA — MANOLO: el vecino de toda la vida que paga puntual y no pregunta
   manolo: {
-    start: { line: '(Un hombre en camiseta se asoma por la puerta del 1ºA) ...¿Sí? ¿Buscas a alguien? Yo no he pedido ninguna pizza.', opts: [['¿Ha visto a alguien en la escalera?', 'm1'], ['¿Sabe cómo salir del edificio?', 'm2'], ['Perdone, me he equivocado de puerta.', 'bye']] },
-    m1: { line: 'A Rosario. Sube y baja toda la noche, mirando quién está en casa. A la mía ya no llama: aquí nunca ha faltado un pago.', opts: [['¿Y si alguien no paga?', 'm3'], ['Gracias.', 'bye']] },
+    start: { line: '(Un hombre en camiseta se asoma por la puerta del 1ºA) ...¿Sí? ¿Buscas a alguien? Yo no he pedido ninguna pizza.', opts: [['¿Ha visto a alguien en la escalera?', 'm1'], ['¿Sabe cómo salir del edificio?', 'm2'], ['¿Qué está escuchando?', 'm5'], ['Perdone, me he equivocado de puerta.', 'bye']] },
+    m1: { line: 'A Rosario. Sube y baja toda la noche, mirando quién está en casa. A la mía ya no llama: aquí nunca ha faltado un pago.', opts: [['¿Y si alguien no paga?', 'm3'], ['¿Desde cuándo manda ella?', 'm6'], ['Gracias.', 'bye']] },
     m2: { line: 'Por el portal no, chaval. Cuando se va la luz, el portal no abre. Y esta noche no se va a ir nadie, ya lo verás.', opts: [['¿Por qué esta noche?', 'm4'], ['¿Ha visto a alguien en la escalera?', 'm1'], ['Gracias.', 'bye']] },
-    m3: { line: 'Pues que se le va la luz. Mi mujer también se quejaba, ¿sabe? Ahora baja conmigo a las reuniones del sótano y está mucho más tranquila.', opts: [['...Me tengo que ir.', 'bye']] },
-    m4: { line: 'Es trece. Los trece hay reunión. (Sonríe) Puede venir, si quiere. A Rosario le gusta la gente nueva.', opts: [['...Me tengo que ir.', 'bye']] },
+    m3: { line: 'Pues que se le va la luz. Mi mujer también se quejaba, ¿sabe? Ahora baja conmigo a las reuniones del sótano y está mucho más tranquila.', opts: [['¿Puedo hablar con su mujer?', 'm7'], ['...Me tengo que ir.', 'bye']] },
+    m4: { line: 'Es trece. Los trece hay reunión. (Sonríe) Puede venir, si quiere. A Rosario le gusta la gente nueva.', opts: [['¿Qué se hace en esas reuniones?', 'm8'], ['...Me tengo que ir.', 'bye']] },
+    m5: { line: 'La radio. El parte de la noche. (Baja el volumen) Antes la ponía alta, pero a Rosario no le gusta el ruido. Dice que en un edificio se oye todo. Y es verdad: aquí se oye todo.', opts: [['¿Ha visto a alguien en la escalera?', 'm1'], ['¿Sabe cómo salir del edificio?', 'm2']] },
+    m6: { line: 'Desde el ochenta y dos. Nos querían echar a todos para tirar el bloque y hacer oficinas. Rosario se plantó en el ayuntamiento y lo paró. Desde entonces le debemos el piso. Todos.', opts: [['¿Y qué le pagan a cambio?', 'm3'], ['Gracias.', 'bye']] },
+    m7: { line: '(Mira hacia dentro del piso, a oscuras) Encarna está acostada. Ya no habla mucho. ...Está tranquila, ¿eh? Muy tranquila.', opts: [['...Me tengo que ir.', 'bye']] },
+    m8: { line: 'Se habla de la comunidad. De quién entra y de quién se va. Y se canta un poco. (Tararea dos notas y se para en seco) Bueno. Ya lo verás tú.', opts: [['...Me tengo que ir.', 'bye']] },
     bye: { line: 'Cierra al salir. Bueno... ya cierro yo.', end: 'calm' },
   },
+  // rellano del 2º — RAMIRO: los ojos de Rosario en la escalera
   ramiro: {
-    start: { line: '¿Esa pizza es para mí? ...Huele a pizza. (Te mira de arriba abajo) Así que tú eres el chico nuevo.', opts: [['No, es para otro piso.', 'r1'], ['¿Usted vive aquí?', 'r2'], ['(No contestar y seguir subiendo)', 'rq']] },
+    start: { line: '¿Esa pizza es para mí? ...Huele a pizza. (Te mira de arriba abajo) Así que tú eres el chico nuevo.', opts: [['No, es para otro piso.', 'r1'], ['¿Usted vive aquí?', 'r2'], ['¿Cómo sabe que soy nuevo?', 'r9'], ['(No contestar y seguir subiendo)', 'rq']] },
     rq: { line: '(Te agarra de la manga) Eh. Eh. Que te he hecho una pregunta, chaval. ...¿A qué piso vas?', opts: [['Al sexto B. Suélteme.', 'r6b'], ['A ninguno. Suélteme.', 'r4']] },
     r1: { line: '¿Para qué piso? Aquí ya no pide nadie. Dímelo, hombre, que yo conozco a todos.', opts: [['Para el sexto B.', 'r6b'], ['No sé, lo pone en el ticket.', 'r3'], ['Eso no es asunto suyo.', 'r4']] },
     r2: { line: 'Desde el sesenta y ocho. Conozco a todo el mundo. Y a todo el que entra. (Te mira la caja) ¿A qué piso vas?', opts: [['Al sexto B.', 'r6b'], ['A uno de arriba.', 'r3']] },
-    r3: { line: '(Te mira la gorra, la caja, las manos) Ya. A uno de arriba. (Sonríe) ¿Te ha abierto Rosario? ¿Sabe Rosario que estás aquí?', opts: [['No he visto a ninguna Rosario.', 'r5'], ['Me tengo que ir.', 'rbye']] },
+    r9: { line: 'Porque el de siempre era Paco, el gordo. Y Paco ya no reparte. (Sonríe sin enseñar los dientes) Dejó de venir. Como todos. ¿A qué piso vas?', opts: [['Al sexto B.', 'r6b'], ['A uno de arriba.', 'r3']] },
+    r3: { line: '(Te mira la gorra, la caja, las manos) Ya. A uno de arriba. (Sonríe) ¿Te ha abierto Rosario? ¿Sabe Rosario que estás aquí?', opts: [['No he visto a ninguna Rosario.', 'r5'], ['¿Quién es Rosario?', 'r10'], ['Me tengo que ir.', 'rbye']] },
+    r10: { line: 'La portera. La que nos cuida a todos. Cuando lo del derribo, en el ochenta y dos, fue la única que no se rindió. (Se toca el pecho) Yo estaba con ella desde el principio.', opts: [['Me tengo que ir.', 'rbye']] },
     r4: { line: 'Todo lo de este edificio es asunto mío. (Se acerca un poco más) Todo. ...Venga. ¿A qué piso?', opts: [['...Al sexto. Me voy.', 'r6b'], ['Me tengo que ir.', 'rbye']] },
     r6b: { line: '(Deja de sonreír) Al sexto B. Donde Pilar. ...Pilar no come pizza. Pilar ya casi no come nada, la pobre.', set: 'told6B', opts: [['¿Le pasa algo?', 'r7'], ['Bueno, me voy.', 'rbye']] },
-    r7: { line: 'Cosas de familia. Su hija se fue. A veces la gente se va, y es mejor no preguntar. Tú sube, sube. Pero baja rápido, ¿eh? Que esta noche es trece.', opts: [['¿Qué pasa el trece?', 'r8'], ['Vale. Buenas noches.', 'rbye']] },
+    r7: { line: 'Cosas de familia. Su hija se fue. A veces la gente se va, y es mejor no preguntar. Tú sube, sube. Pero baja rápido, ¿eh? Que esta noche es trece.', opts: [['¿Qué pasa el trece?', 'r8'], ['¿Adónde se fue la hija?', 'r11'], ['Vale. Buenas noches.', 'rbye']] },
+    r11: { line: '(Se le cambia la cara un segundo) Lucía no se fue a ningún sitio. Lucía está con la comunidad. ...Eso, que está muy bien. Sube.', opts: [['¿Qué pasa el trece?', 'r8'], ['Vale. Buenas noches.', 'rbye']] },
     r8: { line: '(Se ríe por la nariz) Reunión de vecinos. ...Rosario va a estar encantada de conocerte.', end: 'calm' },
     r5: { line: 'Ya la verás. Ella ve a todo el mundo. Sube, sube. Yo me quedo aquí.', end: 'calm' },
     rbye: { line: 'Sube, sube. Yo me quedo aquí. Mirando.', end: 'calm' },
   },
+  // 3ºB — MARISA: inquilina nueva; todavía no es de ellos
   marisa: {
-    start: { line: '(Abre con la cadena puesta. Es joven y lleva una vela en la mano.) ¿Eres... eres el de la pizza? Baja la voz, por favor.', opts: [['Sí. ¿Cómo lo sabe?', 'k1'], ['Necesito salir de aquí.', 'k2'], ['Perdone, me he equivocado.', 'kbye']] },
+    start: { line: '(Abre con la cadena puesta. Es joven y lleva una vela en la mano.) ¿Eres... eres el de la pizza? Baja la voz, por favor.', opts: [['Sí. ¿Cómo lo sabe?', 'k1'], ['Necesito salir de aquí.', 'k2'], ['¿Por qué tiene la cadena puesta?', 'k6'], ['Perdone, me he equivocado.', 'kbye']] },
     k1: { line: 'Lo sabe todo el edificio. Rosario lo dijo esta tarde en la escalera: «Esta noche viene uno de fuera». Yo creía que era una forma de hablar.', opts: [['¿Uno de fuera para qué?', 'k3'], ['Necesito salir de aquí.', 'k2']] },
     k2: { line: 'Por el portal no puedes: sin luz la puerta no abre, y la llave la tiene ella. (Mira hacia la escalera) Yo llevo aquí desde septiembre. Al principio todos eran muy amables.', opts: [['¿Y ahora?', 'k3'], ['¿Sabe dónde están los fusibles?', 'k4']] },
-    k3: { line: 'Ahora me invitan a las reuniones del sótano. Dicen que el trece ya me toca bajar, que me van a «presentar». ...Y me miran de una forma.', opts: [['Venga conmigo. Salimos juntos.', 'k5'], ['¿Sabe dónde están los fusibles?', 'k4']] },
+    k6: { line: 'Porque el del quinto, Ernesto, tiene llave de mi piso. Dice que se la dio el casero «por si acaso». Me deja el pan en la mesa de la cocina cada mañana. Sin que se lo pida.', opts: [['Eso no es normal.', 'k7'], ['Necesito salir de aquí.', 'k2']] },
+    k7: { line: 'Ya lo sé. (Le tiembla la vela) Lo denuncié en comisaría. Al día siguiente Rosario me paró en el portal: «Aquí los problemas se arreglan en casa, cariño». Nadie me había visto ir.', opts: [['¿Uno de fuera para qué?', 'k3'], ['¿Sabe dónde están los fusibles?', 'k4']] },
+    k3: { line: 'Ahora me invitan a las reuniones del sótano. Dicen que el trece ya me toca bajar, que me van a «presentar». ...Y me miran de una forma.', opts: [['¿Conoce a Lucía, la del sexto?', 'k8'], ['Venga conmigo. Salimos juntos.', 'k5'], ['¿Sabe dónde están los fusibles?', 'k4']] },
+    k8: { line: 'La vi una vez. El trece de octubre, bajando al sótano de la mano de Rosario, con un vestido blanco. Me sonrió como si fuera su cumpleaños. No la he vuelto a ver subir.', set: 'knowLucia', opts: [['Venga conmigo. Salimos juntos.', 'k5'], ['¿Sabe dónde están los fusibles?', 'k4']] },
     k4: { line: 'Rosario los ha escondido en los pisos de los que se fueron. Tiene las llaves de todos. La del 4ºD, en su casa, en el cajón de la mesa camilla.', set: 'marisaHint', opts: [['Venga conmigo. Salimos juntos.', 'k5'], ['Gracias.', 'kbye']] },
-    k5: { line: 'No puedo. Si no estoy cuando bajen a buscarme, vendrán a por mí antes. (Te aprieta la mano por la rendija) Si sales... avisa a alguien. Di que hay una chica en el tercero B.', end: 'calm' },
+    k5: { line: 'No puedo. Si no estoy cuando bajen a buscarme, vendrán a por mí antes. (Te aprieta la mano por la rendija) Si sales... avisa a alguien. Di que hay una chica en el tercero B.', set: 'marisaAsk', end: 'calm' },
     kbye: { line: 'Ten cuidado con los de arriba. Y con los de abajo. ...Con todos.', end: 'calm' },
   },
+  // 5ºB — ERNESTO: conductor del autobús nocturno; simpático. Demasiado.
   ernesto: {
-    start: { line: '(Abre de par en par, en camiseta, con una sonrisa enorme) ¡Hombre! ¡El chico de la pizza! Pasa, pasa, que con este apagón no se ve nada.', opts: [['Solo quiero salir del edificio.', 'e1'], ['¿Cómo sabe que soy el de la pizza?', 'e2'], ['No, gracias. Me voy.', 'ebye']] },
+    start: { line: '(Abre de par en par, en camiseta, con una sonrisa enorme) ¡Hombre! ¡El chico de la pizza! Pasa, pasa, que con este apagón no se ve nada.', opts: [['Solo quiero salir del edificio.', 'e1'], ['¿Cómo sabe que soy el de la pizza?', 'e2'], ['¿Usted a qué se dedica?', 'e5'], ['No, gracias. Me voy.', 'ebye']] },
     e1: { line: '¡Claro, hombre! Yo te acompaño. Me conozco esta escalera a oscuras como la palma de la mano. Bajamos juntos y te abro el portal.', opts: [['Vale... vamos.', 'e3'], ['¿Tiene llave del portal?', 'e4'], ['Prefiero ir solo.', 'ebye2']] },
-    e2: { line: '(Se ríe) En este edificio las noticias suben más rápido que el ascensor. Venga, que te acompaño abajo.', opts: [['Vale... vamos.', 'e3'], ['Prefiero ir solo.', 'ebye2']] },
+    e2: { line: '(Se ríe) En este edificio las noticias suben más rápido que el ascensor. Venga, que te acompaño abajo.', opts: [['Vale... vamos.', 'e3'], ['¿Conoce a la chica del tercero?', 'e7'], ['Prefiero ir solo.', 'ebye2']] },
+    e5: { line: '¡Conductor! El autobús de noche, el búho, treinta años. Llevo a la gente a casa. (Te guiña un ojo) Y a veces a otros sitios, cuando la comunidad lo necesita.', opts: [['¿A qué sitios?', 'e6'], ['Solo quiero salir del edificio.', 'e1']] },
+    e6: { line: 'A Lucía, la del sexto, la llevé yo a su sitio nuevo. Iba guapísima. (Deja de sonreír un momento; vuelve a sonreír) Bueno, ¿bajamos o qué?', opts: [['¿Qué sitio nuevo?', 'e4'], ['Prefiero ir solo.', 'ebye2']] },
+    e7: { line: '¿Marisa? ¡Un encanto! Le subo el pan todas las mañanas, que la chica vive sola y no come. Esta noche la presentamos a la comunidad. Se va a poner contentísima.', opts: [['Vale... vamos.', 'e3'], ['Prefiero ir solo.', 'ebye2']] },
     e4: { line: 'Llave, llave... no. Pero Rosario sí. Y Rosario está abajo, esperándote. No te va a pasar nada, chaval.', opts: [['¿Esperándome a mí?', 'e3'], ['Prefiero ir solo.', 'ebye2']] },
     e3: { line: '(Te agarra del brazo, muy fuerte) Eso es. Despacito. Rosario solo quiere conocerte. Es una reunión de vecinos, nada más... ¿Adónde vas? ¡EH!', end: 'grab' },
     ebye: { line: 'Como quieras. Pero de aquí no se va nadie esta noche, ¿eh? (No deja de sonreír)', end: 'calm' },
     ebye2: { line: '(La sonrisa no se le mueve ni un milímetro) Como veas. Ya nos veremos abajo.', end: 'calm' },
   },
+  // 6ºB — PILAR: la que pidió la pizza; la obligaron a llamar
   pilar: {
     start: { line: '(Abre la puerta despacio, lo justo para asomarse. Mira hacia la escalera antes de mirarte a ti.) ¿Te ha visto alguien subir? ¿Te ha preguntado alguien a qué piso venías?', opts: [
       ['Un vecino en el segundo. Le he dicho que venía aquí.', 'p_seen', () => ST.told6B], ['Un vecino en el segundo, pero no le he dicho nada.', 'p_seen2', () => ST.npc_ramiro && !ST.told6B],
@@ -9237,14 +9313,32 @@ const TREES = {
     p_noone: { line: 'Porque en este edificio nunca es nadie. Siempre hay alguien mirando. ...Escúchame bien.', opts: [['¿Mirando quién?', 'p_ros'], ['Yo solo traigo una pizza.', 'p_pizza']] },
     p_ok: { line: 'No. Hace un mes que no estoy bien. (Baja la voz) Y tú tampoco vas a estar bien si te quedas mucho aquí.', opts: [['¿Qué ha pasado?', 'p_ros'], ['Le doy la pizza y me voy.', 'p_pizza']] },
     p_pizza: { line: '(Coge la caja sin mirarla) Yo no quería pizza, hijo. Me hicieron llamar a la pizzería. Pedí que la subiera «el chico nuevo»... como me dijeron.', act: 'pizza', opts: [['¿Quién le hizo llamar?', 'p_ros'], ['¿Por qué el chico nuevo?', 'p_bait']] },
-    p_bait: { line: 'Porque a ti no te va a echar de menos nadie esta noche. Rosario necesitaba a alguien de fuera para la reunión del trece. (Se le quiebra la voz) Me prometieron que si llamaba me devolvían a Lucía.', opts: [['¿Quién es Lucía?', 'p_ros'], ['¿Y por qué me lo cuenta?', 'p_why2']] },
+    p_bait: { line: 'Porque a ti no te va a echar de menos nadie esta noche. Rosario necesitaba a alguien de fuera para la reunión del trece. (Se le quiebra la voz) Me prometieron que si llamaba me devolvían a Lucía.', set: 'knowLucia', opts: [['¿Quién es Lucía?', 'p_ros'], ['¿Y por qué me lo cuenta?', 'p_why2']] },
     p_why2: { line: 'Porque no puedo. Te he visto subir con tu caja y tu gorra, y no puedo hacerte lo que le hicieron a ella.', opts: [['¿Qué le hicieron?', 'p_luc'], ['Hay que llamar a la policía.', 'p_poli']] },
     p_go: { line: 'Ya lo es. Te estaban esperando a ti. (Mira detrás de ti) Desde que has entrado por el portal.', opts: [['¿Quién me esperaba?', 'p_ros'], ['¿A mí? ¿Por qué?', 'p_bait']] },
-    p_ros: { line: 'Rosario, la portera. Hace «reuniones» en el sótano y baja todo el bloque. Todos. El mes pasado se llevaron a mi hija, a Lucía. Dicen que fue «elegida». Esta noche el elegido eres tú.', act: 'pizza', opts: [['¿Elegido para qué?', 'p_luc'], ['¿Yo? ¿Por qué yo?', 'p_bait'], ['Hay que llamar a la policía.', 'p_poli']] },
-    p_luc: { line: '(Niega con la cabeza) No lo sé. Nadie me lo dice. Su cuarto sigue como lo dejó. Y los vecinos me sonríen en la escalera... como si no hubiera pasado nada.', opts: [['Hay que llamar a la policía.', 'p_poli'], ['¿Por qué no se va usted?', 'p_why']] },
+    p_ros: { line: 'Rosario, la portera. Hace «reuniones» en el sótano y baja todo el bloque. Todos. El mes pasado se llevaron a mi hija, a Lucía. Dicen que fue «elegida». Esta noche el elegido eres tú.', act: 'pizza', set: 'knowLucia', opts: [['¿Elegido para qué?', 'p_luc'], ['¿Yo? ¿Por qué yo?', 'p_bait'], ['¿Hay alguien en quien pueda confiar?', 'p_trust'], ['Hay que llamar a la policía.', 'p_poli']] },
+    p_luc: { line: '(Niega con la cabeza) No lo sé. Nadie me lo dice. Tenía diecisiete años y quería ser enfermera. Su cuarto sigue como lo dejó. Y los vecinos me sonríen en la escalera... como si no hubiera pasado nada.', opts: [['Hay que llamar a la policía.', 'p_poli'], ['¿Por qué no se va usted?', 'p_why'], ['¿Hay alguien en quien pueda confiar?', 'p_trust']] },
+    p_trust: { line: 'Marisa, la del tercero B. Llegó en septiembre; todavía no es de ellos. (Te agarra la muñeca) Pero el trece la van a «presentar». Como a Lucía. De los demás, ni te acerques. Ni al simpático del quinto.', opts: [['Hay que llamar a la policía.', 'p_poli'], ['¿Por qué no se va usted?', 'p_why']] },
     p_why: { line: 'Porque si me voy, Lucía se queda sola con ellos. Y porque no me dejarían llegar ni al portal.', opts: [['Hay que llamar a la policía.', 'p_poli']] },
-    p_poli: { line: 'Mi teléfono lo escuchan. Tienes que salir tú y llamar desde fuera. Y no te fíes de nadie de este edificio. De nadie. Por muy amables que sean contigo.', opts: [['¿Y usted qué va a hacer?', 'p_end'], ['Vale. Me voy ya.', 'p_end']] },
+    p_poli: { line: 'Mi teléfono lo escuchan. Tienes que salir tú y llamar desde fuera. Hay una cabina en la esquina. Y no te fíes de nadie de este edificio. De nadie. Por muy amables que sean contigo.', opts: [['¿Y usted qué va a hacer?', 'p_end'], ['Vale. Me voy ya.', 'p_end']] },
     p_end: { line: 'Yo me encierro y espero. (Rebusca en el mueble del recibidor y te pone algo frío en la mano) Toma. Era de Lucía. Ahí abajo vas a necesitar una linterna. Baja despacio y, si la oyes tararear, escón...', end: 'pilar' },
+  },
+  // la cabina de la esquina: el 091 (el final)
+  police: {
+    start: { line: '091, policía. ¿Cuál es su emergencia?', opts: [['Hay gente retenida en un edificio. Bloque 13.', 'c1'], ['La portera de mi... de un edificio... (no te salen las palabras)', 'c0']] },
+    c0: { line: 'Tranquilo. Respire. Dígame la dirección y qué está pasando.', opts: [['Bloque 13. Hay gente retenida dentro.', 'c1']] },
+    c1: { line: 'Bloque 13, de acuerdo. ¿Quién está retenido? ¿Hay alguien herido?', opts: [
+      ['Una chica en el tercero B, Marisa. Esta noche iban a por ella.', 'c_mar', () => ST.marisaAsk],
+      ['Una mujer en el sexto B. Se llevaron a su hija, Lucía, hace un mes.', 'c_luc', () => ST.knowLucia],
+      ['No lo sé. Todo el edificio... hacen reuniones en el sótano.', 'c_vago']] },
+    c_mar: { line: 'Tercero B, una mujer joven, de acuerdo. (Se oye teclear) ¿Algo más? ¿Algún menor? ¿Armas?', set: 'toldMarisa', opts: [
+      ['Y en el sexto B: desapareció una chica de diecisiete años, Lucía.', 'c_luc2', () => ST.knowLucia], ['Tengo una foto. Están todos en el sótano.', 'c_foto']] },
+    c_luc: { line: '¿Una menor desaparecida hace un mes? (La voz cambia) ¿Se denunció?', set: 'toldLucia', opts: [
+      ['Y una chica en el tercero B, Marisa. Iban a por ella esta noche.', 'c_mar2', () => ST.marisaAsk], ['Tengo una foto. Están todos en el sótano.', 'c_foto']] },
+    c_luc2: { line: 'Una menor desaparecida. Esto ya es otra cosa. Le paso la nota al grupo de menores.', set: 'toldLucia', opts: [['Tengo una foto. Están todos en el sótano.', 'c_foto']] },
+    c_mar2: { line: 'Tercero B. Anotado. (Teclea rápido) Siga.', set: 'toldMarisa', opts: [['Tengo una foto. Están todos en el sótano.', 'c_foto']] },
+    c_vago: { line: '(Un silencio) Reuniones en un sótano. De acuerdo. ¿Y usted desde dónde llama?', opts: [['Desde la cabina de la esquina. Tengo una foto.', 'c_foto']] },
+    c_foto: { line: 'No toque nada más y no vuelva a entrar. Una patrulla va de camino. Quédese en la cabina, a la vista, hasta que lleguen.', end: 'call' },
   },
 };
 function dlgShow(id) {
@@ -9281,7 +9375,7 @@ function dlgKey(e) {
   else if (c === 'ArrowDown' || c === 'KeyS') { DLG.sel = (DLG.sel + 1) % L; dlgRender(); }
   else if (c === 'KeyE' || c === 'Enter') dlgPick(DLG.sel);
 }
-$('dlg').addEventListener('click', (e) => { const op = e.target.closest('.op'); if (!op || !DLG.node) return; dlgPick([...$('dlg').querySelectorAll('.op')].indexOf(op)); });
+$('dlg').addEventListener('click', (e) => { if (DLG.node && DLG.typing) { DLG.i = DLG.text.length; DLG.typing = false; dlgRender(); return; } const op = e.target.closest('.op'); if (!op || !DLG.node) return; dlgPick([...$('dlg').querySelectorAll('.op')].indexOf(op)); });
 
 /* ---------------- escenas ---------------- */
 function npcFace(n) { const p = n.g.position; n.g.rotation.y = Math.atan2(P.pos.x - p.x, P.pos.z - p.z); }
@@ -9361,6 +9455,7 @@ function npcEnd(kind) {
     setTimeout(() => sub('ERNESTO: (gritando hacia la escalera) ¡ROSARIO! ¡EL DE LA PIZZA ESTÁ EN EL QUINTO!', 3.6), 900);
     setTimeout(() => { if (MODE === 'play') farHum(Math.max(0, Math.round(P.pos.y / H) - 3), 9); }, 4200);
   }
+  if (kind === 'call') setTimeout(endingAfterCall, 1400);   // la llamada al 091: llega la patrulla (ending.js)
   if (kind === 'noise') { SFX.sting(0.5); setTimeout(() => { makeNoise(P.pos.clone(), 60); if (S.state !== 'dormant' && S.state !== 'chase') { S.state = 'investigate'; S.investigateP = P.pos.clone(); planTo(P.pos.clone()); S.voice && S.voice.setMode('near'); } }, 400); }
 }
 function updateDialogue(dt) {
@@ -9444,5 +9539,259 @@ function npcStory(dt, pf) {
     npcBurst('julian');
   }
 }
+/* =====================================================================
+   BLOQUE 13 — el final: sales a la calle, llamas al 091 desde la cabina,
+   llega la patrulla y Rosario baja a recibirla. Lo que hayas averiguado
+   (Marisa, Lucía) cambia lo que le cuentas a la policía y el desenlace.
+   ===================================================================== */
+const END = { booth: new V3(9.0, 0, 5.55), car: null, lights: [], wins: [], t: 0, step: 0, look: null, siren: null };
+
+function buildEnding() {
+  const bx = END.booth.x, bz = END.booth.z;
+  const Mfr = ps1Mat(T.white, { color: 0x8c949a }), Mpan = ps1Mat(T.white, { color: 0x5d6a72 });
+  const Msign = ps1Mat(signText(['TELÉFONO'], 128, 24, '#1d3e66', '#e9e4d2', 'bold 15px monospace'), { emissive: 0xffffff });
+  // cabina: postes, techo, paneles bajos y el teléfono en la pared del fondo (abierta hacia el portal)
+  for (const [x, z] of [[-0.5, -0.5], [0.5, -0.5], [-0.5, 0.5], [0.5, 0.5]]) solid(Mfr, bx + x - 0.04, bx + x + 0.04, 0, 2.3, bz + z - 0.04, bz + z + 0.04);
+  box(Mfr, bx - 0.56, bx + 0.56, 2.3, 2.42, bz - 0.56, bz + 0.56);
+  box(Msign, bx - 0.5, bx + 0.5, 2.16, 2.3, bz - 0.551, bz - 0.549, { faces: '-z', fit: [0, 0, 1, 1] });
+  box(Msign, bx - 0.5, bx + 0.5, 2.16, 2.3, bz + 0.549, bz + 0.551, { faces: '+z', fit: [0, 0, 1, 1] });
+  solid(Mpan, bx + 0.46, bx + 0.5, 0, 1.0, bz - 0.46, bz + 0.46);   // fondo
+  solid(Mpan, bx - 0.46, bx + 0.46, 0, 0.9, bz + 0.46, bz + 0.5); solid(Mpan, bx - 0.46, bx + 0.46, 0, 0.9, bz - 0.5, bz - 0.46);
+  box(Mpan, bx + 0.47, bx + 0.5, 1.0, 2.16, bz - 0.46, bz + 0.46, { faces: '-x' });
+  box(M.dark, bx + 0.36, bx + 0.47, 1.18, 1.6, bz - 0.13, bz + 0.13);              // aparato
+  box(M.metal, bx + 0.34, bx + 0.36, 1.3, 1.5, bz - 0.08, bz + 0.08, { faces: '-x' });
+  box(M.dark, bx + 0.3, bx + 0.36, 1.42, 1.62, bz + 0.1, bz + 0.16);               // auricular
+  addLight(bx - 0.1, 2.1, bz, 0xcfe0ff, 3.4, { i: 0.9, band: [-0.5, 3], group: 'street' });
+  interact(new V3(bx + 0.2, 1.4, bz), 1.6, () => ST.outside && !ST.called && MODE === 'play' ? 'Llamar al 091' : null, () => endingCall());
+
+  // ventanas de la fachada que se encenderán al final (una con alguien asomado en cada planta; la del 6ºB, nunca)
+  const winTex = (who) => makeTex(32, 40, (g, w, h) => {
+    const gr = g.createLinearGradient(0, 0, 0, h); gr.addColorStop(0, '#f2c47a'); gr.addColorStop(1, '#c98a3c'); g.fillStyle = gr; g.fillRect(0, 0, w, h);
+    g.fillStyle = 'rgba(90,50,20,.35)'; g.fillRect(15, 0, 2, h); g.fillRect(0, 19, w, 2);
+    if (who) { g.fillStyle = '#1a120c'; g.beginPath(); g.arc(16 + who * 3, 18, 6, 0, 6.3); g.fill(); g.fillRect(6 + who * 3, 24, 20, 16); }
+  }, false);
+  // encima de las ventanas pintadas en la textura de la fachada (rejilla de 4 m: x = 4k+0.875 / 4k+2.75, y = 4k+1.125 / 4k+3.0)
+  const spots = [[-7.125, 5.125], [-3.125, 7.0], [2.75, 5.125], [6.75, 9.125], [-5.25, 11.0], [0.875, 11.0], [4.875, 13.125], [-1.25, 13.125], [-9.25, 15.0], [2.75, 15.0], [-3.125, 17.125], [8.875, 7.0]];
+  for (const [x, y] of spots) {
+    const who = Math.random() < 0.8 ? (Math.random() < 0.5 ? -1 : 1) : 0;
+    const m = boxMesh(ps1Mat(winTex(who), { emissive: 0xffffff, fogK: 0.25 }), x - 0.5, x + 0.5, y - 0.625, y + 0.625, 4.16, 4.17, { faces: '+z', fit: [0, 0, 1, 1] });
+    m.visible = false; scene.add(m); END.wins.push(m);
+  }
+}
+
+/* ---------- sonidos: marcar el 091 y la sirena ---------- */
+function dialTone() {
+  if (!SND.ctx) return; const out = flat(0.35);
+  const T0 = now(), dtmf = { 0: [941, 1336], 9: [852, 1477], 1: [697, 1209] };
+  ['0', '9', '1'].forEach((d, i) => { for (const f of dtmf[d]) { const o = SND.ctx.createOscillator(); o.frequency.value = f; const g = gainNode(0); const t = T0 + 0.25 + i * 0.32; g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(0.18, t + 0.01); g.gain.setValueAtTime(0.18, t + 0.18); g.gain.linearRampToValueAtTime(0, t + 0.2); o.connect(g); g.connect(out.input); o.start(t); o.stop(t + 0.22); } });
+  for (let r = 0; r < 2; r++) { const o = SND.ctx.createOscillator(); o.frequency.value = 425; const g = gainNode(0); const t = T0 + 1.5 + r * 1.6; g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(0.12, t + 0.02); g.gain.setValueAtTime(0.12, t + 1.0); g.gain.linearRampToValueAtTime(0, t + 1.02); o.connect(g); g.connect(out.input); o.start(t); o.stop(t + 1.05); }
+}
+function sirenStart() {
+  if (!SND.ctx || END.siren) return;
+  const out = flat(1, 0.3), o = SND.ctx.createOscillator(), lp = filt('lowpass', 1800), g = gainNode(0);
+  o.type = 'square'; o.connect(lp); lp.connect(g); g.connect(out.input);
+  const t = now(); for (let i = 0; i < 60; i++) o.frequency.setValueAtTime(i % 2 ? 660 : 880, t + i * 0.42);
+  g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(0.05, t + 2.5); g.gain.exponentialRampToValueAtTime(0.16, t + 8);
+  o.start(t); END.siren = { o, g };
+}
+function sirenStop() { const s = END.siren; if (!s) return; const t = now(); s.g.gain.cancelScheduledValues(t); s.g.gain.setTargetAtTime(0.0001, t, 0.25); s.o.stop(t + 1.5); END.siren = null; }
+
+/* ---------- la patrulla ---------- */
+function buildCar() {
+  const g = new THREE.Group();
+  const Mb = ps1Mat(T.white, { color: 0xe6e6e2, emissive: 0x262626 }), Ms = ps1Mat(T.white, { color: 0x24408c }), Mbar = ps1Mat(T.white, { color: 0x4070ff, emissive: 0x3050ff });
+  const Mtxt = ps1Mat(signText(['POLICÍA'], 128, 20, '#e6e6e2', '#24408c', 'bold 15px monospace'), { emissive: 0x333333 });
+  g.add(boxMesh(Mb, -2.1, 2.1, 0.25, 0.85, -0.85, 0.85)); g.add(boxMesh(Mb, -1.2, 1.0, 0.85, 1.3, -0.78, 0.78));
+  g.add(boxMesh(M.dark, -1.15, 0.95, 0.9, 1.25, -0.8, 0.8, { faces: '+z-z' })); g.add(boxMesh(M.dark, 0.95, 1.02, 0.9, 1.25, -0.72, 0.72, { faces: '+x' }));
+  g.add(boxMesh(Ms, -2.1, 2.1, 0.5, 0.62, -0.86, 0.86, { faces: '+z-z' })); g.add(boxMesh(Mtxt, -0.9, 0.9, 0.6, 0.8, -0.861, 0.861, { faces: '+z-z', fit: [0, 0, 1, 1] }));
+  g.add(boxMesh(Mbar, -0.35, 0.35, 1.3, 1.42, -0.5, 0.5));
+  for (const [x, z] of [[-1.35, -0.86], [1.35, -0.86], [-1.35, 0.86], [1.35, 0.86]]) { const w = new THREE.Mesh(new THREE.CylinderGeometry(0.3, 0.3, 0.2, 10), M.dark); w.rotation.x = Math.PI / 2; w.position.set(x, 0.3, z); g.add(w); }
+  g.add(boxMesh(M.lampOn, 2.08, 2.11, 0.6, 0.72, -0.7, -0.45)); g.add(boxMesh(M.lampOn, 2.08, 2.11, 0.6, 0.72, 0.45, 0.7));
+  g.traverse(o => { if (o.isMesh) o.frustumCulled = false; });
+  g.position.set(-46, 0, 11.2); scene.add(g); END.car = g;
+  END.blue = addLight(-46, 1.6, 11.2, 0x3a5cff, 14, { i: 2.2, band: [-1, 9], group: 'street' }); END.blue.pri = 0.02;
+  END.head = addLight(-44, 0.8, 11.2, 0xfff0d0, 9, { i: 1.2, band: [-1, 4], group: 'street' });
+}
+
+/* ---------- secuencia ---------- */
+// el portal se abre con la foto: sales a la calle y Rosario se queda dentro
+function endingExit() {
+  if (ST.outside) return; ST.outside = true; ST.escape = false;
+  S.state = 'dormant'; S.g.visible = false; S.path = []; if (S.voice) S.voice.setMode('off');
+  setTension(0, false); setRiser(0, true);
+  const d = WORLD.frontDoor; setTimeout(() => { d.setOpen(false); d.locked = true; d.lockedText = 'Cerrado. Al otro lado del cristal no se ve a nadie.'; d.onTry = null; SFX.thump(d.pos.clone(), 1, 60); }, 700);
+  setTimeout(() => sub('NICO: (jadeando) ...Fuera. Estoy fuera.', 2.6), 1300);
+  setTimeout(() => { sub('NICO: La cabina. Pilar dijo que había una cabina en la esquina.', 3.4); setObjective('Llama a la policía desde la cabina de la esquina.'); }, 4300);
+  checkpoint();
+}
+function endingCall() {
+  if (ST.called) return;
+  dialTone();
+  const g = new THREE.Group(); g.position.set(END.booth.x + 0.4, -0.02, END.booth.z); scene.add(g);
+  NPC.police = { key: 'police', def: { who: '091', voice: { f: 320, v: 15, vol: 0.12, type: 'square', dur: 0.03, muffle: 1600 } }, g, body: new THREE.Group(), door: null, home: g.position.clone(), t: 0, anim: null };
+  setTimeout(() => npcStart(NPC.police, { wait: 0.4 }), 3300);
+  sub('Descuelgas. Marcas el 091. Da tono...', 3);
+}
+function endingAfterCall() {
+  ST.called = true; END.t = 0; END.step = 0;
+  setObjective('Espera a la patrulla junto a la cabina.');
+  buildCar();
+}
+const END_STEPS = [
+  [1.5, () => sub('NICO: (con la voz temblando) Vale... vale. Ya vienen.', 2.6)],
+  [4.0, () => sirenStart()],
+  [7.0, () => { END.drive = 0; }],
+  [12.5, () => { sirenStop(); SFX.thump(END.car.position.clone().add(new V3(0, 1, -1)), 0.7, 120); }],
+  [13.6, () => { sub('AGENTE: ¿Has llamado tú, chaval? ¿Dónde está ese sótano?', 3.2); MODE = 'cine'; UI.hud.classList.remove('on'); UI.prompt.innerHTML = ''; END.look = new V3(-9, 1.55, 4.0); END.camTo = new V3(-6.0, 0, 9.2); }],
+  [16.5, () => { const d = WORLD.frontDoor; d.locked = false; d.setOpen(true); SFX.buzzer(d.pos.clone(), 1.0);
+    END.pl = addLight(-9, 2.4, 3.3, 0xffd9a0, 6.5, { i: 1.8, band: [-0.5, 3.6], group: 'street' }); END.pl.pri = 0.03;   // la luz del portal le da por detrás
+    porteraActivate(); setPorteraPos(new V3(-9, 0, 3.55)); S.state = 'scene'; S.yaw = 0; S.g.visible = true; if (S.voice) S.voice.setMode('off'); }],
+  [18.0, () => sub('ROSARIO: (en bata, con el llavero en la mano) Buenas noches, agentes. Aquí no ha pasado nada. El chico estará confundido. Lleva toda la noche dando golpes por la escalera.', 5.4, { pos: new V3(-9, 1.6, 3.6) })],
+  [24.0, () => sub('AGENTE: Ya. Vamos a echar un vistazo igualmente, señora. ¿Nos abre el sótano?', 3.6)],
+  [28.2, () => sub('ROSARIO: (sonríe) Claro. Pasen, pasen. ...Aquí no tenemos nada que esconder. (Te mira) Y tú tampoco, hijo.', 4.6, { pos: new V3(-9, 1.6, 3.6) })],
+  [33.5, () => { END.look = new V3(-0.8, 9.0, 4.1); END.camTo = new V3(-0.5, 0, 12.8); END.winT = 0; sub('Una a una, se encienden las ventanas del Bloque 13.', 3.6); }],
+  [38.5, () => sub('En cada ventana hay un vecino mirando. En la del sexto B, nadie.', 4.2)],
+  [43.5, () => {
+    END.look = ST.toldMarisa ? new V3(-6, 1.4, 6) : new V3(-1.5, 3 * H + 1.4, 4.1);
+    if (ST.toldMarisa && NPC.marisa) { const m = NPC.marisa.g; m.visible = true; END.mar = 0; m.position.set(-9, 0, 3.9); }
+    if (ST.toldMarisa) sub('Una agente sube al tercero B. Al rato baja con Marisa, envuelta en una manta. Al pasar a tu lado no dice nada. Solo te aprieta la mano.', 5.6);
+    else sub('En la ventana del tercero B, alguien sopla una vela.', 3.6);
+  }],
+  [50.0, () => { UI.fade.style.transition = 'opacity 2.4s'; UI.fade.style.opacity = 1; }],
+  [53.0, () => { UI.fade.style.transition = ''; endGame(); }],
+];
+function endingTick(dt) {
+  // salir por el portal (ya abierto) a la acera
+  if (ST.photo && !ST.outside && WORLD.frontDoor && WORLD.frontDoor.open && P.pos.z > 4.35 && Math.abs(P.pos.y) < 0.5) endingExit();
+  if (!ST.called) return;
+  END.t += dt;
+  while (END.step < END_STEPS.length && END.t >= END_STEPS[END.step][0]) END_STEPS[END.step++][1]();
+  endingAnim(dt);
+}
+function endingAnim(dt) {
+  const c = END.car;
+  if (c && END.drive !== undefined && END.drive < 1) {
+    END.drive = Math.min(1, END.drive + dt / 5.2); const e = 1 - Math.pow(1 - END.drive, 2.4);
+    c.position.x = -46 + (2.5 + 46) * e; END.head.pos.set(c.position.x + 2.3, 0.8, 11.2);
+  }
+  if (c && END.blue) { END.blue.pos.set(c.position.x, 1.7, 11.2); END.blue.on = (Math.floor(END.t * 5) % 2) === 0; }
+  if (END.mar !== undefined && END.mar < 1 && NPC.marisa) {   // Marisa sale del portal hacia la patrulla
+    END.mar = Math.min(1, END.mar + dt / 7); const m = NPC.marisa.g, a = new V3(-9, 0, 3.9), b = new V3(1.2, 0, 10.0);
+    m.position.lerpVectors(a, b, END.mar); m.rotation.y = Math.atan2(b.x - a.x, b.z - a.z); m.position.y = Math.abs(Math.sin(END.mar * 40)) * 0.02;
+  }
+  if (END.winT !== undefined) { END.winT += dt; END.wins.forEach((w, i) => { if (END.winT > 0.35 + i * 0.33) w.visible = true; }); }
+}
+// modo cine: la cámara mira sola hacia donde pasa la escena
+function updateCine(dt) {
+  if (END.look) {
+    const e = camera.position, L = END.look, dx = L.x - e.x, dz = L.z - e.z;
+    const yT = Math.atan2(-dx, -dz), pT = Math.atan2(L.y - e.y, Math.hypot(dx, dz));
+    P.yaw = angLerp(P.yaw, yT, Math.min(1, dt * 2.4)); P.pitch += (clamp(pT, -0.6, 0.75) - P.pitch) * Math.min(1, dt * 2.4);
+  }
+  if (END.camTo) { const k = Math.min(1, dt * 0.9); P.pos.x += (END.camTo.x - P.pos.x) * k; P.pos.z += (END.camTo.z - P.pos.z) * k; }   // a la acera de enfrente, para verlo todo
+  placeCamera(dt, P.eyeH);
+  if (S.state === 'scene') { S.moving = 0; animPortera(dt); }
+  endingTick(dt);
+}
+/* =====================================================================
+   BLOQUE 13 — controles táctiles (móvil, en vertical o apaisado):
+   joystick a la izquierda, arrastrar a la derecha para mirar y botones.
+   ===================================================================== */
+const TOUCH = { on: false, mx: 0, my: 0, run: false };
+window.TOUCH = TOUCH;
+(function () {
+  const coarse = (window.matchMedia && matchMedia('(pointer: coarse)').matches) || (navigator.maxTouchPoints > 0 && 'ontouchstart' in window);
+  if (!coarse && !/[?&]touch\b/.test(location.search)) return;
+  TOUCH.on = true;
+  document.body.classList.add('touch');
+
+  // textos del menú
+  const keys = document.querySelector('#menu .keys');
+  if (keys) keys.innerHTML = '<b>Joystick</b> (izquierda) moverse · <b>arrastra</b> a la derecha para mirar<br><b>USAR</b> abrir, coger, hablar · <b>LUZ</b> linterna · <b>AGACHAR</b> · <b>CORRER</b> · <b>II</b> pausa';
+  const sl = document.querySelector('label[for="sens"]'); if (sl) sl.textContent = 'Sensibilidad';
+
+  const ui = document.createElement('div'); ui.id = 'tc';
+  ui.innerHTML = '<div id="tcL"></div><div id="tcR"></div>' +
+    '<div id="tcStick"><div id="tcKnob"></div></div>' +
+    '<button id="tcUse">USAR</button><button id="tcFl">LUZ</button><button id="tcCr">AGACHAR</button>' +
+    '<button id="tcRun">CORRER</button><button id="tcPause">II</button>';
+  document.body.appendChild(ui);
+  const $t = (id) => document.getElementById(id);
+  const stick = $t('tcStick'), knob = $t('tcKnob');
+  const key = (code) => { document.dispatchEvent(new KeyboardEvent('keydown', { code, bubbles: true })); document.dispatchEvent(new KeyboardEvent('keyup', { code, bubbles: true })); };
+
+  // joystick que aparece donde pones el dedo
+  const R = 56; let sid = null, sx = 0, sy = 0;
+  const homeStick = () => { stick.classList.remove('on'); stick.style.left = ''; stick.style.top = ''; knob.style.transform = ''; TOUCH.mx = TOUCH.my = 0; };
+  $t('tcL').addEventListener('touchstart', (e) => {
+    e.preventDefault(); if (sid !== null) return;
+    const t = e.changedTouches[0]; sid = t.identifier; sx = t.clientX; sy = t.clientY;
+    stick.classList.add('on'); stick.style.left = (sx - 70) + 'px'; stick.style.top = (sy - 70) + 'px';
+  }, { passive: false });
+  // mirar arrastrando
+  let lid = null, lx = 0, ly = 0, lt = 0, lmoved = 0;
+  $t('tcR').addEventListener('touchstart', (e) => {
+    e.preventDefault(); if (lid !== null) return;
+    const t = e.changedTouches[0]; lid = t.identifier; lx = t.clientX; ly = t.clientY; lt = performance.now(); lmoved = 0;
+  }, { passive: false });
+  document.addEventListener('touchmove', (e) => {
+    for (const t of e.changedTouches) {
+      if (t.identifier === sid) {
+        let dx = t.clientX - sx, dy = t.clientY - sy; const d = Math.hypot(dx, dy);
+        if (d > R) { dx *= R / d; dy *= R / d; }
+        knob.style.transform = `translate(${dx}px,${dy}px)`;
+        const m = Math.min(1, d / R), dz = 0.12, k = m < dz ? 0 : (m - dz) / (1 - dz) / (m || 1);
+        TOUCH.mx = dx / R * k; TOUCH.my = -dy / R * k;
+      } else if (t.identifier === lid && MODE === 'play') {
+        const dx = t.clientX - lx, dy = t.clientY - ly; lx = t.clientX; ly = t.clientY; lmoved += Math.abs(dx) + Math.abs(dy);
+        const k = 0.0048 * SET.sens;
+        P.yaw -= dx * k; P.pitch = clamp(P.pitch - dy * k, -1.35, 1.35);
+      }
+    }
+    if (sid !== null || lid !== null) e.preventDefault();
+  }, { passive: false });
+  const end = (e) => {
+    for (const t of e.changedTouches) {
+      if (t.identifier === sid) { sid = null; homeStick(); }
+      if (t.identifier === lid) {
+        lid = null;
+        // un toque corto sin arrastrar: usar lo que tengas delante
+        if (lmoved < 10 && performance.now() - lt < 260 && MODE === 'play' && (ST.best || P.hidden)) { key('KeyE'); TOUCH.usedAt = performance.now(); }
+      }
+    }
+  };
+  document.addEventListener('touchend', end); document.addEventListener('touchcancel', end);
+
+  // botones
+  const btn = (id, f) => $t(id).addEventListener('touchstart', (e) => { e.preventDefault(); e.stopPropagation(); f(); }, { passive: false });
+  btn('tcUse', () => { key('KeyE'); TOUCH.usedAt = performance.now(); });
+  btn('tcFl', () => key('KeyF'));
+  btn('tcCr', () => { key('KeyC'); });
+  btn('tcRun', () => { TOUCH.run = !TOUCH.run; if (TOUCH.run && P.crouch) P.crouch = false; });
+  btn('tcPause', () => { if (MODE === 'play') pauseGame(); });
+
+  // fuera de la partida: tocar cierra notas y completa el texto de las conversaciones
+  document.addEventListener('touchend', (e) => {
+    if (e.target.closest && e.target.closest('#tc button, .btn, #lock, #dlg .op, input, select')) return;
+    if (performance.now() - (TOUCH.usedAt || 0) < 400) return;   // el mismo toque que la abrió
+    if (MODE === 'note') key('KeyE');
+    else if (MODE === 'dlg' && DLG.node && DLG.typing) key('Space');
+  });
+  // pantalla completa al empezar (en el móvil se gana mucho espacio)
+  const sb = document.getElementById('startBtn');
+  if (sb) sb.addEventListener('click', () => { try { const de = document.documentElement; (de.requestFullscreen || de.webkitRequestFullscreen || (() => { })).call(de); } catch (e) { } });
+
+  // estado de los botones
+  (function tick() {
+    const play = MODE === 'play';
+    document.body.classList.toggle('tplay', play);
+    if (!play && sid !== null) { sid = null; homeStick(); }
+    if (!play) lid = null;
+    $t('tcUse').classList.toggle('ready', play && !!(ST.best || P.hidden));
+    $t('tcFl').classList.toggle('lit', !!(ST.hasFL && P.fl)); $t('tcFl').style.display = ST.hasFL ? '' : 'none';
+    $t('tcCr').classList.toggle('lit', !!P.crouch); $t('tcRun').classList.toggle('lit', TOUCH.run);
+    requestAnimationFrame(tick);
+  })();
+})();
 </script>
 </body></html>

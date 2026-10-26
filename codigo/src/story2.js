@@ -9,7 +9,7 @@ function lockRender() {
   const el = $('lock'), o = LOCK.o;
   el.innerHTML = `<div class="lt">${o.title}</div><div class="lh">${o.hint}</div><div class="dials">` +
     LOCK.cur.map((v, i) => `<div class="dial${i === LOCK.sel ? ' on' : ''}" data-i="${i}"><i data-d="1">▲</i><b>${v}</b><i data-d="-1">▼</i></div>`).join('') +
-    `</div><div class="lk">↑ ↓ cambiar · ← → mover · números · <b style="color:#e0a040;font-weight:normal">E</b> probar · ESC salir</div>`;
+    `</div><div class="lb"><span data-a="try">PROBAR</span><span data-a="exit">SALIR</span></div>` + (window.TOUCH && TOUCH.on ? '' : `<div class="lk">↑ ↓ cambiar · ← → mover · números · <b style="color:#e0a040;font-weight:normal">E</b> probar · ESC salir</div>`);
 }
 function lockSpin(i, d) { LOCK.sel = i; LOCK.cur[i] = (LOCK.cur[i] + d + 10) % 10; SFX.click(null, 0.18); lockRender(); }
 function lockTry() {
@@ -33,6 +33,7 @@ function lockKey(e) {
   e.preventDefault();
 }
 $('lock').addEventListener('click', (e) => {
+  const act = e.target.closest('[data-a]'); if (act) { if (act.dataset.a === 'try') lockTry(); else closeLock(); return; }
   const dial = e.target.closest('.dial'); if (!dial) return;
   const i = +dial.dataset.i, d = e.target.dataset.d ? +e.target.dataset.d : 1; lockSpin(i, d);
 });
@@ -314,6 +315,7 @@ function startRoof() {
 }
 function storyExtras(dt, pf) {
   npcStory(dt, pf);
+  endingTick(dt);
   updateRondas(dt, pf);
   updateDoorSteps(dt);
   updateRitual(dt, pf);

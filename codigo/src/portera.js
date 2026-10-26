@@ -286,6 +286,7 @@ function porteraUpdate(dt) {
   if (S.state === 'rush') { animPortera(dt); return; }
   if (S.state === 'mirror' || S.state === 'edge') { S.moving = 0; animPortera(dt); voiceUpdate(dt); return; }
   if (S.state === 'cameo') { voiceUpdate(dt); return; }
+  if (S.state === 'scene') { S.moving = 0; animPortera(dt); return; }
 
   // ---- percepción ----
   if (S.state !== 'chase') {
@@ -356,7 +357,7 @@ function porteraUpdate(dt) {
 function voiceUpdate(dt) {
   if (!S.voice) return;
   S.voice.setPos(porteraEye());
-  if (S.state === 'stare' || S.state === 'dormant' || S.state === 'rush' || S.state === 'mirror' || S.state === 'cameo') S.voice.setMode('off');
+  if (S.state === 'stare' || S.state === 'dormant' || S.state === 'rush' || S.state === 'mirror' || S.state === 'cameo' || S.state === 'scene') S.voice.setMode('off');
   else if (S.state === 'edge') S.voice.setMode('hum');
   else if (S.voice.lisa && S.voice.mode === 'off' && S.state !== 'kill') S.voice.setMode(S.state === 'chase' ? 'chase' : (S.state === 'investigate' || S.state === 'search') ? 'near' : 'hum');
   S.voice.update(dt);

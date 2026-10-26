@@ -89,6 +89,8 @@ function buildViewmodel() {
 }
 
 /* ---------------- entrada ---------------- */
+const keyTag = () => window.TOUCH && TOUCH.on ? '' : '<b>[E]</b> ';   // en el móvil se usa el botón USAR
+document.addEventListener('visibilitychange', () => { if (document.hidden) pauseGame(); });
 const isLocked = () => document.pointerLockElement === canvas;
 function lockPointer() { try { const r = canvas.requestPointerLock && canvas.requestPointerLock(); if (r && r.catch) r.catch(() => { }); } catch (e) { } }
 let drag = null;
@@ -160,15 +162,17 @@ function updatePlayer(dt) {
     P.stam = Math.min(1, P.stam + dt / 7); updateBreath(dt);
     placeCamera(dt, 1.52); return;
   }
-  const fw = (KEYS.KeyW || KEYS.KeyZ ? 1 : 0) - (KEYS.KeyS ? 1 : 0), st = (KEYS.KeyD ? 1 : 0) - (KEYS.KeyA || KEYS.KeyQ ? 1 : 0);
-  const moving = fw !== 0 || st !== 0;
-  const wantRun = (KEYS.ShiftLeft || KEYS.ShiftRight) && fw > 0 && !P.exhausted;
+  let fw = (KEYS.KeyW || KEYS.KeyZ ? 1 : 0) - (KEYS.KeyS ? 1 : 0), st = (KEYS.KeyD ? 1 : 0) - (KEYS.KeyA || KEYS.KeyQ ? 1 : 0);
+  const tc = window.TOUCH && TOUCH.on && (TOUCH.mx || TOUCH.my);
+  if (tc) { fw = TOUCH.my; st = TOUCH.mx; }   // joystick del móvil
+  const moving = Math.abs(fw) > 0.06 || Math.abs(st) > 0.06;
+  const wantRun = (KEYS.ShiftLeft || KEYS.ShiftRight || (window.TOUCH && TOUCH.run)) && fw > 0 && !P.exhausted;
   if (wantRun && P.crouch) P.crouch = false;
   const running = wantRun && moving;
   const speed = P.crouch ? 1.15 : running ? 4.0 : 2.15;
   const sy = Math.sin(P.yaw), cy = Math.cos(P.yaw);
   let wx = -sy * fw + cy * st, wz = -cy * fw - sy * st; const wl = Math.hypot(wx, wz) || 1;
-  wx = wx / wl * speed * (moving ? 1 : 0); wz = wz / wl * speed * (moving ? 1 : 0);
+  const amt = moving ? Math.min(1, Math.hypot(fw, st)) : 0; wx = wx / wl * speed * amt; wz = wz / wl * speed * amt;
   const k = Math.min(1, dt * 10); P.vel.x += (wx - P.vel.x) * k; P.vel.z += (wz - P.vel.z) * k;
   const np = new V3(P.pos.x + P.vel.x * dt, P.pos.y, P.pos.z + P.vel.z * dt);
   pushOut(np, 0.3, P.pos.y + 0.38, P.pos.y + P.eyeH + 0.1);
@@ -230,7 +234,7 @@ function updateFlashlight(dt, t) {
 /* ---------------- interacción ---------------- */
 function updateInteract() {
   ST.best = null;
-  if (P.hidden) { UI.prompt.innerHTML = '<b>[E]</b> Salir del armario'; return; }
+  if (P.hidden) { UI.prompt.innerHTML = keyTag() + 'Salir del armario'; return; }
   const cam = camera.position, fwd = new V3(0, 0, -1).applyQuaternion(camera.quaternion);
   let best = null, bs = -1e9, bt = '';
   for (const it of INTER) {
@@ -246,7 +250,7 @@ function updateInteract() {
     best = it; bs = sc; bt = text;
   }
   ST.best = best;
-  UI.prompt.innerHTML = best ? `<b>[E]</b> ${bt}` : '';
+  UI.prompt.innerHTML = best ? `${keyTag()}${bt}` : '';
 }
 
 /* ---------------- GAME: acciones de la historia ---------------- */
@@ -259,7 +263,7 @@ const GAME = {
   },
   openNote(id, cb) {
     MODE = 'note'; ST.noteCb = cb || null; paper();
-    UI.note.innerHTML = NOTES[id] + '<div class="close">[E] cerrar</div>'; UI.note.style.display = 'block'; UI.prompt.innerHTML = '';
+    UI.note.innerHTML = NOTES[id] + '<div class="close">' + (window.TOUCH && TOUCH.on ? 'Toca para cerrar' : '[E] cerrar') + '</div>'; UI.note.style.display = 'block'; UI.prompt.innerHTML = '';
   },
   tryFrontDoor(d) {
     if (ST.phase === 0) { sub('NICO: Primero la pizza. El 6ºB.'); return true; }
@@ -267,7 +271,7 @@ const GAME = {
       if (!ST.photo) { SFX.click(d.pos.clone(), 0.5); sub('NICO: Ya abre... Pero sin pruebas no me va a creer nadie. Primero, la foto.', 3.4); return true; }
       // con la foto: el portal abre y sales a la calle
       d.locked = false; d.setOpen(true); SFX.buzzer(d.pos.clone(), 1.2); P.shake = 0.3;
-      if (!ST.ended) { ST.ended = true; setTimeout(endGame, 900); }
+      if (!ST.exitSaid) { ST.exitSaid = true; setTimeout(() => sub('NICO: ¡Abre! ¡Fuera, fuera!', 1.8), 300); }
       return true;
     }
     if (ST.phase === 1) {
@@ -402,12 +406,22 @@ function endGame() {
   MODE = 'end'; UI.hud.classList.remove('on'); UI.prompt.innerHTML = '';
   if (isLocked()) { ST.ignoreUnlock = true; document.exitPointerLock(); }
   const mins = Math.floor(ST.playT / 60), secs = Math.floor(ST.playT % 60);
-  UI.endTxt.innerHTML = `<p>Nico salió por el portal a las ${String(1 + Math.floor((13 + mins) / 60)).padStart(2, '0')}:${String((13 + mins) % 60).padStart(2, '0')} y no paró de correr hasta la cabina de la esquina. Llamó al 091 con la cámara apretada en la mano.</p>
-  <p>Cuando llegaron los coches patrulla, el Bloque 13 tenía todas las luces encendidas. Rosario abrió el portal en bata, con el llavero en la mano. «Aquí no ha pasado nada, agentes. El chico estará confundido.»</p>
-  <p>Nico les enseñó la cámara. Quedaban dos fotos sin hacer. La otra, la del sótano, tardaría una semana en revelarse.</p>
-  <p>En cada ventana había un vecino mirando. En la del sexto B, nadie.</p>
-  <p>A la mañana siguiente, en la pizzería, el pedido seguía clavado en el tablón: «Bloque 13, 6ºB. Que lo suba el chico nuevo».</p>
-  <p style="color:#8a8378;font-size:20px">Tiempo: ${mins} min ${secs} s · Veces atrapado: ${ST.deaths} · Persecuciones: ${ST.chases}</p>
+  const hh = String(1 + Math.floor((13 + mins) / 60)).padStart(2, '0'), mm = String((13 + mins) % 60).padStart(2, '0');
+  const P_ = [];
+  if (ST.called) {
+    P_.push(`Nico llamó al 091 desde la cabina de la esquina a ${hh === '01' ? 'la' : 'las'} ${hh}:${mm}. La patrulla estuvo dentro del Bloque 13 cuarenta minutos.`);
+    P_.push('En el sótano encontraron sillas, velas apagadas y un tocadiscos. «Una reunión de vecinos», firmó Rosario en el acta. Nadie más quiso declarar.');
+    P_.push(ST.toldMarisa ? 'Marisa durmió esa noche en comisaría. Fue la primera vecina en salir del Bloque 13 en dieciséis años. Al día siguiente se fue a casa de su hermana, en otro barrio, sin volver a por sus cosas.'
+      : 'Nadie preguntó por la chica del tercero B. Nadie sabía que existía. A la semana, en su buzón ya ponía otro nombre.');
+    P_.push(ST.toldLucia ? 'El grupo de menores reabrió el caso de Lucía. En comisaría había una denuncia de hacía un mes: «fuga voluntaria», firmada por la madre. La firma no era de Pilar.'
+      : 'De Lucía no se habló esa noche. En el sexto B la luz no se encendió.');
+  } else {
+    P_.push(`Nico salió por el portal a ${hh === '01' ? 'la' : 'las'} ${hh}:${mm} y no paró de correr hasta la cabina de la esquina.`);
+  }
+  P_.push('La foto del sótano tardaría una semana en revelarse. Hasta entonces Nico no se fijó en lo que había en la pared, detrás de Rosario: una foto suya con la gorra de la pizzería, hecha desde la acera de enfrente. Era de hacía un mes.');
+  P_.push('A la mañana siguiente, en la pizzería, el pedido seguía clavado en el tablón: «Bloque 13, 6ºB. Que lo suba el chico nuevo».');
+  UI.endTxt.innerHTML = P_.map(t => `<p>${t}</p>`).join('') +
+    `<p style="color:#8a8378;font-size:20px">Tiempo: ${mins} min ${secs} s · Veces atrapado: ${ST.deaths} · Persecuciones: ${ST.chases}${ST.called ? ' · Lo que contaste: ' + ((ST.toldMarisa ? 1 : 0) + (ST.toldLucia ? 1 : 0)) + ' de 2' : ''}</p>
   <p style="color:#a3121b">Capítulo 2: EL REVELADO</p>`;
   UI.end.classList.add('on'); UI.fade.style.opacity = 0;
   setTension(0, false); setRiser(0, true); POST.tunnel.value = 0; POST.glitch.value = 0; if (S.voice) S.voice.setMode('off');
@@ -634,6 +648,7 @@ async function init() {
   buildMaterials(); applyTileOverrides(); buildWorldMaterials();
   buildBuilding();
   buildPizzeria();
+  buildEnding();
   const tris = flushBatches(scene);
   buildPortera(); buildViewmodel(); initNPCs();
   setGfx('ps2'); ftfKeep(S.g); charLight(S.g, 0.45, 0.85); applyFtfStyle();
@@ -649,6 +664,7 @@ function loop(nowT) {
   U.uTime.value = t; POST.time.value = t;
   if (MODE === 'play') { updatePlayer(dt); porteraUpdate(dt); updateStory(dt); updateInteract(); }
   else if (MODE === 'dlg') updateDialogue(dt);
+  else if (MODE === 'cine') updateCine(dt);
   else if (MODE === 'kill' || MODE === 'dead') { if (MODE === 'kill') updateKill(dt); else placeCamera(dt, P.eyeH); }
   else if (MODE === 'menu' || MODE === 'intro') {
     camera.position.set(-9.2 + Math.sin(t * 0.13) * 0.4, 1.6, 2.6); camera.rotation.set(-0.05, Math.sin(t * 0.08) * 0.5 + 0.15, 0);

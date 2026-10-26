@@ -646,7 +646,10 @@ postScene.add(new THREE.Mesh(new THREE.PlaneGeometry(2, 2), postMat));
 function resize() {
   const w = window.innerWidth || 800, h = window.innerHeight || 600;
   renderer.setSize(w, h, false);
-  camera.aspect = w / h; camera.updateProjectionMatrix();
+  camera.aspect = w / h;
+  // en vertical (móvil) el ángulo horizontal se quedaba en nada: se fija en unos 74º y se abre el vertical
+  camera.fov = w < h ? THREE.MathUtils.radToDeg(2 * Math.atan(Math.tan(THREE.MathUtils.degToRad(37)) / (w / h))) : 72;
+  camera.updateProjectionMatrix();
   const g = GFX[GFX_MODE] || GFX.ps2;
   const rh = Math.min(RES_H, Math.max(240, h)), rw = Math.max(160, Math.round(rh * w / h));
   if (rt) rt.dispose();

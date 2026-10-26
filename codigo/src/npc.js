@@ -208,56 +208,79 @@ const NPC_CALLS = {
 /* ---------------- conversaciones ---------------- */
 const DLG = { npc: null, node: null, text: '', who: '', i: 0, tt: 0, typing: false, opts: [], sel: 0, wait: 0, endT: 0, tree: null };
 const TREES = {
+  // 2ºC — JULIÁN: parece que te ayuda; en cuanto cierra, avisa a Rosario por la emisora
   julian: {
     start: { line: '¡¿Quién eres?! ¿Qué haces en mi rellano a estas horas? ...¿Te ha abierto ella?', opts: [['Soy el de las pizzas. Se ha ido la luz y no puedo salir.', 'n1'], ['¿Quién es «ella»?', 'n2'], ['(Apartarle de un empujón y salir corriendo)', 'run']] },
-    n1: { line: '¿Pizzas? ...Aquí nadie pide nada desde octubre. Si quieres salir necesitas la luz. Y para la luz, los fusibles que ha quitado la portera del cuadro.', opts: [['¿Dónde están los fusibles?', 'n3'], ['¿Qué portera?', 'n2'], ['Vale. Me voy.', 'ok']] },
-    n2: { line: 'Rosario. Lleva la comunidad desde hace veinte años: las cuentas, las llaves, las reuniones del sótano... Aquí se hace lo que dice ella.', opts: [['¿Y los fusibles?', 'n3'], ['¿Qué reuniones?', 'n5'], ['Aquí pasa algo raro.', 'angry']] },
+    n1: { line: '¿Pizzas? ...Aquí nadie pide nada desde octubre. Si quieres salir necesitas la luz. Y para la luz, los fusibles que ha quitado la portera del cuadro.', opts: [['¿Dónde están los fusibles?', 'n3'], ['¿Qué portera?', 'n2'], ['¿Por qué iba a quitarlos?', 'n6'], ['Vale. Me voy.', 'ok']] },
+    n2: { line: 'Rosario. Lleva la comunidad desde hace veinte años: las cuentas, las llaves, las reuniones del sótano... Aquí se hace lo que dice ella.', opts: [['¿Y los fusibles?', 'n3'], ['¿Qué reuniones?', 'n5'], ['¿Y usted también le hace caso?', 'n7'], ['Aquí pasa algo raro.', 'angry']] },
     n5: { line: '(Se le borra la sonrisa) De la comunidad. Cosas de vecinos. Tú no eres vecino.', opts: [['¿Y los fusibles?', 'n3'], ['Vale. Me voy.', 'ok']] },
-    n3: { line: 'Los ha escondido en los pisos de los que se fueron, que tiene ella las llaves. El de enfrente, el de la niña: lo metió en el baúl de la cría, con su candado. La clave es el cumpleaños de la niña, lo tenía marcado en el calendario.', opts: [['¿Y los otros dos?', 'n4'], ['Gracias.', 'ok']] },
+    n6: { line: 'Para que nadie entre ni salga mientras hay reunión. Siempre lo hace los trece. (Mira hacia la escalera) Esta noche le ha tocado a ella apagar... y a ti estar dentro.', opts: [['¿Dónde están los fusibles?', 'n3'], ['¿Qué pasa los trece?', 'n5']] },
+    n7: { line: '¿Yo? Yo arreglo radios. Tengo la emisora ahí dentro y me paso la noche escuchando a los camioneros. (Se ríe) A mí Rosario me deja tranquilo.', opts: [['¿Una emisora? ¿Puede pedir ayuda con ella?', 'n8'], ['¿Y los fusibles?', 'n3']] },
+    n8: { line: '(Se pone delante de la puerta) Está rota. Se rompió ayer. ...Mira, lo de los fusibles sí te lo puedo decir. Así sales antes.', opts: [['Vale. ¿Dónde están?', 'n3']] },
+    n3: { line: 'Los ha escondido en los pisos de los que se fueron, que tiene ella las llaves. El de enfrente, el de la niña: lo metió en el baúl de la cría, con su candado. La clave es el cumpleaños de la niña, lo tenía marcado en el calendario.', opts: [['¿Y los otros dos?', 'n4'], ['¿Qué le pasó a esa familia?', 'n9'], ['Gracias.', 'ok']] },
+    n9: { line: 'Se fueron. Una noche, con lo puesto. La niña lloraba mucho, se la oía por el patio. (Se encoge de hombros) Hay gente que no aguanta vivir en comunidad.', opts: [['¿Y los otros dos fusibles?', 'n4'], ['Gracias.', 'ok']] },
     n4: { line: 'El del 4ºD, ni lo intentes sin llave. Rosario guarda copia de todas en su casa... y la de su casa, abajo, en el sótano. Ella nunca tira nada.', opts: [['Gracias. De verdad.', 'ok']] },
     ok: { line: 'Venga, chaval. Sin hacer ruido. Y si ves a Rosario, escóndete... por tu bien.', end: 'calm', betray: true },
     angry: { line: '¿Raro? ...Ya verás tú lo que es raro. ¡ROSARIO! ¡AQUÍ HAY UNO QUE NO ES DE LA CASA!', end: 'noise' },
     run: { line: '¡EH! ¡EEEH! ¡QUE SE ESCAPA!', end: 'noise', fast: true },
   },
+  // 1ºA — MANOLO: el vecino de toda la vida que paga puntual y no pregunta
   manolo: {
-    start: { line: '(Un hombre en camiseta se asoma por la puerta del 1ºA) ...¿Sí? ¿Buscas a alguien? Yo no he pedido ninguna pizza.', opts: [['¿Ha visto a alguien en la escalera?', 'm1'], ['¿Sabe cómo salir del edificio?', 'm2'], ['Perdone, me he equivocado de puerta.', 'bye']] },
-    m1: { line: 'A Rosario. Sube y baja toda la noche, mirando quién está en casa. A la mía ya no llama: aquí nunca ha faltado un pago.', opts: [['¿Y si alguien no paga?', 'm3'], ['Gracias.', 'bye']] },
+    start: { line: '(Un hombre en camiseta se asoma por la puerta del 1ºA) ...¿Sí? ¿Buscas a alguien? Yo no he pedido ninguna pizza.', opts: [['¿Ha visto a alguien en la escalera?', 'm1'], ['¿Sabe cómo salir del edificio?', 'm2'], ['¿Qué está escuchando?', 'm5'], ['Perdone, me he equivocado de puerta.', 'bye']] },
+    m1: { line: 'A Rosario. Sube y baja toda la noche, mirando quién está en casa. A la mía ya no llama: aquí nunca ha faltado un pago.', opts: [['¿Y si alguien no paga?', 'm3'], ['¿Desde cuándo manda ella?', 'm6'], ['Gracias.', 'bye']] },
     m2: { line: 'Por el portal no, chaval. Cuando se va la luz, el portal no abre. Y esta noche no se va a ir nadie, ya lo verás.', opts: [['¿Por qué esta noche?', 'm4'], ['¿Ha visto a alguien en la escalera?', 'm1'], ['Gracias.', 'bye']] },
-    m3: { line: 'Pues que se le va la luz. Mi mujer también se quejaba, ¿sabe? Ahora baja conmigo a las reuniones del sótano y está mucho más tranquila.', opts: [['...Me tengo que ir.', 'bye']] },
-    m4: { line: 'Es trece. Los trece hay reunión. (Sonríe) Puede venir, si quiere. A Rosario le gusta la gente nueva.', opts: [['...Me tengo que ir.', 'bye']] },
+    m3: { line: 'Pues que se le va la luz. Mi mujer también se quejaba, ¿sabe? Ahora baja conmigo a las reuniones del sótano y está mucho más tranquila.', opts: [['¿Puedo hablar con su mujer?', 'm7'], ['...Me tengo que ir.', 'bye']] },
+    m4: { line: 'Es trece. Los trece hay reunión. (Sonríe) Puede venir, si quiere. A Rosario le gusta la gente nueva.', opts: [['¿Qué se hace en esas reuniones?', 'm8'], ['...Me tengo que ir.', 'bye']] },
+    m5: { line: 'La radio. El parte de la noche. (Baja el volumen) Antes la ponía alta, pero a Rosario no le gusta el ruido. Dice que en un edificio se oye todo. Y es verdad: aquí se oye todo.', opts: [['¿Ha visto a alguien en la escalera?', 'm1'], ['¿Sabe cómo salir del edificio?', 'm2']] },
+    m6: { line: 'Desde el ochenta y dos. Nos querían echar a todos para tirar el bloque y hacer oficinas. Rosario se plantó en el ayuntamiento y lo paró. Desde entonces le debemos el piso. Todos.', opts: [['¿Y qué le pagan a cambio?', 'm3'], ['Gracias.', 'bye']] },
+    m7: { line: '(Mira hacia dentro del piso, a oscuras) Encarna está acostada. Ya no habla mucho. ...Está tranquila, ¿eh? Muy tranquila.', opts: [['...Me tengo que ir.', 'bye']] },
+    m8: { line: 'Se habla de la comunidad. De quién entra y de quién se va. Y se canta un poco. (Tararea dos notas y se para en seco) Bueno. Ya lo verás tú.', opts: [['...Me tengo que ir.', 'bye']] },
     bye: { line: 'Cierra al salir. Bueno... ya cierro yo.', end: 'calm' },
   },
+  // rellano del 2º — RAMIRO: los ojos de Rosario en la escalera
   ramiro: {
-    start: { line: '¿Esa pizza es para mí? ...Huele a pizza. (Te mira de arriba abajo) Así que tú eres el chico nuevo.', opts: [['No, es para otro piso.', 'r1'], ['¿Usted vive aquí?', 'r2'], ['(No contestar y seguir subiendo)', 'rq']] },
+    start: { line: '¿Esa pizza es para mí? ...Huele a pizza. (Te mira de arriba abajo) Así que tú eres el chico nuevo.', opts: [['No, es para otro piso.', 'r1'], ['¿Usted vive aquí?', 'r2'], ['¿Cómo sabe que soy nuevo?', 'r9'], ['(No contestar y seguir subiendo)', 'rq']] },
     rq: { line: '(Te agarra de la manga) Eh. Eh. Que te he hecho una pregunta, chaval. ...¿A qué piso vas?', opts: [['Al sexto B. Suélteme.', 'r6b'], ['A ninguno. Suélteme.', 'r4']] },
     r1: { line: '¿Para qué piso? Aquí ya no pide nadie. Dímelo, hombre, que yo conozco a todos.', opts: [['Para el sexto B.', 'r6b'], ['No sé, lo pone en el ticket.', 'r3'], ['Eso no es asunto suyo.', 'r4']] },
     r2: { line: 'Desde el sesenta y ocho. Conozco a todo el mundo. Y a todo el que entra. (Te mira la caja) ¿A qué piso vas?', opts: [['Al sexto B.', 'r6b'], ['A uno de arriba.', 'r3']] },
-    r3: { line: '(Te mira la gorra, la caja, las manos) Ya. A uno de arriba. (Sonríe) ¿Te ha abierto Rosario? ¿Sabe Rosario que estás aquí?', opts: [['No he visto a ninguna Rosario.', 'r5'], ['Me tengo que ir.', 'rbye']] },
+    r9: { line: 'Porque el de siempre era Paco, el gordo. Y Paco ya no reparte. (Sonríe sin enseñar los dientes) Dejó de venir. Como todos. ¿A qué piso vas?', opts: [['Al sexto B.', 'r6b'], ['A uno de arriba.', 'r3']] },
+    r3: { line: '(Te mira la gorra, la caja, las manos) Ya. A uno de arriba. (Sonríe) ¿Te ha abierto Rosario? ¿Sabe Rosario que estás aquí?', opts: [['No he visto a ninguna Rosario.', 'r5'], ['¿Quién es Rosario?', 'r10'], ['Me tengo que ir.', 'rbye']] },
+    r10: { line: 'La portera. La que nos cuida a todos. Cuando lo del derribo, en el ochenta y dos, fue la única que no se rindió. (Se toca el pecho) Yo estaba con ella desde el principio.', opts: [['Me tengo que ir.', 'rbye']] },
     r4: { line: 'Todo lo de este edificio es asunto mío. (Se acerca un poco más) Todo. ...Venga. ¿A qué piso?', opts: [['...Al sexto. Me voy.', 'r6b'], ['Me tengo que ir.', 'rbye']] },
     r6b: { line: '(Deja de sonreír) Al sexto B. Donde Pilar. ...Pilar no come pizza. Pilar ya casi no come nada, la pobre.', set: 'told6B', opts: [['¿Le pasa algo?', 'r7'], ['Bueno, me voy.', 'rbye']] },
-    r7: { line: 'Cosas de familia. Su hija se fue. A veces la gente se va, y es mejor no preguntar. Tú sube, sube. Pero baja rápido, ¿eh? Que esta noche es trece.', opts: [['¿Qué pasa el trece?', 'r8'], ['Vale. Buenas noches.', 'rbye']] },
+    r7: { line: 'Cosas de familia. Su hija se fue. A veces la gente se va, y es mejor no preguntar. Tú sube, sube. Pero baja rápido, ¿eh? Que esta noche es trece.', opts: [['¿Qué pasa el trece?', 'r8'], ['¿Adónde se fue la hija?', 'r11'], ['Vale. Buenas noches.', 'rbye']] },
+    r11: { line: '(Se le cambia la cara un segundo) Lucía no se fue a ningún sitio. Lucía está con la comunidad. ...Eso, que está muy bien. Sube.', opts: [['¿Qué pasa el trece?', 'r8'], ['Vale. Buenas noches.', 'rbye']] },
     r8: { line: '(Se ríe por la nariz) Reunión de vecinos. ...Rosario va a estar encantada de conocerte.', end: 'calm' },
     r5: { line: 'Ya la verás. Ella ve a todo el mundo. Sube, sube. Yo me quedo aquí.', end: 'calm' },
     rbye: { line: 'Sube, sube. Yo me quedo aquí. Mirando.', end: 'calm' },
   },
+  // 3ºB — MARISA: inquilina nueva; todavía no es de ellos
   marisa: {
-    start: { line: '(Abre con la cadena puesta. Es joven y lleva una vela en la mano.) ¿Eres... eres el de la pizza? Baja la voz, por favor.', opts: [['Sí. ¿Cómo lo sabe?', 'k1'], ['Necesito salir de aquí.', 'k2'], ['Perdone, me he equivocado.', 'kbye']] },
+    start: { line: '(Abre con la cadena puesta. Es joven y lleva una vela en la mano.) ¿Eres... eres el de la pizza? Baja la voz, por favor.', opts: [['Sí. ¿Cómo lo sabe?', 'k1'], ['Necesito salir de aquí.', 'k2'], ['¿Por qué tiene la cadena puesta?', 'k6'], ['Perdone, me he equivocado.', 'kbye']] },
     k1: { line: 'Lo sabe todo el edificio. Rosario lo dijo esta tarde en la escalera: «Esta noche viene uno de fuera». Yo creía que era una forma de hablar.', opts: [['¿Uno de fuera para qué?', 'k3'], ['Necesito salir de aquí.', 'k2']] },
     k2: { line: 'Por el portal no puedes: sin luz la puerta no abre, y la llave la tiene ella. (Mira hacia la escalera) Yo llevo aquí desde septiembre. Al principio todos eran muy amables.', opts: [['¿Y ahora?', 'k3'], ['¿Sabe dónde están los fusibles?', 'k4']] },
-    k3: { line: 'Ahora me invitan a las reuniones del sótano. Dicen que el trece ya me toca bajar, que me van a «presentar». ...Y me miran de una forma.', opts: [['Venga conmigo. Salimos juntos.', 'k5'], ['¿Sabe dónde están los fusibles?', 'k4']] },
+    k6: { line: 'Porque el del quinto, Ernesto, tiene llave de mi piso. Dice que se la dio el casero «por si acaso». Me deja el pan en la mesa de la cocina cada mañana. Sin que se lo pida.', opts: [['Eso no es normal.', 'k7'], ['Necesito salir de aquí.', 'k2']] },
+    k7: { line: 'Ya lo sé. (Le tiembla la vela) Lo denuncié en comisaría. Al día siguiente Rosario me paró en el portal: «Aquí los problemas se arreglan en casa, cariño». Nadie me había visto ir.', opts: [['¿Uno de fuera para qué?', 'k3'], ['¿Sabe dónde están los fusibles?', 'k4']] },
+    k3: { line: 'Ahora me invitan a las reuniones del sótano. Dicen que el trece ya me toca bajar, que me van a «presentar». ...Y me miran de una forma.', opts: [['¿Conoce a Lucía, la del sexto?', 'k8'], ['Venga conmigo. Salimos juntos.', 'k5'], ['¿Sabe dónde están los fusibles?', 'k4']] },
+    k8: { line: 'La vi una vez. El trece de octubre, bajando al sótano de la mano de Rosario, con un vestido blanco. Me sonrió como si fuera su cumpleaños. No la he vuelto a ver subir.', set: 'knowLucia', opts: [['Venga conmigo. Salimos juntos.', 'k5'], ['¿Sabe dónde están los fusibles?', 'k4']] },
     k4: { line: 'Rosario los ha escondido en los pisos de los que se fueron. Tiene las llaves de todos. La del 4ºD, en su casa, en el cajón de la mesa camilla.', set: 'marisaHint', opts: [['Venga conmigo. Salimos juntos.', 'k5'], ['Gracias.', 'kbye']] },
-    k5: { line: 'No puedo. Si no estoy cuando bajen a buscarme, vendrán a por mí antes. (Te aprieta la mano por la rendija) Si sales... avisa a alguien. Di que hay una chica en el tercero B.', end: 'calm' },
+    k5: { line: 'No puedo. Si no estoy cuando bajen a buscarme, vendrán a por mí antes. (Te aprieta la mano por la rendija) Si sales... avisa a alguien. Di que hay una chica en el tercero B.', set: 'marisaAsk', end: 'calm' },
     kbye: { line: 'Ten cuidado con los de arriba. Y con los de abajo. ...Con todos.', end: 'calm' },
   },
+  // 5ºB — ERNESTO: conductor del autobús nocturno; simpático. Demasiado.
   ernesto: {
-    start: { line: '(Abre de par en par, en camiseta, con una sonrisa enorme) ¡Hombre! ¡El chico de la pizza! Pasa, pasa, que con este apagón no se ve nada.', opts: [['Solo quiero salir del edificio.', 'e1'], ['¿Cómo sabe que soy el de la pizza?', 'e2'], ['No, gracias. Me voy.', 'ebye']] },
+    start: { line: '(Abre de par en par, en camiseta, con una sonrisa enorme) ¡Hombre! ¡El chico de la pizza! Pasa, pasa, que con este apagón no se ve nada.', opts: [['Solo quiero salir del edificio.', 'e1'], ['¿Cómo sabe que soy el de la pizza?', 'e2'], ['¿Usted a qué se dedica?', 'e5'], ['No, gracias. Me voy.', 'ebye']] },
     e1: { line: '¡Claro, hombre! Yo te acompaño. Me conozco esta escalera a oscuras como la palma de la mano. Bajamos juntos y te abro el portal.', opts: [['Vale... vamos.', 'e3'], ['¿Tiene llave del portal?', 'e4'], ['Prefiero ir solo.', 'ebye2']] },
-    e2: { line: '(Se ríe) En este edificio las noticias suben más rápido que el ascensor. Venga, que te acompaño abajo.', opts: [['Vale... vamos.', 'e3'], ['Prefiero ir solo.', 'ebye2']] },
+    e2: { line: '(Se ríe) En este edificio las noticias suben más rápido que el ascensor. Venga, que te acompaño abajo.', opts: [['Vale... vamos.', 'e3'], ['¿Conoce a la chica del tercero?', 'e7'], ['Prefiero ir solo.', 'ebye2']] },
+    e5: { line: '¡Conductor! El autobús de noche, el búho, treinta años. Llevo a la gente a casa. (Te guiña un ojo) Y a veces a otros sitios, cuando la comunidad lo necesita.', opts: [['¿A qué sitios?', 'e6'], ['Solo quiero salir del edificio.', 'e1']] },
+    e6: { line: 'A Lucía, la del sexto, la llevé yo a su sitio nuevo. Iba guapísima. (Deja de sonreír un momento; vuelve a sonreír) Bueno, ¿bajamos o qué?', opts: [['¿Qué sitio nuevo?', 'e4'], ['Prefiero ir solo.', 'ebye2']] },
+    e7: { line: '¿Marisa? ¡Un encanto! Le subo el pan todas las mañanas, que la chica vive sola y no come. Esta noche la presentamos a la comunidad. Se va a poner contentísima.', opts: [['Vale... vamos.', 'e3'], ['Prefiero ir solo.', 'ebye2']] },
     e4: { line: 'Llave, llave... no. Pero Rosario sí. Y Rosario está abajo, esperándote. No te va a pasar nada, chaval.', opts: [['¿Esperándome a mí?', 'e3'], ['Prefiero ir solo.', 'ebye2']] },
     e3: { line: '(Te agarra del brazo, muy fuerte) Eso es. Despacito. Rosario solo quiere conocerte. Es una reunión de vecinos, nada más... ¿Adónde vas? ¡EH!', end: 'grab' },
     ebye: { line: 'Como quieras. Pero de aquí no se va nadie esta noche, ¿eh? (No deja de sonreír)', end: 'calm' },
     ebye2: { line: '(La sonrisa no se le mueve ni un milímetro) Como veas. Ya nos veremos abajo.', end: 'calm' },
   },
+  // 6ºB — PILAR: la que pidió la pizza; la obligaron a llamar
   pilar: {
     start: { line: '(Abre la puerta despacio, lo justo para asomarse. Mira hacia la escalera antes de mirarte a ti.) ¿Te ha visto alguien subir? ¿Te ha preguntado alguien a qué piso venías?', opts: [
       ['Un vecino en el segundo. Le he dicho que venía aquí.', 'p_seen', () => ST.told6B], ['Un vecino en el segundo, pero no le he dicho nada.', 'p_seen2', () => ST.npc_ramiro && !ST.told6B],
@@ -267,14 +290,32 @@ const TREES = {
     p_noone: { line: 'Porque en este edificio nunca es nadie. Siempre hay alguien mirando. ...Escúchame bien.', opts: [['¿Mirando quién?', 'p_ros'], ['Yo solo traigo una pizza.', 'p_pizza']] },
     p_ok: { line: 'No. Hace un mes que no estoy bien. (Baja la voz) Y tú tampoco vas a estar bien si te quedas mucho aquí.', opts: [['¿Qué ha pasado?', 'p_ros'], ['Le doy la pizza y me voy.', 'p_pizza']] },
     p_pizza: { line: '(Coge la caja sin mirarla) Yo no quería pizza, hijo. Me hicieron llamar a la pizzería. Pedí que la subiera «el chico nuevo»... como me dijeron.', act: 'pizza', opts: [['¿Quién le hizo llamar?', 'p_ros'], ['¿Por qué el chico nuevo?', 'p_bait']] },
-    p_bait: { line: 'Porque a ti no te va a echar de menos nadie esta noche. Rosario necesitaba a alguien de fuera para la reunión del trece. (Se le quiebra la voz) Me prometieron que si llamaba me devolvían a Lucía.', opts: [['¿Quién es Lucía?', 'p_ros'], ['¿Y por qué me lo cuenta?', 'p_why2']] },
+    p_bait: { line: 'Porque a ti no te va a echar de menos nadie esta noche. Rosario necesitaba a alguien de fuera para la reunión del trece. (Se le quiebra la voz) Me prometieron que si llamaba me devolvían a Lucía.', set: 'knowLucia', opts: [['¿Quién es Lucía?', 'p_ros'], ['¿Y por qué me lo cuenta?', 'p_why2']] },
     p_why2: { line: 'Porque no puedo. Te he visto subir con tu caja y tu gorra, y no puedo hacerte lo que le hicieron a ella.', opts: [['¿Qué le hicieron?', 'p_luc'], ['Hay que llamar a la policía.', 'p_poli']] },
     p_go: { line: 'Ya lo es. Te estaban esperando a ti. (Mira detrás de ti) Desde que has entrado por el portal.', opts: [['¿Quién me esperaba?', 'p_ros'], ['¿A mí? ¿Por qué?', 'p_bait']] },
-    p_ros: { line: 'Rosario, la portera. Hace «reuniones» en el sótano y baja todo el bloque. Todos. El mes pasado se llevaron a mi hija, a Lucía. Dicen que fue «elegida». Esta noche el elegido eres tú.', act: 'pizza', opts: [['¿Elegido para qué?', 'p_luc'], ['¿Yo? ¿Por qué yo?', 'p_bait'], ['Hay que llamar a la policía.', 'p_poli']] },
-    p_luc: { line: '(Niega con la cabeza) No lo sé. Nadie me lo dice. Su cuarto sigue como lo dejó. Y los vecinos me sonríen en la escalera... como si no hubiera pasado nada.', opts: [['Hay que llamar a la policía.', 'p_poli'], ['¿Por qué no se va usted?', 'p_why']] },
+    p_ros: { line: 'Rosario, la portera. Hace «reuniones» en el sótano y baja todo el bloque. Todos. El mes pasado se llevaron a mi hija, a Lucía. Dicen que fue «elegida». Esta noche el elegido eres tú.', act: 'pizza', set: 'knowLucia', opts: [['¿Elegido para qué?', 'p_luc'], ['¿Yo? ¿Por qué yo?', 'p_bait'], ['¿Hay alguien en quien pueda confiar?', 'p_trust'], ['Hay que llamar a la policía.', 'p_poli']] },
+    p_luc: { line: '(Niega con la cabeza) No lo sé. Nadie me lo dice. Tenía diecisiete años y quería ser enfermera. Su cuarto sigue como lo dejó. Y los vecinos me sonríen en la escalera... como si no hubiera pasado nada.', opts: [['Hay que llamar a la policía.', 'p_poli'], ['¿Por qué no se va usted?', 'p_why'], ['¿Hay alguien en quien pueda confiar?', 'p_trust']] },
+    p_trust: { line: 'Marisa, la del tercero B. Llegó en septiembre; todavía no es de ellos. (Te agarra la muñeca) Pero el trece la van a «presentar». Como a Lucía. De los demás, ni te acerques. Ni al simpático del quinto.', opts: [['Hay que llamar a la policía.', 'p_poli'], ['¿Por qué no se va usted?', 'p_why']] },
     p_why: { line: 'Porque si me voy, Lucía se queda sola con ellos. Y porque no me dejarían llegar ni al portal.', opts: [['Hay que llamar a la policía.', 'p_poli']] },
-    p_poli: { line: 'Mi teléfono lo escuchan. Tienes que salir tú y llamar desde fuera. Y no te fíes de nadie de este edificio. De nadie. Por muy amables que sean contigo.', opts: [['¿Y usted qué va a hacer?', 'p_end'], ['Vale. Me voy ya.', 'p_end']] },
+    p_poli: { line: 'Mi teléfono lo escuchan. Tienes que salir tú y llamar desde fuera. Hay una cabina en la esquina. Y no te fíes de nadie de este edificio. De nadie. Por muy amables que sean contigo.', opts: [['¿Y usted qué va a hacer?', 'p_end'], ['Vale. Me voy ya.', 'p_end']] },
     p_end: { line: 'Yo me encierro y espero. (Rebusca en el mueble del recibidor y te pone algo frío en la mano) Toma. Era de Lucía. Ahí abajo vas a necesitar una linterna. Baja despacio y, si la oyes tararear, escón...', end: 'pilar' },
+  },
+  // la cabina de la esquina: el 091 (el final)
+  police: {
+    start: { line: '091, policía. ¿Cuál es su emergencia?', opts: [['Hay gente retenida en un edificio. Bloque 13.', 'c1'], ['La portera de mi... de un edificio... (no te salen las palabras)', 'c0']] },
+    c0: { line: 'Tranquilo. Respire. Dígame la dirección y qué está pasando.', opts: [['Bloque 13. Hay gente retenida dentro.', 'c1']] },
+    c1: { line: 'Bloque 13, de acuerdo. ¿Quién está retenido? ¿Hay alguien herido?', opts: [
+      ['Una chica en el tercero B, Marisa. Esta noche iban a por ella.', 'c_mar', () => ST.marisaAsk],
+      ['Una mujer en el sexto B. Se llevaron a su hija, Lucía, hace un mes.', 'c_luc', () => ST.knowLucia],
+      ['No lo sé. Todo el edificio... hacen reuniones en el sótano.', 'c_vago']] },
+    c_mar: { line: 'Tercero B, una mujer joven, de acuerdo. (Se oye teclear) ¿Algo más? ¿Algún menor? ¿Armas?', set: 'toldMarisa', opts: [
+      ['Y en el sexto B: desapareció una chica de diecisiete años, Lucía.', 'c_luc2', () => ST.knowLucia], ['Tengo una foto. Están todos en el sótano.', 'c_foto']] },
+    c_luc: { line: '¿Una menor desaparecida hace un mes? (La voz cambia) ¿Se denunció?', set: 'toldLucia', opts: [
+      ['Y una chica en el tercero B, Marisa. Iban a por ella esta noche.', 'c_mar2', () => ST.marisaAsk], ['Tengo una foto. Están todos en el sótano.', 'c_foto']] },
+    c_luc2: { line: 'Una menor desaparecida. Esto ya es otra cosa. Le paso la nota al grupo de menores.', set: 'toldLucia', opts: [['Tengo una foto. Están todos en el sótano.', 'c_foto']] },
+    c_mar2: { line: 'Tercero B. Anotado. (Teclea rápido) Siga.', set: 'toldMarisa', opts: [['Tengo una foto. Están todos en el sótano.', 'c_foto']] },
+    c_vago: { line: '(Un silencio) Reuniones en un sótano. De acuerdo. ¿Y usted desde dónde llama?', opts: [['Desde la cabina de la esquina. Tengo una foto.', 'c_foto']] },
+    c_foto: { line: 'No toque nada más y no vuelva a entrar. Una patrulla va de camino. Quédese en la cabina, a la vista, hasta que lleguen.', end: 'call' },
   },
 };
 function dlgShow(id) {
@@ -311,7 +352,7 @@ function dlgKey(e) {
   else if (c === 'ArrowDown' || c === 'KeyS') { DLG.sel = (DLG.sel + 1) % L; dlgRender(); }
   else if (c === 'KeyE' || c === 'Enter') dlgPick(DLG.sel);
 }
-$('dlg').addEventListener('click', (e) => { const op = e.target.closest('.op'); if (!op || !DLG.node) return; dlgPick([...$('dlg').querySelectorAll('.op')].indexOf(op)); });
+$('dlg').addEventListener('click', (e) => { if (DLG.node && DLG.typing) { DLG.i = DLG.text.length; DLG.typing = false; dlgRender(); return; } const op = e.target.closest('.op'); if (!op || !DLG.node) return; dlgPick([...$('dlg').querySelectorAll('.op')].indexOf(op)); });
 
 /* ---------------- escenas ---------------- */
 function npcFace(n) { const p = n.g.position; n.g.rotation.y = Math.atan2(P.pos.x - p.x, P.pos.z - p.z); }
@@ -391,6 +432,7 @@ function npcEnd(kind) {
     setTimeout(() => sub('ERNESTO: (gritando hacia la escalera) ¡ROSARIO! ¡EL DE LA PIZZA ESTÁ EN EL QUINTO!', 3.6), 900);
     setTimeout(() => { if (MODE === 'play') farHum(Math.max(0, Math.round(P.pos.y / H) - 3), 9); }, 4200);
   }
+  if (kind === 'call') setTimeout(endingAfterCall, 1400);   // la llamada al 091: llega la patrulla (ending.js)
   if (kind === 'noise') { SFX.sting(0.5); setTimeout(() => { makeNoise(P.pos.clone(), 60); if (S.state !== 'dormant' && S.state !== 'chase') { S.state = 'investigate'; S.investigateP = P.pos.clone(); planTo(P.pos.clone()); S.voice && S.voice.setMode('near'); } }, 400); }
 }
 function updateDialogue(dt) {
