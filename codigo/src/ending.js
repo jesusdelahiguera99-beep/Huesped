@@ -30,6 +30,8 @@ function buildEnding() {
   interact(new V3(bx + 0.2, 1.4, bz), 1.6, () => ST.outside && !ST.called && MODE === 'play' ? 'Llamar al 091' : null, () => endingCall());
 
   buildFacade13();
+  // el coche patrulla (modelo PSX), cargado de antemano
+  if (typeof CAR_GLB !== 'undefined' && THREE.GLTFLoader) new THREE.GLTFLoader().parse(b64ToBuf(CAR_GLB), '', (gl) => { END.carModel = gl.scene; }, (e) => console.warn('coche', e));
 }
 
 /* ---------- la fachada del Bloque 13: ladrillo visto, ventanas de verdad, persianas, balcones ---------- */
@@ -145,6 +147,20 @@ function sirenStop() { const s = END.siren; if (!s) return; const t = now(); s.g
 
 /* ---------- la patrulla ---------- */
 function buildCar() {
+  if (END.carModel) {   // modelo de verdad: de lado a lo largo de la calle, con el morro hacia el portal
+    const g = new THREE.Group(), m = convertModel(END.carModel);
+    m.updateMatrixWorld(true); const bb = new THREE.Box3().setFromObject(m), sz = bb.getSize(new V3()), c = bb.getCenter(new V3());
+    const k = 5.0 / Math.max(sz.x, sz.z);
+    const holder = new THREE.Group(); holder.add(m); m.position.set(-c.x, -bb.min.y, -c.z); holder.scale.setScalar(k);
+    holder.rotation.y = sz.z > sz.x ? END.carYaw || Math.PI / 2 : 0; g.add(holder);
+    // como el resto de la calle: algo de luz propia de la noche de ciudad (si no, sale negro)
+    g.traverse(o => { if (!o.isMesh) return; o.frustumCulled = false; for (const mt of [].concat(o.material)) if (mt.uniforms && mt.uniforms.emissive) { mt.uniforms.emissive.value.setHex(0x4a4a46); if (mt.uniforms.fogK) mt.uniforms.fogK.value = 0.5; } });
+    if (typeof ftfKeep === 'function') ftfKeep(g, 512);
+    g.position.set(-46, 0, 11.2); scene.add(g); END.car = g;
+    END.blue = addLight(-46, 1.6, 11.2, 0x3a5cff, 14, { i: 2.2, band: [-1, 9], group: 'street' }); END.blue.pri = 0.02;
+    END.head = addLight(-44, 0.8, 11.2, 0xfff0d0, 9, { i: 1.2, band: [-1, 4], group: 'street' });
+    return;
+  }
   // un turismo de los 90 con la carrocería de perfil extruida (no cajas): capó, parabrisas inclinado, techo y maletero
   const g = new THREE.Group(), W2 = 0.83;
   const prof = [[-2.2, 0.32], [-2.22, 0.78], [-1.95, 0.9], [-1.25, 0.94], [-0.98, 1.36], [0.5, 1.39], [1.05, 0.98], [2.02, 0.86], [2.22, 0.68], [2.2, 0.32]];
@@ -280,7 +296,7 @@ function endingAnim(dt) {
   }
   if (c && END.blue) {
     const ph = Math.floor(END.t * 5) % 2; END.blue.pos.set(c.position.x, 1.7, 11.2 + (ph ? 0.4 : -0.4)); END.blue.on = true;
-    const on = (m, v) => m.uniforms && m.uniforms.emissive && m.uniforms.emissive.value.setHex(v ? 0x4a70ff : 0x0a1440);
+    const on = (m, v) => m && m.uniforms && m.uniforms.emissive && m.uniforms.emissive.value.setHex(v ? 0x4a70ff : 0x0a1440);
     on(END.barA, ph === 0); on(END.barB, ph === 1);
   }
   if (END.mar !== undefined && END.mar < 1 && NPC.marisa) {   // Marisa sale del portal hacia la patrulla
