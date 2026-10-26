@@ -6124,9 +6124,7 @@ function buildGround(FN) {
   box(M.street, -80, 14, -0.15, 0.0, 13.9, 16, { faces: '+y-z' }); box(M.street, 20, 80, -0.15, 0.0, 13.9, 16, { faces: '+y-z' });
   box(M.asphalt, 14, 20, -0.17, -0.15, 16, 46, { faces: '+y' });
   floorRect(-24, 12, 4.15, 6.4, 0, 'stone'); floorRect(-24, 12, 6.4, 16, -0.15, 'stone');
-  box(M.facade, -12.15, -9.6, 0, 22, 4.0, 4.15, { faces: '+z', tile: 4 });   // fachada propia
-  box(M.facade, -8.4, 12, 0, 22, 4.0, 4.15, { faces: '+z', tile: 4 });
-  box(M.facade, -9.6, -8.4, 2.3, 22, 4.0, 4.15, { faces: '+z', tile: 4 });
+  // fachada propia: la construye buildFacade13() (ending.js)
   for (const [cx, cz] of [[3, 14.9], [26, 14.9], [-34, 5.3], [44, 5.3]]) { box(M.car, cx - 2.1, cx + 2.1, 0, 0.72, cz - 0.85, cz + 0.85); box(M.car, cx - 1.3, cx + 1.1, 0.72, 1.2, cz - 0.75, cz + 0.75); box(M.dark, cx - 1.25, cx + 1.05, 0.76, 1.16, cz - 0.77, cz + 0.77, { faces: '+z-z' }); }
   box(M.car, -16, -11.8, 0, 0.75, 9.0, 10.8); box(M.car, -15.2, -12.5, 0.75, 1.25, 9.15, 10.65); box(M.dark, -15.1, -12.6, 0.8, 1.2, 9.1, 10.7, { faces: '+z-z' });
   solid(M.metal, -5.08, -4.92, 0, 4.2, 6.2, 6.36); box(M.lampOn, -5.4, -4.6, 4.1, 4.2, 6.0, 6.6);
@@ -9548,7 +9546,13 @@ const END = { booth: new V3(9.0, 0, 5.55), car: null, lights: [], wins: [], t: 0
 
 function buildEnding() {
   const bx = END.booth.x, bz = END.booth.z;
-  const Mfr = ps1Mat(T.white, { color: 0x8c949a }), Mpan = ps1Mat(T.white, { color: 0x5d6a72 });
+  const Mfr = ps1Mat(T.white, { color: 0x8c949a });
+  const Mpan = ps1Mat(makeTex(64, 64, (g, w, h) => {   // chapa de la cabina: pintura gastada, pegatinas y rayajos
+    g.fillStyle = '#4f5d66'; g.fillRect(0, 0, w, h); noiseFill(g, w, h, 0, 18); stain(g, w, h, 'rgba(20,24,28,.35)', 6, 14);
+    g.fillStyle = '#d8d2bf'; g.fillRect(8, 10, 22, 14); g.fillStyle = '#333'; for (let y = 13; y < 23; y += 3) g.fillRect(10, y, 18, 1);   // tarifas
+    g.fillStyle = 'rgba(200,190,170,.5)'; g.fillRect(38, 34, 16, 9);
+    g.strokeStyle = 'rgba(15,15,15,.6)'; g.lineWidth = 1; g.beginPath(); g.moveTo(6, 48); g.lineTo(26, 40); g.lineTo(30, 52); g.moveTo(40, 14); g.lineTo(56, 22); g.stroke();
+  }), { tile: 1 });
   const Msign = ps1Mat(signText(['TELÉFONO'], 128, 24, '#1d3e66', '#e9e4d2', 'bold 15px monospace'), { emissive: 0xffffff });
   // cabina: postes, techo, paneles bajos y el teléfono en la pared del fondo (abierta hacia el portal)
   for (const [x, z] of [[-0.5, -0.5], [0.5, -0.5], [-0.5, 0.5], [0.5, 0.5]]) solid(Mfr, bx + x - 0.04, bx + x + 0.04, 0, 2.3, bz + z - 0.04, bz + z + 0.04);
@@ -9564,19 +9568,101 @@ function buildEnding() {
   addLight(bx - 0.1, 2.1, bz, 0xcfe0ff, 3.4, { i: 0.9, band: [-0.5, 3], group: 'street' });
   interact(new V3(bx + 0.2, 1.4, bz), 1.6, () => ST.outside && !ST.called && MODE === 'play' ? 'Llamar al 091' : null, () => endingCall());
 
-  // ventanas de la fachada que se encenderán al final (una con alguien asomado en cada planta; la del 6ºB, nunca)
-  const winTex = (who) => makeTex(32, 40, (g, w, h) => {
-    const gr = g.createLinearGradient(0, 0, 0, h); gr.addColorStop(0, '#f2c47a'); gr.addColorStop(1, '#c98a3c'); g.fillStyle = gr; g.fillRect(0, 0, w, h);
-    g.fillStyle = 'rgba(90,50,20,.35)'; g.fillRect(15, 0, 2, h); g.fillRect(0, 19, w, 2);
-    if (who) { g.fillStyle = '#1a120c'; g.beginPath(); g.arc(16 + who * 3, 18, 6, 0, 6.3); g.fill(); g.fillRect(6 + who * 3, 24, 20, 16); }
+  buildFacade13();
+}
+
+/* ---------- la fachada del Bloque 13: ladrillo visto, ventanas de verdad, persianas, balcones ---------- */
+function facadeTexs() {
+  const brick = makeTex(128, 128, (g, w, h) => {
+    g.fillStyle = '#5a3a2a'; g.fillRect(0, 0, w, h);
+    for (let y = 0, row = 0; y < h; y += 8, row++) for (let x = (row % 2) * -8; x < w; x += 16) {
+      const c = 78 + Math.floor(RNG() * 26), r = c + 18 + Math.floor(RNG() * 10);
+      g.fillStyle = `rgb(${r},${Math.floor(c * 0.62)},${Math.floor(c * 0.45)})`; g.fillRect(x + 1, y + 1, 14, 6);
+    }
+    noiseFill(g, w, h, 0, 16); stain(g, w, h, 'rgba(20,14,10,.25)', 5, 30);
+  });
+  const stone = makeTex(64, 64, (g, w, h) => { g.fillStyle = '#8f877a'; g.fillRect(0, 0, w, h); noiseFill(g, w, h, 0, 22); stain(g, w, h, 'rgba(40,36,30,.25)', 4, 20); });
+  const slats = makeTex(32, 64, (g, w, h) => { for (let y = 0; y < h; y += 4) { g.fillStyle = y % 8 ? '#5b5248' : '#4a4239'; g.fillRect(0, y, w, 4); g.fillStyle = 'rgba(0,0,0,.35)'; g.fillRect(0, y + 3, w, 1); } noiseFill(g, w, h, 0, 10); });
+  // por dentro, a oscuras: el reflejo de la calle y una cortina
+  const dark = (k) => makeTex(32, 40, (g, w, h) => {
+    g.fillStyle = '#07090d'; g.fillRect(0, 0, w, h);
+    g.fillStyle = 'rgba(110,120,150,.10)'; g.beginPath(); g.moveTo(4, 0); g.lineTo(11, 0); g.lineTo(3, h); g.lineTo(0, h); g.fill();
+    if (k % 2) { g.fillStyle = 'rgba(70,60,50,.35)'; g.fillRect(k % 3 ? 0 : 22, 0, 10, h); }
   }, false);
-  // encima de las ventanas pintadas en la textura de la fachada (rejilla de 4 m: x = 4k+0.875 / 4k+2.75, y = 4k+1.125 / 4k+3.0)
-  const spots = [[-7.125, 5.125], [-3.125, 7.0], [2.75, 5.125], [6.75, 9.125], [-5.25, 11.0], [0.875, 11.0], [4.875, 13.125], [-1.25, 13.125], [-9.25, 15.0], [2.75, 15.0], [-3.125, 17.125], [8.875, 7.0]];
-  for (const [x, y] of spots) {
-    const who = Math.random() < 0.8 ? (Math.random() < 0.5 ? -1 : 1) : 0;
-    const m = boxMesh(ps1Mat(winTex(who), { emissive: 0xffffff, fogK: 0.25 }), x - 0.5, x + 0.5, y - 0.625, y + 0.625, 4.16, 4.17, { faces: '+z', fit: [0, 0, 1, 1] });
-    m.visible = false; scene.add(m); END.wins.push(m);
+  // encendida: habitación cálida, lámpara, cortinas y un vecino asomado
+  const lit = (who, k) => makeTex(64, 80, (g, w, h) => {
+    const gr = g.createLinearGradient(0, 0, 0, h); gr.addColorStop(0, '#f6cf8a'); gr.addColorStop(0.55, '#d79a4c'); gr.addColorStop(1, '#8a5a2a'); g.fillStyle = gr; g.fillRect(0, 0, w, h);
+    const rg = g.createRadialGradient(w * 0.55, 6, 1, w * 0.55, 6, 34); rg.addColorStop(0, 'rgba(255,240,200,.9)'); rg.addColorStop(1, 'rgba(255,240,200,0)'); g.fillStyle = rg; g.fillRect(0, 0, w, h);
+    g.fillStyle = 'rgba(70,40,20,.5)'; g.fillRect(0, h * 0.62, w, 2);   // un mueble al fondo
+    g.fillStyle = k % 2 ? '#7a3f2a' : '#5b6a4a';                       // cortinas
+    for (const [x0, x1] of [[0, 9 + k % 4], [w - 9 - (k % 3), w]]) { g.fillRect(x0, 0, x1 - x0, h); g.fillStyle = 'rgba(0,0,0,.25)'; for (let x = x0 + 2; x < x1; x += 4) g.fillRect(x, 0, 1, h); g.fillStyle = k % 2 ? '#7a3f2a' : '#5b6a4a'; }
+    if (who) {                                                            // a contraluz
+      const cx = w * 0.5 + who * 7; g.fillStyle = '#1b120b';
+      g.beginPath(); g.ellipse(cx, h * 0.33, 7, 8.5, 0, 0, 6.3); g.fill();
+      g.beginPath(); g.moveTo(cx - 6, h * 0.42); g.lineTo(cx + 6, h * 0.42); g.lineTo(cx + 15, h * 0.6); g.lineTo(cx + 16, h); g.lineTo(cx - 16, h); g.lineTo(cx - 15, h * 0.6); g.fill();
+    }
+    noiseFill(g, w, h, 0, 10);
+  }, false);
+  return { brick, stone, slats, dark, lit };
+}
+function buildFacade13() {
+  const X = facadeTexs();
+  // como los edificios de enfrente: algo de luz propia (la de la noche de ciudad) y menos niebla, para que se vea desde la acera
+  const FKf = 0.35, E = 0x3a3430;
+  const Mb = ps1Mat(X.brick, { tile: 1.6, emissive: E, fogK: FKf }), Ms = ps1Mat(X.stone, { tile: 1.2, emissive: E, fogK: FKf });
+  const Mfr = ps1Mat(T.white, { color: 0x2b2722, emissive: 0x404040, fogK: FKf }), Mbox = ps1Mat(T.white, { color: 0x77706a, emissive: E, fogK: FKf }), Msl = ps1Mat(X.slats, { tile: 1, emissive: E, fogK: FKf }), Mrail = ps1Mat(T.white, { color: 0x15130f, emissive: 0x303030, fogK: FKf });
+  const Mdark = [0, 1, 2, 3].map(k => ps1Mat(X.dark(k), { emissive: 0x555555, fogK: FKf }));
+  const Z = 4.15;
+  // muro: tres tramos alrededor del portal
+  box(Mb, -12.15, -9.6, 0, 22, 4.0, Z, { faces: '+z' }); box(Mb, -8.4, 12, 0, 22, 4.0, Z, { faces: '+z' }); box(Mb, -9.6, -8.4, 2.3, 22, 4.0, Z, { faces: '+z' });
+  // zócalo de piedra, cantos de forjado y cornisa
+  box(Ms, -12.15, -9.7, 0, 0.9, Z, Z + 0.05, { faces: '+z+y' }); box(Ms, -8.3, 12, 0, 0.9, Z, Z + 0.05, { faces: '+z+y' });
+  for (let f = 1; f <= 7; f++) box(Ms, -12.15, 12, f * H - 0.12, f * H + 0.06, Z, Z + 0.08, { faces: '+z+y-y' });
+  box(Ms, -12.15, 12, 21.6, 22.0, Z, Z + 0.22, { faces: '+z+y-y' });
+  // jambas del portal
+  box(Ms, -9.85, -9.6, 0, 2.55, Z, Z + 0.08); box(Ms, -8.4, -8.15, 0, 2.55, Z, Z + 0.08); box(Ms, -9.85, -8.15, 2.3, 2.55, Z, Z + 0.08);
+  // ventanas de las plantas 1 a 6
+  const cols = [-10.9, -6.9, -3.5, 0.1, 3.7, 7.3, 10.6];
+  END.winSpots = [];
+  let k = 0;
+  for (let f = 1; f <= 6; f++) for (const cx of cols) {
+    k++;
+    const w = 1.1, y0 = f * H + 0.8, y1 = y0 + 1.42, x0 = cx - w / 2, x1 = cx + w / 2;
+    const balcony = (f === 2 || f === 4) && (cx === -3.5 || cx === 3.7);
+    box(Mdark[k % 4], x0, x1, y0, y1, Z + 0.004, Z + 0.006, { faces: '+z', fit: [0, 0, 1, 1] });   // cristal
+    box(Mfr, x0 - 0.06, x1 + 0.06, y1, y1 + 0.06, Z, Z + 0.06); box(Mfr, x0 - 0.06, x1 + 0.06, y0 - 0.06, y0, Z, Z + 0.06);
+    box(Mfr, x0 - 0.06, x0, y0, y1, Z, Z + 0.06); box(Mfr, x1, x1 + 0.06, y0, y1, Z, Z + 0.06); box(Mfr, cx - 0.02, cx + 0.02, y0, y1, Z, Z + 0.04);   // marco y parteluz
+    box(Mbox, x0 - 0.1, x1 + 0.1, y1 + 0.06, y1 + 0.26, Z, Z + 0.12);                     // cajón de la persiana
+    const ph = [0.15, 0.5, 0.85, 0.3, 1.0, 0.6, 0.2][(k * 5 + f) % 7] * (y1 - y0);         // persiana más o menos bajada
+    box(Msl, x0, x1, y1 - ph, y1, Z + 0.03, Z + 0.035, { faces: '+z', fit: [0, 0, 1, ph / 1.42] });
+    if (balcony) {
+      box(Ms, x0 - 0.5, x1 + 0.5, y0 - 0.22, y0 - 0.08, Z, Z + 0.7);                       // losa del balcón
+      box(Mrail, x0 - 0.5, x1 + 0.5, y0 + 0.9, y0 + 0.94, Z + 0.66, Z + 0.7); box(Mrail, x0 - 0.5, x0 - 0.46, y0 - 0.08, y0 + 0.94, Z, Z + 0.7); box(Mrail, x1 + 0.46, x1 + 0.5, y0 - 0.08, y0 + 0.94, Z, Z + 0.7);
+      for (let bx = x0 - 0.45; bx < x1 + 0.46; bx += 0.12) box(Mrail, bx, bx + 0.02, y0 - 0.08, y0 + 0.9, Z + 0.67, Z + 0.69);
+    } else box(Ms, x0 - 0.12, x1 + 0.12, y0 - 0.1, y0, Z, Z + 0.14);                          // alféizar
+    END.winSpots.push({ cx, x0, x1, y0, y1, ph, f, balcony });
   }
+  // bajo: dos ventanas con reja (la portería) y la persiana metálica de un local cerrado
+  for (const cx of [-4.4, -1.6]) {
+    const x0 = cx - 0.5, x1 = cx + 0.5, y0 = 1.0, y1 = 2.2;
+    box(Mdark[1], x0, x1, y0, y1, Z + 0.004, Z + 0.006, { faces: '+z', fit: [0, 0, 1, 1] });
+    box(Ms, x0 - 0.1, x1 + 0.1, y0 - 0.12, y0, Z, Z + 0.12);
+    for (let bx = x0 + 0.05; bx < x1; bx += 0.14) box(Mrail, bx, bx + 0.025, y0, y1, Z + 0.07, Z + 0.09);
+    box(Mrail, x0, x1, y0 + 0.4, y0 + 0.43, Z + 0.07, Z + 0.09); box(Mrail, x0, x1, y1 - 0.4, y1 - 0.37, Z + 0.07, Z + 0.09);
+  }
+  const Mshut = ps1Mat(makeTex(64, 64, (g, w, h) => { for (let y = 0; y < h; y += 4) { g.fillStyle = y % 8 ? '#6a6c6e' : '#55575a'; g.fillRect(0, y, w, 4); } noiseFill(g, w, h, 0, 18); stain(g, w, h, 'rgba(60,40,20,.35)', 4, 16); g.fillStyle = 'rgba(30,30,30,.7)'; g.font = 'bold 11px monospace'; g.fillText('SE TRASPASA', 3, 36); }), { tile: 1, emissive: E, fogK: FKf });
+  box(Mshut, 4.6, 9.6, 0.02, 2.6, Z, Z + 0.04, { faces: '+z', fit: [0, 0, 1, 1] }); box(Mbox, 4.5, 9.7, 2.6, 2.85, Z, Z + 0.16);
+  // las que se encenderán al final: algunas, con un vecino asomado
+  // se encenderán las que tienen la persiana casi subida, repartidas por las plantas
+  const cand = END.winSpots.filter(o => o.ph <= 0.31 * 1.42 && !o.balcony);
+  const pick = []; for (let f = 1; f <= 6; f++) pick.push(...cand.filter(o => o.f === f).slice(0, 2));
+  END.wins = [];
+  pick.forEach((s, i) => {
+    const who = i % 4 === 3 ? 0 : (i % 2 ? 1 : -1);
+    const m = boxMesh(ps1Mat(X.lit(who, i), { emissive: 0xffffff, fogK: 0.2 }), s.x0, s.x1, s.y0, s.y1, Z + 0.008, Z + 0.01, { faces: '+z', fit: [0, 0, 1, 1] });
+    m.visible = false; scene.add(m); END.wins.push(m);
+  });
+  END.winLights = pick.filter((o, i) => i % 3 === 0).map((o) => { const L = addLight(o.cx, o.f * H + 1.4, Z + 1.2, 0xffc070, 4.5, { i: 0.9, group: 'street', on: false }); L.pri = 0.04; return L; });
 }
 
 /* ---------- sonidos: marcar el 091 y la sirena ---------- */
@@ -9598,15 +9684,55 @@ function sirenStop() { const s = END.siren; if (!s) return; const t = now(); s.g
 
 /* ---------- la patrulla ---------- */
 function buildCar() {
-  const g = new THREE.Group();
-  const Mb = ps1Mat(T.white, { color: 0xe6e6e2, emissive: 0x262626 }), Ms = ps1Mat(T.white, { color: 0x24408c }), Mbar = ps1Mat(T.white, { color: 0x4070ff, emissive: 0x3050ff });
-  const Mtxt = ps1Mat(signText(['POLICÍA'], 128, 20, '#e6e6e2', '#24408c', 'bold 15px monospace'), { emissive: 0x333333 });
-  g.add(boxMesh(Mb, -2.1, 2.1, 0.25, 0.85, -0.85, 0.85)); g.add(boxMesh(Mb, -1.2, 1.0, 0.85, 1.3, -0.78, 0.78));
-  g.add(boxMesh(M.dark, -1.15, 0.95, 0.9, 1.25, -0.8, 0.8, { faces: '+z-z' })); g.add(boxMesh(M.dark, 0.95, 1.02, 0.9, 1.25, -0.72, 0.72, { faces: '+x' }));
-  g.add(boxMesh(Ms, -2.1, 2.1, 0.5, 0.62, -0.86, 0.86, { faces: '+z-z' })); g.add(boxMesh(Mtxt, -0.9, 0.9, 0.6, 0.8, -0.861, 0.861, { faces: '+z-z', fit: [0, 0, 1, 1] }));
-  g.add(boxMesh(Mbar, -0.35, 0.35, 1.3, 1.42, -0.5, 0.5));
-  for (const [x, z] of [[-1.35, -0.86], [1.35, -0.86], [-1.35, 0.86], [1.35, 0.86]]) { const w = new THREE.Mesh(new THREE.CylinderGeometry(0.3, 0.3, 0.2, 10), M.dark); w.rotation.x = Math.PI / 2; w.position.set(x, 0.3, z); g.add(w); }
-  g.add(boxMesh(M.lampOn, 2.08, 2.11, 0.6, 0.72, -0.7, -0.45)); g.add(boxMesh(M.lampOn, 2.08, 2.11, 0.6, 0.72, 0.45, 0.7));
+  // un turismo de los 90 con la carrocería de perfil extruida (no cajas): capó, parabrisas inclinado, techo y maletero
+  const g = new THREE.Group(), W2 = 0.83;
+  const prof = [[-2.2, 0.32], [-2.22, 0.78], [-1.95, 0.9], [-1.25, 0.94], [-0.98, 1.36], [0.5, 1.39], [1.05, 0.98], [2.02, 0.86], [2.22, 0.68], [2.2, 0.32]];
+  const sh = new THREE.Shape(); prof.forEach(([x, y], i) => i ? sh.lineTo(x, y) : sh.moveTo(x, y)); sh.closePath();
+  const geo = new THREE.ExtrudeGeometry(sh, { depth: W2 * 2, bevelEnabled: true, bevelThickness: 0.05, bevelSize: 0.04, bevelSegments: 2, curveSegments: 4 }); geo.translate(0, 0, -W2);
+  const Mbody = ps1Mat(T.white, { color: 0xeeeeea, emissive: 0x2a2a2a });
+  g.add(new THREE.Mesh(geo, Mbody));
+  // laterales pintados (con la misma silueta que la carrocería): banda azul, POLICÍA, puertas, cristales, pasos de rueda
+  const sideTex = (flip) => makeTex(256, 64, (c, w, h) => {
+    const U = (x) => (flip ? (2.25 - x) : (x + 2.25)) / 4.5 * w, V = (y) => h - (y - 0.3) / 1.12 * h;
+    c.fillStyle = '#eeeeea'; c.fillRect(0, 0, w, h);
+    c.fillStyle = '#1f3c8c'; c.fillRect(0, V(0.74), w, V(0.6) - V(0.74));                               // banda
+    c.fillStyle = '#121a26'; c.beginPath(); c.moveTo(U(-1.0), V(0.96)); c.lineTo(U(-0.82), V(1.31)); c.lineTo(U(0.47), V(1.33)); c.lineTo(U(0.95), V(0.99)); c.closePath(); c.fill();   // ventanillas
+    c.fillStyle = 'rgba(150,170,200,.25)'; c.beginPath(); c.moveTo(U(-0.5), V(0.97)); c.lineTo(U(-0.3), V(1.3)); c.lineTo(U(-0.1), V(1.3)); c.lineTo(U(-0.3), V(0.97)); c.fill();
+    c.fillStyle = '#e8e8e4'; c.fillRect(U(0.0) - 2, V(1.33), 4, V(0.96) - V(1.33));                     // pilar central
+    c.strokeStyle = 'rgba(40,40,40,.6)'; c.lineWidth = 1; c.beginPath(); for (const x of [-1.0, 0.02, 1.0]) { c.moveTo(U(x), V(0.95)); c.lineTo(U(x), V(0.42)); } c.stroke();   // puertas
+    c.fillStyle = '#0c0c0c'; for (const x of [-1.35, 1.35]) { c.beginPath(); c.arc(U(x), V(0.3), 0.37 / 4.5 * w, Math.PI, 0); c.fill(); }   // pasos de rueda
+    c.fillStyle = '#2a2a2a'; for (const x of [-0.6, 0.4]) c.fillRect(U(x) - 3, V(0.83), 7, 2);       // manetas
+    c.fillStyle = '#f2f2ee'; c.font = 'bold 10px monospace'; c.textAlign = 'center'; c.fillText('POLICÍA', U(0.05), V(0.62));
+    noiseFill(c, w, h, 0, 8);
+  }, false);
+  for (const sz of [1, -1]) {
+    const sg = new THREE.ShapeGeometry(sh), pos = sg.attributes.position, uv = sg.attributes.uv;
+    for (let i = 0; i < pos.count; i++) { const x = pos.getX(i), y = pos.getY(i); uv.setXY(i, (sz > 0 ? x + 2.25 : 2.25 - x) / 4.5, (y - 0.3) / 1.12); }
+    sg.translate(0, 0, sz * (W2 + 0.056));
+    g.add(new THREE.Mesh(sg, ps1Mat(sideTex(sz < 0), { emissive: 0x2a2a2a, side: THREE.DoubleSide })));
+  }
+  // parabrisas y luneta (inclinados, siguiendo el perfil)
+  const Mgl = ps1Mat(T.white, { color: 0x101722, emissive: 0x080c12 });
+  const glass = (xa, ya, xb, yb) => { const L = Math.hypot(xb - xa, yb - ya), m = boxMesh(Mgl, -L / 2, L / 2, -0.005, 0.005, -W2 + 0.08, W2 - 0.08); m.position.set((xa + xb) / 2, (ya + yb) / 2 + 0.012, 0); m.rotation.z = Math.atan2(yb - ya, xb - xa); g.add(m); };
+  glass(0.52, 1.37, 1.03, 0.99); glass(-1.23, 0.95, -0.98, 1.34);
+  // rueda: neumático y tapacubos
+  const Mtire = ps1Mat(T.white, { color: 0x111111 }), Mhub = ps1Mat(T.white, { color: 0x8a8d90, emissive: 0x111111 });
+  for (const [x, z] of [[-1.35, -1], [1.35, -1], [-1.35, 1], [1.35, 1]]) {
+    const t = new THREE.Mesh(new THREE.CylinderGeometry(0.31, 0.31, 0.22, 14), Mtire); t.rotation.x = Math.PI / 2; t.position.set(x, 0.31, z * (W2 - 0.02)); g.add(t);
+    const hb = new THREE.Mesh(new THREE.CylinderGeometry(0.17, 0.17, 0.03, 10), Mhub); hb.rotation.x = Math.PI / 2; hb.position.set(x, 0.31, z * (W2 + 0.1)); g.add(hb);
+  }
+  // paragolpes, faros, pilotos, matrícula
+  const Mbump = ps1Mat(T.white, { color: 0x2a2a2a });
+  g.add(boxMesh(Mbump, 2.18, 2.3, 0.3, 0.46, -W2 - 0.02, W2 + 0.02)); g.add(boxMesh(Mbump, -2.3, -2.18, 0.3, 0.46, -W2 - 0.02, W2 + 0.02));
+  const Mhead = ps1Mat(T.white, { color: 0xfff6dc, emissive: 0xfff2d0 }), Mtail = ps1Mat(T.white, { color: 0xa01010, emissive: 0x700808 });
+  for (const sz of [1, -1]) { g.add(boxMesh(Mhead, 2.2, 2.25, 0.6, 0.74, sz * 0.48, sz * 0.78)); g.add(boxMesh(Mtail, -2.25, -2.2, 0.62, 0.76, sz * 0.5, sz * 0.78)); }
+  const plate = ps1Mat(signText(['M-4813-JK'], 64, 14, '#e8e6dc', '#141414', 'bold 10px monospace'), { emissive: 0x333333 });
+  g.add(boxMesh(plate, 2.3, 2.31, 0.33, 0.44, -0.26, 0.26, { faces: '+x', fit: [0, 0, 1, 1] })); g.add(boxMesh(plate, -2.31, -2.3, 0.48, 0.59, -0.26, 0.26, { faces: '-x', fit: [1, 0, 0, 1] }));
+  // puente de luces: dos focos azules que se alternan
+  g.add(boxMesh(Mbump, -0.42, 0.42, 1.43, 1.47, -0.5, 0.5));
+  END.barA = ps1Mat(T.white, { color: 0x2a50ff, emissive: 0x2a50ff }); END.barB = ps1Mat(T.white, { color: 0x2a50ff, emissive: 0x2a50ff });
+  g.add(boxMesh(END.barA, -0.4, 0.4, 1.47, 1.6, -0.48, -0.04)); g.add(boxMesh(END.barB, -0.4, 0.4, 1.47, 1.6, 0.04, 0.48));
+  g.add(boxMesh(Mbump, -0.4, 0.4, 1.47, 1.6, -0.04, 0.04));
   g.traverse(o => { if (o.isMesh) o.frustumCulled = false; });
   g.position.set(-46, 0, 11.2); scene.add(g); END.car = g;
   END.blue = addLight(-46, 1.6, 11.2, 0x3a5cff, 14, { i: 2.2, band: [-1, 9], group: 'street' }); END.blue.pri = 0.02;
@@ -9674,12 +9800,16 @@ function endingAnim(dt) {
     END.drive = Math.min(1, END.drive + dt / 5.2); const e = 1 - Math.pow(1 - END.drive, 2.4);
     c.position.x = -46 + (2.5 + 46) * e; END.head.pos.set(c.position.x + 2.3, 0.8, 11.2);
   }
-  if (c && END.blue) { END.blue.pos.set(c.position.x, 1.7, 11.2); END.blue.on = (Math.floor(END.t * 5) % 2) === 0; }
+  if (c && END.blue) {
+    const ph = Math.floor(END.t * 5) % 2; END.blue.pos.set(c.position.x, 1.7, 11.2 + (ph ? 0.4 : -0.4)); END.blue.on = true;
+    const on = (m, v) => m.uniforms && m.uniforms.emissive && m.uniforms.emissive.value.setHex(v ? 0x4a70ff : 0x0a1440);
+    on(END.barA, ph === 0); on(END.barB, ph === 1);
+  }
   if (END.mar !== undefined && END.mar < 1 && NPC.marisa) {   // Marisa sale del portal hacia la patrulla
     END.mar = Math.min(1, END.mar + dt / 7); const m = NPC.marisa.g, a = new V3(-9, 0, 3.9), b = new V3(1.2, 0, 10.0);
     m.position.lerpVectors(a, b, END.mar); m.rotation.y = Math.atan2(b.x - a.x, b.z - a.z); m.position.y = Math.abs(Math.sin(END.mar * 40)) * 0.02;
   }
-  if (END.winT !== undefined) { END.winT += dt; END.wins.forEach((w, i) => { if (END.winT > 0.35 + i * 0.33) w.visible = true; }); }
+  if (END.winT !== undefined) { END.winT += dt; END.wins.forEach((w, i) => { if (END.winT > 0.35 + i * 0.33) w.visible = true; }); END.winLights.forEach((L, i) => { L.on = END.winT > 0.5 + i * 0.9; }); }
 }
 // modo cine: la cámara mira sola hacia donde pasa la escena
 function updateCine(dt) {
