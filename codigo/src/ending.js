@@ -148,13 +148,17 @@ function sirenStop() { const s = END.siren; if (!s) return; const t = now(); s.g
 /* ---------- la patrulla ---------- */
 function buildCar() {
   if (END.carModel) {   // modelo de verdad: de lado a lo largo de la calle, con el morro hacia el portal
-    const g = new THREE.Group(), m = convertModel(END.carModel);
+    const g = new THREE.Group(), m = END.carModel;
+    // materiales: los opacos al estilo del juego; los transparentes (cristales, matrícula, emblemas) con transparencia de verdad
+    m.traverse(o => { if (!o.isMesh) return; o.material = [].concat(o.material).map(src => (src.transparent || src.alphaTest > 0)
+      ? new THREE.MeshBasicMaterial({ map: src.map || null, color: src.map ? 0x707070 : 0x101820, transparent: true, opacity: src.opacity, depthWrite: false, side: THREE.DoubleSide })
+      : ps1MatFrom(src, false, THREE.DoubleSide)); if (o.material.length === 1) o.material = o.material[0]; });
     m.updateMatrixWorld(true); const bb = new THREE.Box3().setFromObject(m), sz = bb.getSize(new V3()), c = bb.getCenter(new V3());
     const k = 5.0 / Math.max(sz.x, sz.z);
     const holder = new THREE.Group(); holder.add(m); m.position.set(-c.x, -bb.min.y, -c.z); holder.scale.setScalar(k);
     holder.rotation.y = sz.z > sz.x ? END.carYaw || Math.PI / 2 : 0; g.add(holder);
     // como el resto de la calle: algo de luz propia de la noche de ciudad (si no, sale negro)
-    g.traverse(o => { if (!o.isMesh) return; o.frustumCulled = false; for (const mt of [].concat(o.material)) if (mt.uniforms && mt.uniforms.emissive) { mt.uniforms.emissive.value.setHex(0x4a4a46); if (mt.uniforms.fogK) mt.uniforms.fogK.value = 0.5; } });
+    g.traverse(o => { if (!o.isMesh) return; o.frustumCulled = false; for (const mt of [].concat(o.material)) if (mt.uniforms && mt.uniforms.emissive) { mt.uniforms.emissive.value.setHex(0x3c3c3a); if (mt.uniforms.fogK) mt.uniforms.fogK.value = 0.5; } });
     if (typeof ftfKeep === 'function') ftfKeep(g, 512);
     g.position.set(-46, 0, 11.2); scene.add(g); END.car = g;
     END.blue = addLight(-46, 1.6, 11.2, 0x3a5cff, 14, { i: 2.2, band: [-1, 9], group: 'street' }); END.blue.pri = 0.02;
