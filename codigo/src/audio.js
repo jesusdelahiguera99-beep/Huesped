@@ -233,6 +233,7 @@ const SFX = {
   },
   // susto: golpe grave seco que se queda vibrando (racimo oscuro + cuerdas agudas que rozan) y, al apagarse, el corazón
   sting(vol = 0.9) {
+    if (CUSTOM.susto) { const a = CUSTOM.susto.cloneNode(); a.volume = Math.min(1, vol); a.play().catch(() => { }); return; }
     if (!SND.ctx) return; const ctx = SND.ctx, t = now();
     const bus = gainNode(vol); bus.connect(SND.fx); const send = gainNode(0.35 * vol); send.connect(SND.rev); bus.connect(send);
     // 1. impacto: bombo muy grave que cae de tono + ruido grave
@@ -744,12 +745,35 @@ function musTick() {
   for (const c of MUS.chOsc) c.o.frequency.setTargetAtTime(c.f * Math.pow(2, MUS.rise * 2 / 12), t, 0.5);
 }
 function musSet(mode) {
-  if (!SND.ctx) return; musInit(); if (MUS.mode === mode) return;
+  if (!SND.ctx) return; musInit(); if (MUS.want === mode) return; MUS.want = mode;
   const t = now(), L = MUS.layers, prev = MUS.mode; MUS.mode = mode;
+  // con archivos propios: suenan ellos y la música sintetizada de ese momento se calla
+  customFade(CUSTOM.foto, mode === 'ritual' ? 0.85 : 0, mode === 'ritual' ? 2500 : 400);
+  customFade(CUSTOM.persecucion, mode === 'chase' ? 0.9 : 0, mode === 'chase' ? 300 : 1200);
+  if ((mode === 'ritual' && CUSTOM.foto) || (mode === 'chase' && CUSTOM.persecucion)) { for (const g of [L.base, L.rit, L.chase, MUS.pulse]) { g.gain.cancelScheduledValues(t); g.gain.setTargetAtTime(0, t, 0.3); } MUS.mode = mode + '-custom'; return; }
   const to = (g, v, tc) => { g.gain.cancelScheduledValues(t); g.gain.setTargetAtTime(v, t, tc); };
   to(L.base, mode === 'off' ? 0 : mode === 'chase' ? 0.5 : 0.42, mode === 'off' ? 1.2 : 0.8);
   to(L.rit, mode === 'ritual' ? 1 : 0, mode === 'ritual' ? 2.0 : 0.5);
   to(L.chase, mode === 'chase' ? 1 : 0, mode === 'chase' ? 0.25 : 1.0);
   to(MUS.pulse, mode === 'chase' ? 1 : 0, mode === 'chase' ? 0.05 : 0.6);
   if (mode === 'chase' && prev !== 'chase') { MUS.rise = 0; MUS.beat = 0; }
+}
+
+/* --------- sonidos propios del jugador (opcional) ---------
+   Si junto al juego hay una carpeta «sonidos» con susto.mp3, foto.mp3 o persecucion.mp3,
+   se usan esos archivos en lugar de los sintetizados. No van dentro del juego: son de cada uno. */
+const CUSTOM = {};
+(function loadCustomSounds() {
+  if (!/^file:|^http:\/\/(localhost|127\.)/.test(location.href)) return;   // solo en la copia local
+  for (const k of ['susto', 'foto', 'persecucion']) for (const ext of ['mp3', 'ogg', 'wav', 'm4a']) {
+    const a = new Audio(); a.preload = 'auto'; a.loop = k !== 'susto'; a.volume = 0;
+    a.addEventListener('canplaythrough', () => { if (!CUSTOM[k]) CUSTOM[k] = a; }, { once: true });
+    a.addEventListener('error', () => { }, { once: true });
+    a.src = 'sonidos/' + k + '.' + ext;
+  }
+})();
+function customFade(a, to, ms) {
+  if (!a) return; clearInterval(a._fi); const from = a.volume, t0 = performance.now();
+  if (to > 0 && a.paused) { try { a.play(); } catch (e) { } }
+  a._fi = setInterval(() => { const u = Math.min(1, (performance.now() - t0) / ms); a.volume = Math.max(0, Math.min(1, from + (to - from) * u)); if (u >= 1) { clearInterval(a._fi); if (to <= 0) { a.pause(); a.currentTime = 0; } } }, 40);
 }
