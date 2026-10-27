@@ -2,7 +2,7 @@
 
 *Madrid, noviembre de 1998. Un pedido de pizza. Un edificio que no te deja salir.*
 
-![El portal del Bloque 13](capturas/portal.jpg)
+![La vecina del 3ºB](capturas/marisa.jpg)
 
 Eres Nico, repartidor de pizzas. El último pedido de la noche es para el 6ºB del Bloque 13. Al poco de llegar se va la luz, el portal no abre y los vecinos son demasiado amables.
 
@@ -16,6 +16,25 @@ Terror en primera persona con gráficos al estilo PlayStation 1. Sin fantasmas: 
 
 | Tecla | Acción |
 |---|---|
+| WASD | Moverse |
+| Ratón | Mirar |
+| Shift | Correr |
+| C | Agacharse |
+| F | Linterna |
+| E | Usar / esconderse |
+| Esc | Pausa |
+
+## Capturas
+
+![La reunión del sótano](capturas/ritual.jpg)
+
+![El vecino del 2º, en el pasillo](capturas/ramiro.jpg)
+
+![Pilar, en el 6ºB](capturas/pilar.jpg) ![El vecino del 1ºA](capturas/manolo.jpg)
+
+![Un pasillo del edificio](capturas/escalera2.jpg)
+
+---|---|
 | WASD | Moverse |
 | Ratón | Mirar |
 | Shift | Correr |
