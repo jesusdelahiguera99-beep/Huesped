@@ -34,21 +34,6 @@ Terror en primera persona con gráficos al estilo PlayStation 1. Sin fantasmas: 
 
 ![Un pasillo del edificio](capturas/escalera2.jpg)
 
----|---|
-| WASD | Moverse |
-| Ratón | Mirar |
-| Shift | Correr |
-| C | Agacharse |
-| F | Linterna |
-| E | Usar / esconderse |
-| Esc | Pausa |
-
-## Capturas
-
-![Las ventanas del bloque](capturas/ventanas.jpg)
-
-![El coche patrulla](capturas/patrulla.jpg) ![El sótano](capturas/sotano.jpg)
-
 ---
 
 Hecho con JavaScript y [Three.js](https://threejs.org). El código está en `codigo/src`. Los créditos de modelos y sonidos están en [CREDITOS.md](CREDITOS.md).
