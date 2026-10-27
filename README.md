@@ -26,8 +26,6 @@ Terror en primera persona con gráficos al estilo PlayStation 1. Sin fantasmas: 
 
 ## Capturas
 
-![La reunión del sótano](capturas/ritual.jpg)
-
 ![El vecino del 2º, en el pasillo](capturas/ramiro.jpg)
 
 ![Pilar, en el 6ºB](capturas/pilar.jpg) ![El vecino del 1ºA](capturas/manolo.jpg)
