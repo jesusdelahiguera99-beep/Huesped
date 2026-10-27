@@ -9706,18 +9706,36 @@ function buildCar() {
     const k = 5.0 / Math.max(sz.x, sz.z);
     const holder = new THREE.Group(); holder.add(m); m.position.set(-c.x, -bb.min.y, -c.z); holder.scale.setScalar(k);
     holder.rotation.y = sz.z > sz.x ? END.carYaw || Math.PI / 2 : 0; g.add(holder);
-    // halos azules a cada lado del puente de luces (destellan por turnos)
+    // puente de luces: el cristal se parte en mitad izquierda y derecha para que destellen por turnos,
+    // con un halo pequeño justo encima de cada grupo de focos
     if (END.barMesh) {
-      g.updateMatrixWorld(true); const bx = new THREE.Box3().setFromObject(END.barMesh), bc = bx.getCenter(new V3()), bs = bx.getSize(new V3());
+      g.updateMatrixWorld(true); const gm = END.barMesh, bx = new THREE.Box3().setFromObject(gm), bc = bx.getCenter(new V3()), bs = bx.getSize(new V3());
+      const across = bs.z >= bs.x, src = gm.geometry.index ? gm.geometry.toNonIndexed() : gm.geometry, P = src.attributes.position;
+      const tris = [[], []], boxes = [new THREE.Box3(), new THREE.Box3()], w = [new V3(), new V3(), new V3()];
+      for (let t = 0; t < P.count; t += 3) {
+        for (let j = 0; j < 3; j++) w[j].fromBufferAttribute(P, t + j).applyMatrix4(gm.matrixWorld);
+        const m = (w[0][across ? 'z' : 'x'] + w[1][across ? 'z' : 'x'] + w[2][across ? 'z' : 'x']) / 3, s = m > bc[across ? 'z' : 'x'] ? 1 : 0;
+        tris[s].push(t); w.forEach(p => boxes[s].expandByPoint(p));
+      }
       const cv = document.createElement('canvas'); cv.width = cv.height = 64; const cx = cv.getContext('2d'), gr = cx.createRadialGradient(32, 32, 0, 32, 32, 32);
-      gr.addColorStop(0, 'rgba(255,255,255,1)'); gr.addColorStop(0.18, 'rgba(255,255,255,0.85)'); gr.addColorStop(0.45, 'rgba(255,255,255,0.25)'); gr.addColorStop(1, 'rgba(255,255,255,0)');
+      gr.addColorStop(0, 'rgba(255,255,255,1)'); gr.addColorStop(0.25, 'rgba(255,255,255,0.7)'); gr.addColorStop(0.6, 'rgba(255,255,255,0.12)'); gr.addColorStop(1, 'rgba(255,255,255,0)');
       cx.fillStyle = gr; cx.fillRect(0, 0, 64, 64); const tex = new THREE.CanvasTexture(cv);
-      const across = bs.z >= bs.x;   // el puente va a lo ancho del coche
-      END.halos = [-1, 1].map(s => {
-        const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, color: 0x6a8cff, blending: THREE.AdditiveBlending, transparent: true, depthWrite: false, fog: false }));
-        sp.position.set(bc.x + (across ? 0 : s * bs.x * 0.32), bc.y + 0.02, bc.z + (across ? s * bs.z * 0.32 : 0)); sp.scale.setScalar(1.5); sp.renderOrder = 5; g.add(sp); return sp;
+      END.barMats = []; END.halos = []; END.barPos = [];
+      [0, 1].forEach(s => {
+        if (!tris[s].length) return;
+        const gg = new THREE.BufferGeometry();
+        for (const name of ['position', 'normal']) {
+          const a = src.attributes[name]; if (!a) continue; const arr = new Float32Array(tris[s].length * 9); let k = 0;
+          for (const t of tris[s]) for (let j = 0; j < 3; j++) { arr[k++] = a.getX(t + j); arr[k++] = a.getY(t + j); arr[k++] = a.getZ(t + j); }
+          gg.setAttribute(name, new THREE.BufferAttribute(arr, 3));
+        }
+        const mt = new THREE.MeshBasicMaterial({ color: 0x1a2c80, side: THREE.DoubleSide }), mm = new THREE.Mesh(gg, mt);
+        mm.position.copy(gm.position); mm.quaternion.copy(gm.quaternion); mm.scale.copy(gm.scale); mm.frustumCulled = false; mm.userData.lamp = true; gm.parent.add(mm);
+        const hc = boxes[s].getCenter(new V3()), sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, color: 0x5a7cff, blending: THREE.AdditiveBlending, transparent: true, depthWrite: false, fog: false }));
+        sp.position.copy(hc); sp.scale.setScalar(0.9); sp.visible = false; sp.renderOrder = 5; g.add(sp);
+        END.barMats[s] = mt; END.halos[s] = sp; END.barPos[s] = hc;
       });
-      END.barSide = across ? new V3(0, 0, bs.z * 0.32) : new V3(bs.x * 0.32, 0, 0); END.barTop = bc.y;
+      gm.visible = false; END.barGlass = null;
     }
     // como el resto de la calle: algo de luz propia de la noche de ciudad (si no, sale negro)
     g.traverse(o => { if (!o.isMesh) return; o.frustumCulled = false; if (!o.userData.lamp) for (const mt of [].concat(o.material)) if (mt.uniforms && mt.uniforms.emissive) { mt.uniforms.emissive.value.setHex(0x3c3c3a); if (mt.uniforms.fogK) mt.uniforms.fogK.value = 0.5; } });
@@ -9865,10 +9883,9 @@ function endingAnim(dt) {
     // destello doble por cada lado, como las luces de verdad: izq-izq ... dcha-dcha ...
     const q = (END.flashT !== undefined ? END.flashT : END.t) % 0.9, fl = (a) => (q > a && q < a + 0.085) || (q > a + 0.15 && q < a + 0.235);
     const L = fl(0), R = fl(0.45), ph = R ? 1 : 0;
-    if (END.halos) {
-      END.halos[0].material.opacity = L ? 1 : 0.12; END.halos[1].material.opacity = R ? 1 : 0.12;
-      END.halos.forEach((h, i) => h.scale.setScalar((i ? R : L) ? 3.0 : 1.0));
-      const sd = END.barSide; END.blue.pos.set(c.position.x + (R ? sd.x : -sd.x), (END.barTop || 1.6) + 0.1, c.position.z + (R ? sd.z : -sd.z));
+    if (END.halos && END.halos.length === 2) {
+      [L, R].forEach((v, i) => { END.halos[i].visible = v; END.barMats[i].color.setHex(v ? 0xb4c8ff : 0x1a2c80); });
+      const hp = END.barPos[R ? 1 : 0]; END.blue.pos.set(c.position.x + hp.x, hp.y + 0.15, c.position.z + hp.z);
     } else END.blue.pos.set(c.position.x, 1.7, 11.2 + (ph ? 0.4 : -0.4));
     END.blue.on = true; END.blue.i = (L || R) ? 4.5 : 0.35;
     const on = (m, v) => m && m.uniforms && m.uniforms.emissive && m.uniforms.emissive.value.setHex(v ? 0x4a70ff : 0x0a1440);
