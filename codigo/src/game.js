@@ -535,11 +535,25 @@ function updateAudio(dt) {
   }
   if (ST.fearHold > 0) { ST.fearHold -= dt; if (MODE === 'play') target = Math.max(target, 0.78); }
   if (ST.silenceT > 0) { ST.silenceT -= dt; target = 0; ST.fear = 0; }
-  // en cuanto dejas la pizza, el edificio ya no está tranquilo
-  if (MODE === 'play' && ST.pizzaLeft && ST.phase < 2) target = Math.max(target, ST.phase === 0 ? 0.32 : 0.22);
+  // en cuanto dejas la pizza, el edificio ya no está tranquilo: oleadas de tensión de vez en cuando (no un fondo constante)
+  if (MODE === 'play' && ST.pizzaLeft && ST.phase < 2) {
+    if (ST.swT === undefined) { ST.swT = 0; ST.swAge = 0; ST.swDur = 14; }
+    if (ST.swT > 0) ST.swT -= dt;
+    else { ST.swAge += dt; const u = ST.swAge / ST.swDur; if (u >= 1) { ST.swT = rnd(55, 105); ST.swAge = 0; ST.swDur = rnd(10, 16); } else target = Math.max(target, Math.sin(Math.PI * u) * (ST.phase === 0 ? 0.34 : 0.26)); }
+  }
   ST.fear += (target - ST.fear) * Math.min(1, dt * (target > ST.fear ? 2.5 : 0.6));
   POST.fear.value = ST.fear * 0.85;
   setTension(ST.fear, S.state === 'chase');
+  // música: la reunión del sótano (antes de la foto) y las persecuciones
+  {
+    let mm = 'off';
+    if ((MODE === 'play' || MODE === 'note' || MODE === 'lock') && !(ST.silenceT > 0)) {
+      if (S.state === 'chase' || S.state === 'rush' || (ST.escape && ST.photo && S.state !== 'dormant')) mm = 'chase';
+      else if (ST.ritual && !ST.photo && P.pos.y < -1.5) mm = 'ritual';
+    }
+    if (MODE === 'kill' || MODE === 'dead' || MODE === 'pause') mm = MODE === 'pause' ? MUS.mode : 'off';
+    musSet(mm);
+  }
   // "te va a pillar": cuanto más cerca en la persecución, más sube el ruido y se cierra la vista
   if (MODE === 'play') {
     let nt = 0;

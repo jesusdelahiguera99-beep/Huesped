@@ -231,14 +231,27 @@ const SFX = {
     if (!SND.ctx) return; const t = now(); const out = flat(0.5, 0.1);
     for (const [f, d] of [[620, 0], [930, 0.07]]) { const o = SND.ctx.createOscillator(); o.type = 'triangle'; o.frequency.value = f; const g = gainNode(0); envAD(g, t + d, 0.005, 0.18, 0.5); o.connect(g); g.connect(out.input); o.start(t + d); o.stop(t + d + 0.25); }
   },
-  sting(vol = 0.9) { // golpe disonante
-    if (!SND.ctx) return; const t = now(); const out = flat(vol, 0.7);
-    for (const f of [311, 329.6, 466, 493.9, 987]) {
-      const o = SND.ctx.createOscillator(); o.type = 'sawtooth'; o.frequency.setValueAtTime(f, t); o.frequency.linearRampToValueAtTime(f * 0.97, t + 1.6);
-      const lp = filt('lowpass', 3200); const g = gainNode(0); g.gain.setValueAtTime(0.0001, t); g.gain.linearRampToValueAtTime(0.16, t + 0.03); g.gain.exponentialRampToValueAtTime(0.0001, t + 1.8);
-      o.connect(lp); lp.connect(g); g.connect(out.input); o.start(t); o.stop(t + 1.9);
-    }
-    SFX.thump(null, 1.1, 55);
+  // susto: golpe grave seco que se queda vibrando (racimo oscuro + cuerdas agudas que rozan) y, al apagarse, el corazón
+  sting(vol = 0.9) {
+    if (!SND.ctx) return; const ctx = SND.ctx, t = now();
+    const bus = gainNode(vol); bus.connect(SND.fx); const send = gainNode(0.35 * vol); send.connect(SND.rev); bus.connect(send);
+    // 1. impacto: bombo muy grave que cae de tono + ruido grave
+    { const o = ctx.createOscillator(); o.type = 'sine'; o.frequency.setValueAtTime(74, t); o.frequency.exponentialRampToValueAtTime(31, t + 1.4);
+      const ws = hardClip(1.4), g = gainNode(0); g.gain.setValueAtTime(0.0001, t); g.gain.linearRampToValueAtTime(1.1, t + 0.005); g.gain.exponentialRampToValueAtTime(0.0001, t + 2.8);
+      o.connect(ws); ws.connect(g); g.connect(bus); o.start(t); o.stop(t + 2.9);
+      const n = nsrc('brown'), lp = filt('lowpass', 260), g2 = gainNode(0); g2.gain.setValueAtTime(0.0001, t); g2.gain.linearRampToValueAtTime(0.95, t + 0.006); g2.gain.exponentialRampToValueAtTime(0.0001, t + 2.2);
+      n.connect(lp); lp.connect(g2); g2.connect(bus); n.start(t, Math.random(), 2.3); }
+    // 2. racimo oscuro de graves: entra brillante y se va cerrando, aguanta unos segundos
+    { const lp = filt('lowpass', 3000, 0.7); lp.frequency.setValueAtTime(3400, t); lp.frequency.exponentialRampToValueAtTime(380, t + 4.5);
+      const g = gainNode(0); g.gain.setValueAtTime(0.0001, t); g.gain.linearRampToValueAtTime(0.42, t + 0.012); g.gain.setTargetAtTime(0.3, t + 0.3, 0.6); g.gain.setTargetAtTime(0.0001, t + 3.0, 1.3);
+      lp.connect(g); g.connect(bus);
+      for (const f of [108, 148, 170, 226, 285, 361]) for (const dt of [-11, 11]) { const o = ctx.createOscillator(); o.type = 'sawtooth'; o.frequency.value = f; o.detune.value = dt; o.connect(lp); o.start(t); o.stop(t + 8.5); } }
+    // 3. cuerdas agudas que rozan (dos notas casi iguales que baten)
+    { const bp = filt('bandpass', 1500, 2.2), g = gainNode(0); g.gain.setValueAtTime(0.0001, t); g.gain.linearRampToValueAtTime(0.11, t + 0.03); g.gain.setTargetAtTime(0.07, t + 0.5, 0.8); g.gain.setTargetAtTime(0.0001, t + 4.0, 1.6);
+      bp.connect(g); g.connect(bus);
+      for (const f of [1424, 1443, 1712]) { const o = ctx.createOscillator(); o.type = 'sawtooth'; o.frequency.value = f; const v = ctx.createOscillator(); v.frequency.value = 4.5 + Math.random() * 2; const vg = gainNode(f * 0.006); v.connect(vg); vg.connect(o.frequency); o.connect(bp); o.start(t); v.start(t); o.stop(t + 9); v.stop(t + 9); } }
+    // 4. cuando se apaga, el corazón (solo en los sustos de verdad)
+    if (vol >= 0.75) for (let i = 0; i < 4; i++) setTimeout(() => SFX.heartbeat(0.75 - i * 0.12), 3900 + i * 1000);
   },
   scream(vol = 1.2) {
     if (!SND.ctx) return; const t = now(); const out = flat(vol, 0.5);
@@ -603,7 +616,7 @@ function setTension(level, chase) {
   const d = SND.loops.drone; if (!d) return; const t = now();
   d.out.gain.gain.setTargetAtTime(0.03 + level * 0.32, t, 0.6);
   for (const v of d.voices) v.frequency.setTargetAtTime(180 + level * 900, t, 0.5);
-  d.hi.gain.setTargetAtTime(chase ? 0.09 : level > 0.5 ? 0.03 : 0, t, 0.4);
+  d.hi.gain.setTargetAtTime(chase ? 0.035 : level > 0.5 ? 0.03 : 0, t, 0.4);
 }
 // Voz de la portera: tararea una copla, o jadea al perseguir.
 function makeVoice() {
@@ -681,4 +694,62 @@ function makeVoice() {
       else { this.hum.gain.setTargetAtTime(0.32, t, 0.06); this.o.frequency.setTargetAtTime(196 * Math.pow(2, n / 12), t, 0.06); }
     },
   };
+}
+
+/* --------- música de tensión (sintetizada): la reunión del sótano y las persecuciones ---------
+   Graves muy profundos que respiran, notas agudas sueltas y disonantes; en la persecución, un pulso
+   rápido de timbales graves y un racimo de cuerdas a semitonos que va subiendo. */
+const MUS = { mode: 'off', out: null, layers: {} };
+function musInit() {
+  if (!SND.ctx || MUS.out) return; const ctx = SND.ctx;
+  MUS.out = gainNode(0.2); MUS.out.connect(SND.dry); const rs = gainNode(0.4); MUS.out.connect(rs); rs.connect(SND.rev);
+  const layer = () => { const g = gainNode(0); g.connect(MUS.out); return g; };
+  // --- base común: dron de Mi muy grave que respira ---
+  const base = layer(); MUS.layers.base = base;
+  { const lp = filt('lowpass', 260, 1.2); lp.connect(base);
+    const lfo = ctx.createOscillator(); lfo.frequency.value = 0.06; const lg = gainNode(140); lfo.connect(lg); lg.connect(lp.frequency); lfo.start();
+    for (const [f, dt] of [[41.2, -6], [41.2, 7], [82.4, -4], [61.7, 3]]) { const o = ctx.createOscillator(); o.type = 'sawtooth'; o.frequency.value = f; o.detune.value = dt; o.connect(lp); o.start(); }
+    const n = nsrc('brown', true), nl = filt('lowpass', 420), ng = gainNode(0.5); n.connect(nl); nl.connect(ng); ng.connect(base); n.start();
+    const al = ctx.createOscillator(); al.frequency.value = 0.11; const ag = gainNode(0.3); al.connect(ag); ag.connect(ng.gain); al.start(); }
+  // --- la reunión: tritono agudo que flota y notas sueltas ---
+  const rit = layer(); MUS.layers.rit = rit;
+  { for (const [f, ph] of [[987.8, 0], [1396.9, 0.5]]) {
+      const o = ctx.createOscillator(); o.type = 'triangle'; o.frequency.value = f; const v = ctx.createOscillator(); v.frequency.value = 4.8; const vg = gainNode(f * 0.004); v.connect(vg); vg.connect(o.frequency);
+      const g = gainNode(0.025); const al = ctx.createOscillator(); al.frequency.value = 0.07 + ph * 0.03; const ag = gainNode(0.022); al.connect(ag); ag.connect(g.gain);
+      o.connect(g); g.connect(rit); o.start(); v.start(); al.start(); }
+    const mid = filt('lowpass', 900, 0.6), mg = gainNode(0.05); mid.connect(mg); mg.connect(rit);
+    for (const f of [307, 366, 482, 622]) { const o = ctx.createOscillator(); o.type = 'sawtooth'; o.frequency.value = f; o.detune.value = rnd(-10, 10); o.connect(mid); o.start(); }
+    const ml = ctx.createOscillator(); ml.frequency.value = 0.045; const mlg = gainNode(0.045); ml.connect(mlg); mlg.connect(mg.gain); ml.start(); }
+  // --- persecución: racimo de cuerdas a semitonos con trémolo (el pulso se programa aparte) ---
+  const ch = layer(); MUS.layers.chase = ch; MUS.chOsc = [];
+  { const bp = filt('lowpass', 2200, 0.8), trem = gainNode(0.06); bp.connect(trem); trem.connect(ch);
+    const tl = ctx.createOscillator(); tl.frequency.value = 7.4; const tg = gainNode(0.035); tl.connect(tg); tg.connect(trem.gain); tl.start();
+    for (const f of [311.1, 329.6, 349.2, 622.3, 659.3, 698.5]) { const o = ctx.createOscillator(); o.type = 'sawtooth'; o.frequency.value = f; o.detune.value = rnd(-8, 8); o.connect(bp); o.start(); MUS.chOsc.push({ o, f }); } }
+  MUS.pulse = layer(); MUS.nextBeat = 0; MUS.beat = 0; MUS.rise = 0;
+  setInterval(musTick, 90);
+}
+// pulso de la persecución: timbal grave cada 0,27 s, con acento cada cuatro
+function musTick() {
+  if (!SND.ctx || MUS.mode !== 'chase') return; const ctx = SND.ctx, t = now();
+  if (MUS.nextBeat < t) MUS.nextBeat = t + 0.05;
+  while (MUS.nextBeat < t + 0.25) {
+    const tb = MUS.nextBeat, acc = MUS.beat % 4 === 0, vol = acc ? 0.85 : 0.45;
+    const o = ctx.createOscillator(); o.type = 'sine'; o.frequency.setValueAtTime(acc ? 62 : 55, tb); o.frequency.exponentialRampToValueAtTime(36, tb + 0.18);
+    const g = gainNode(0); envAD(g, tb, 0.004, 0.22, vol); o.connect(g); g.connect(MUS.pulse); o.start(tb); o.stop(tb + 0.3);
+    const n = nsrc('brown'), lp = filt('lowpass', 500), ng = gainNode(0); envAD(ng, tb, 0.002, 0.08, vol * 0.5); n.connect(lp); lp.connect(ng); ng.connect(MUS.pulse); n.start(tb, Math.random(), 0.12);
+    MUS.beat++; MUS.nextBeat += 0.27;
+  }
+  // el racimo sube despacio mientras dura la persecución (hasta un tono)
+  MUS.rise = Math.min(1, MUS.rise + 0.09 / 22);
+  for (const c of MUS.chOsc) c.o.frequency.setTargetAtTime(c.f * Math.pow(2, MUS.rise * 2 / 12), t, 0.5);
+}
+function musSet(mode) {
+  if (!SND.ctx) return; musInit(); if (MUS.mode === mode) return;
+  const t = now(), L = MUS.layers, prev = MUS.mode; MUS.mode = mode;
+  const to = (g, v, tc) => { g.gain.cancelScheduledValues(t); g.gain.setTargetAtTime(v, t, tc); };
+  to(L.base, mode === 'off' ? 0 : mode === 'chase' ? 0.5 : 0.42, mode === 'off' ? 1.2 : 0.8);
+  to(L.rit, mode === 'ritual' ? 1 : 0, mode === 'ritual' ? 2.0 : 0.5);
+  to(L.chase, mode === 'chase' ? 1 : 0, mode === 'chase' ? 0.25 : 1.0);
+  to(MUS.pulse, mode === 'chase' ? 1 : 0, mode === 'chase' ? 0.05 : 0.6);
+  if (mode === 'chase' && prev !== 'chase') { MUS.rise = 0; MUS.beat = 0; }
 }
