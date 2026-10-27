@@ -33,6 +33,10 @@ canvas#c{position:fixed;inset:0;width:100%;height:100%;display:block;image-rende
 .meter i b{display:block;height:100%;background:#cfc6b2;width:100%}
 #batt b{background:var(--amber)}
 #fuses{position:absolute;left:22px;top:84px;font-size:20px;color:var(--amber);text-shadow:2px 2px 0 #000}
+#hud.cine #objective,#hud.cine #fuses,#hud.cine #dot,#hud.cine #prompt,#hud.cine #meters{visibility:hidden}
+#hud.cine::before,#hud.cine::after{content:'';position:absolute;left:0;right:0;height:11vh;background:#000}
+#hud.cine::before{top:0}#hud.cine::after{bottom:0}
+#hud.cine #subs{bottom:2.2vh;z-index:1;font-size:26px}
 #slats{background:repeating-linear-gradient(180deg,#000 0 26px,rgba(0,0,0,.0) 26px 36px);opacity:0;transition:opacity .25s}
 #slats.on{opacity:1}
 #fade{background:#000;opacity:1;transition:opacity 1.2s}
@@ -120,6 +124,7 @@ body.touch #lock .dial i{font-size:30px;height:40px;line-height:40px}
 </head>
 <body>
 <canvas id="c"></canvas>
+<div id="slats" class="layer"></div>
 
 <div id="hud" class="layer">
   <div id="objective"><small>OBJETIVO</small><span id="objText"></span></div>
@@ -132,7 +137,6 @@ body.touch #lock .dial i{font-size:30px;height:40px;line-height:40px}
     <div class="meter" id="batt">LINTERNA<i><b></b></i></div>
   </div>
 </div>
-<div id="slats" class="layer"></div>
 <div id="note"></div>
 <div id="lock"></div>
 <div id="dlg"></div>

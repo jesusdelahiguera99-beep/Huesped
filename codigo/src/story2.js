@@ -65,9 +65,9 @@ Object.assign(GAME, {
     if (!ITEMS.sotano) {
       ITEMS.sotano = true; SFX.keys(new V3(-0.2, 1.45, -0.55), 0.6); makeNoise(new V3(-0.2, 1, -0.55), 2);
       if (M.keyBoard.uniforms) M.keyBoard.uniforms.map.value = keysTex2(false);
-      sub('Faltan casi todas. Solo queda una, con una etiqueta: SÓTANO. Me la llevo.', 3.5); checkpoint(); return;
+      sub('Faltan casi todas. Solo queda una, con una etiqueta: SÓTANO. Me la llevo. Ahí abajo están los trasteros.', 3.8); checkpoint(); return;
     }
-    sub('Las del 2ºA, el 4ºD y el 5ºC no están. Las tendrá ella... en su casa.', 3.2);
+    sub(ITEMS.casa ? 'Las del 2ºA, el 4ºD y el 5ºC no están. Las tendrá ella... en su casa.' : 'Las del 2ºA, el 4ºD y el 5ºC no están: las tendrá en su casa. Y la de su casa tampoco está aquí... ¿En su trastero del sótano?', 4.2);
   },
   takeHouseKey() {
     ITEMS.casa = true; XW.houseKey.forEach(m => m.visible = false); SFX.keys(new V3(-9.08, -1.5, -2.9), 0.5);
@@ -209,8 +209,28 @@ Object.assign(GAME, {
     if (again) { porteraActivate(); setPorteraPos(XW.ritual.ros.clone()); }
     if (XW.s3bNode) { S.cur = XW.s3bNode.id; S.path = []; S.finalP = null; }
     S.g.visible = true; startChase(); S.windup = again ? 0.9 : 0.25; S.knowT = 30; S.lastSeen.copy(P.pos);
-    setObjective('¡CORRE! ¡Al portal: ahora sí abre!');
-    setTimeout(() => { if (MODE === 'play') sub('NICO: ¡CORRE! ¡Al portal!'); }, 300);
+    ST.coalHits = 0; ST.coalBusy = false;
+    setObjective(ST.stairLocked ? '¡Han cerrado la escalera! Sal por la carbonera, en el cuarto de la caldera.' : '¡CORRE! ¡Sal del sótano!');
+    setTimeout(() => { if (MODE === 'play') sub(ST.stairLocked ? 'NICO: ¡La carbonera! ¡Corre!' : 'NICO: ¡CORRE! ¡A la escalera!'); }, 300);
+  },
+  // la carbonera: la trampilla está atascada; hay que empujarla tres veces mientras ella se acerca
+  coalChute() {
+    if (!ST.escape) { sub('Una rampa de chapa sube hasta una trampilla de hierro en el techo. Da a la acera: por aquí echaban el carbón desde la calle.', 4.5); return; }
+    if (ST.coalBusy || ST.outside) return;
+    const hp = new V3(2.6, -0.4, 3.6), tn = performance.now();
+    if (tn - (ST.coalLast || 0) < 550) return; ST.coalLast = tn;
+    ST.coalHits = (ST.coalHits || 0) + 1; P.shake = 0.35; SFX.thump(hp, 0.9, 70 + ST.coalHits * 12); makeNoise(hp, 8);
+    if (ST.coalHits === 1) { sub('NICO: (trepando por la chapa) La trampilla... ¡está atascada! ¡Empuja!', 2.6); setObjective('¡Empuja la trampilla! (E)'); return; }
+    if (ST.coalHits === 2) { sub('Cede un poco. Entra aire frío de la calle.', 2.0); XW.coalL.i = 1.4; return; }
+    ST.coalBusy = true; SFX.thump(hp, 1.0, 50); flash(0x000000, 0.9);
+    setTimeout(() => {
+      if (MODE !== 'play' || S.state === 'kill') { ST.coalBusy = false; return; }
+      P.pos.set(2.6, 0, 4.85); P.vel.set(0, 0, 0); P.vy = 0; P.yaw = Math.PI * 0.62; P.pitch = -0.15; P.crouch = false;
+      S.state = 'dormant'; S.g.visible = false; S.path = []; if (S.voice) S.voice.setMode('off');
+      endingExit(true);
+      setTimeout(() => { sub('ROSARIO: (desde abajo, por la trampilla, sin prisa) ...Hijo. ¿Adónde vas a ir?', 3.4, { pos: new V3(2.6, -0.5, 4.4) }); }, 900);
+      setTimeout(() => SFX.thump(new V3(2.6, 0, 4.4), 0.8, 55), 4200);
+    }, 450);
   },
 });
 function updateRitual(dt, pf) {
@@ -340,6 +360,17 @@ function storyExtras(dt, pf) {
     setObjective(fusesObjective()); checkpoint();
   }
   if (ST.farVoice) ST.farVoice.update(dt);
+  // la huida: al acercarte a la escalera del sótano, alguien la cierra con llave desde arriba
+  if (ST.escape && !ST.stairLocked && !ST.outside && MODE === 'play' && P.pos.y < -1.5 && ((P.pos.x < -9.8 && P.pos.z < -5.2) || (P.pos.z < -8.6 && P.pos.x < -4.5))) {
+    ST.stairLocked = true; const d = ROOMDOORS['0A'];
+    if (d.open) d.setOpen(false); d.locked = true; d.onTry = null; d.lockedText = 'Cerrada con llave desde arriba. Al otro lado alguien se ríe bajito.';
+    SFX.thump(d.pos.clone(), 1.0, 55); setTimeout(() => SFX.keys(d.pos.clone(), 0.9), 500); P.shake = 0.3;
+    sub('Arriba, al final de la escalera: un portazo. Una llave que gira dos veces.', 3.2);
+    setTimeout(() => { if (MODE === 'play' && !ST.outside) { sub('NICO: ¡Me han encerrado! ...La carbonera. En el cuarto de la caldera hay una trampilla a la calle.', 4.2); setObjective('¡Han cerrado la escalera! Sal por la carbonera, en el cuarto de la caldera.'); } }, 3300);
+  }
+  // en el sótano, sin la llave de su casa: pista del trastero de la PORTERÍA y destello de la llave
+  if (ITEMS.sotano && !ITEMS.casa && !ST.bsHint && P.pos.y < -1.5 && MODE === 'play') { ST.bsHint = true; setTimeout(() => { if (MODE === 'play' && !ITEMS.casa) sub('NICO: (pensando) Un trastero por piso... Si Rosario guarda aquí abajo la llave de su casa, estará en el suyo: el que pone PORTERÍA.', 5); }, 1800); }
+  if (XW.keyGlint && !ITEMS.casa) { const q = (performance.now() / 1000) % 2.2; XW.keyGlint.material.opacity = q < 0.35 ? Math.sin(q / 0.35 * Math.PI) : 0; XW.keyGlint.material.rotation = q * 2; }
   // la emisora de Rosario se calla cuando llega ella
   if (ST.radioHiss && S.state !== 'dormant' && S.pos.distanceTo(XW.radioPos) < 2.2) {
     ST.radioHiss.stop(); ST.radioHiss = null;

@@ -403,7 +403,7 @@ function powerOn() {
   checkpoint();
 }
 function endGame() {
-  MODE = 'end'; UI.hud.classList.remove('on'); UI.prompt.innerHTML = '';
+  MODE = 'end'; UI.hud.classList.remove('on', 'cine'); UI.prompt.innerHTML = '';
   if (isLocked()) { ST.ignoreUnlock = true; document.exitPointerLock(); }
   const mins = Math.floor(ST.playT / 60), secs = Math.floor(ST.playT % 60);
   const hh = String(1 + Math.floor((13 + mins) / 60)).padStart(2, '0'), mm = String((13 + mins) % 60).padStart(2, '0');

@@ -790,14 +790,42 @@ function buildGround(FN) {
   box(M.metal, -10.32, -9.96, 1.12, 1.72, 4.15, 4.185, { faces: '+x-x+y-y' });
   box(M.plaque, -9.2, -8.8, 2.42, 2.72, 4.15, 4.165, { faces: '+z', fit: [0, 0, 1, 1] });
   // calle
-  box(M.asphalt, -80, 80, -0.17, -0.15, 4.15, 16, { faces: '+y' });
-  box(M.street, -80, 80, -0.15, 0.0, 4.15, 6.4, { faces: '+y+z' });
-  box(M.street, -80, 14, -0.15, 0.0, 13.9, 16, { faces: '+y-z' }); box(M.street, 20, 80, -0.15, 0.0, 13.9, 16, { faces: '+y-z' });
+  // asfalto de la calle con la luz de las farolas pintada (charcos de sodio), línea discontinua, paso de cebra,
+  // alcantarillas y parches: así de noche se ve textura y no un agujero negro
+  const roadTex = (() => {
+    const W = 4096, Hh = 320, c = document.createElement('canvas'); c.width = W; c.height = Hh; const g = c.getContext('2d'), r = mulberry32(913);
+    const X = x => (x + 80) / 160 * W, Z = z => (z - 4.15) / (16 - 4.15) * Hh;
+    g.fillStyle = '#353331'; g.fillRect(0, 0, W, Hh);
+    for (let i = 0; i < 90000; i++) { const v = r(); g.fillStyle = v < 0.5 ? `rgba(0,0,0,${0.08 + r() * 0.22})` : `rgba(150,146,138,${0.05 + r() * 0.16})`; g.fillRect(r() * W, r() * Hh, 1 + (r() < 0.2), 1); }
+    for (let i = 0; i < 60; i++) { g.fillStyle = `rgba(${r() < 0.5 ? '20,20,20' : '70,68,64'},${0.25 + r() * 0.3})`; g.fillRect(r() * W, Z(6.4) + r() * (Z(13.9) - Z(6.4) - 30), 30 + r() * 120, 12 + r() * 30); }   // parches
+    g.strokeStyle = 'rgba(15,15,15,.6)'; g.lineWidth = 1;
+    for (let i = 0; i < 70; i++) { let x = r() * W, y = r() * Hh; g.beginPath(); g.moveTo(x, y); for (let k = 0; k < 6; k++) { x += (r() - 0.5) * 40; y += (r() - 0.5) * 16; g.lineTo(x, y); } g.stroke(); }   // grietas
+    g.fillStyle = 'rgba(16,16,16,.55)'; g.fillRect(0, Z(6.4) - 6, W, 6); g.fillRect(0, Z(13.9), W, 6);   // cuneta junto al bordillo
+    g.fillStyle = 'rgba(220,214,196,.62)';
+    for (let x = -80; x < 80; x += 5) if (x < 3 || x > 8.5) g.fillRect(X(x), Z(10.15) - 2, X(x + 3) - X(x), 4);   // línea discontinua
+    for (let z = 6.9; z < 13.6; z += 1.0) g.fillRect(X(4.4), Z(z), X(7.6) - X(4.4), Z(z + 0.5) - Z(z));        // paso de cebra
+    for (const [mx, mz] of [[-30, 8.4], [-8, 11.6], [11, 8.2], [33, 11.8], [-52, 11.0]]) {                       // alcantarillas
+      g.fillStyle = '#1a1918'; g.beginPath(); g.arc(X(mx), Z(mz), 11, 0, 6.29); g.fill(); g.strokeStyle = '#4a4844'; g.lineWidth = 2; g.stroke();
+      g.fillStyle = '#2a2826'; for (let k = -2; k <= 2; k++) g.fillRect(X(mx) - 8, Z(mz) + k * 4 - 1, 16, 2);
+    }
+    const pool = (x, z, rad, a) => { const gr = g.createRadialGradient(X(x), Z(z), 2, X(x), Z(z), rad); gr.addColorStop(0, `rgba(255,170,80,${a})`); gr.addColorStop(0.45, `rgba(210,120,50,${a * 0.42})`); gr.addColorStop(1, 'rgba(0,0,0,0)'); g.fillStyle = gr; g.fillRect(X(x) - rad, Z(z) - rad, rad * 2, rad * 2); };
+    for (const lx of [-60, -40, -20, 15, 35, 55]) for (const lz of [6.3, 13.8]) { if (Math.abs(lx - 15) < 3 && lz > 10) continue; pool(lx, lz, 210, 0.42); }
+    pool(-5, 6.3, 240, 0.5);
+    for (let i = 0; i < 9; i++) { const px = -70 + r() * 140, pz = 6.8 + r() * 6.6, gr = g.createRadialGradient(X(px), Z(pz), 1, X(px), Z(pz), 26 + r() * 30); gr.addColorStop(0, 'rgba(120,120,130,.35)'); gr.addColorStop(1, 'rgba(0,0,0,0)'); g.fillStyle = gr; g.fillRect(X(px) - 60, Z(pz) - 60, 120, 120); }   // charcos
+    const t = new THREE.CanvasTexture(c); t.userData = { ftfLim: 4096 }; return t;   // a tamaño completo: si no, el grano se pierde
+  })();
+  const roadMat = ps1Mat(roadTex, { emissive: 0x9a9a9a, fogK: 0.32 }), walkMat = ps1Mat(T.street, { tile: 1, emissive: 0x4a4a46, fogK: 0.35 });
+  box(roadMat, -80, 80, -0.17, -0.15, 4.15, 16, { faces: '+y', fit: [0, 0, 1, 1] }); WORLD.roadMat = roadMat;
+  box(walkMat, -80, 80, -0.15, 0.0, 4.15, 6.4, { faces: '+y+z' });
+  // trampilla de hierro de la carbonera, en la acera delante del bloque
+  box(ps1Mat(makeTex(32, 32, (g, w, h) => { g.fillStyle = '#2e2c2a'; g.fillRect(0, 0, w, h); g.fillStyle = '#4a4744'; for (let y = 3; y < h; y += 5) for (let x = (y % 10 ? 2 : 4); x < w; x += 5) g.fillRect(x, y, 2, 2); g.strokeStyle = '#1a1918'; g.strokeRect(0.5, 0.5, w - 1, h - 1); }, false), { emissive: 0x555555, fogK: 0.35 }), 2.15, 3.05, 0.0, 0.012, 4.45, 5.05, { faces: '+y', fit: [0, 0, 1, 1] });
+  box(walkMat, -80, 14, -0.15, 0.0, 13.9, 16, { faces: '+y-z' }); box(walkMat, 20, 80, -0.15, 0.0, 13.9, 16, { faces: '+y-z' });
   box(M.asphalt, 14, 20, -0.17, -0.15, 16, 46, { faces: '+y' });
   floorRect(-24, 12, 4.15, 6.4, 0, 'stone'); floorRect(-24, 12, 6.4, 16, -0.15, 'stone');
   // fachada propia: la construye buildFacade13() (ending.js)
-  for (const [cx, cz] of [[3, 14.9], [26, 14.9], [-34, 5.3], [44, 5.3]]) { box(M.car, cx - 2.1, cx + 2.1, 0, 0.72, cz - 0.85, cz + 0.85); box(M.car, cx - 1.3, cx + 1.1, 0.72, 1.2, cz - 0.75, cz + 0.75); box(M.dark, cx - 1.25, cx + 1.05, 0.76, 1.16, cz - 0.77, cz + 0.77, { faces: '+z-z' }); }
-  box(M.car, -16, -11.8, 0, 0.75, 9.0, 10.8); box(M.car, -15.2, -12.5, 0.75, 1.25, 9.15, 10.65); box(M.dark, -15.1, -12.6, 0.8, 1.2, 9.1, 10.7, { faces: '+z-z' });
+  const carX = ps1Mat(T.car, { tile: 1, emissive: 0x5a5a5a, fogK: 0.4 });
+  for (const [cx, cz] of [[3, 14.9], [26, 14.9], [-34, 5.3], [44, 5.3]]) { box(carX, cx - 2.1, cx + 2.1, 0, 0.72, cz - 0.85, cz + 0.85); box(carX, cx - 1.3, cx + 1.1, 0.72, 1.2, cz - 0.75, cz + 0.75); box(M.dark, cx - 1.25, cx + 1.05, 0.76, 1.16, cz - 0.77, cz + 0.77, { faces: '+z-z' }); }
+  box(carX, -16, -11.8, 0, 0.75, 9.0, 10.8); box(carX, -15.2, -12.5, 0.75, 1.25, 9.15, 10.65); box(M.dark, -15.1, -12.6, 0.8, 1.2, 9.1, 10.7, { faces: '+z-z' });
   solid(M.metal, -5.08, -4.92, 0, 4.2, 6.2, 6.36); box(M.lampOn, -5.4, -4.6, 4.1, 4.2, 6.0, 6.6);
   addLight(-5, 3.9, 6.3, 0xffa04a, 11, { i: 1.4, band: [-1, 4.0], group: 'street' });
   collider(-24, 12, 0, 5, 16, 16.4); collider(-24, -12.15, 0, 5, -4.2, 4.15); collider(12, 12.2, 0, 5, 4, 16);

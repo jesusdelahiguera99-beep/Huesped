@@ -191,7 +191,7 @@ function buildCar() {
         const mt = new THREE.MeshBasicMaterial({ color: 0x1a2c80, side: THREE.DoubleSide }), mm = new THREE.Mesh(gg, mt);
         mm.position.copy(gm.position); mm.quaternion.copy(gm.quaternion); mm.scale.copy(gm.scale); mm.frustumCulled = false; mm.userData.lamp = true; gm.parent.add(mm);
         const hc = boxes[s].getCenter(new V3()), sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, color: 0x5a7cff, blending: THREE.AdditiveBlending, transparent: true, depthWrite: false, fog: false }));
-        sp.position.copy(hc); sp.scale.setScalar(0.9); sp.visible = false; sp.renderOrder = 5; g.add(sp);
+        sp.position.copy(hc); sp.scale.setScalar(0.9); sp.visible = false; sp.renderOrder = 5; g.add(sp); SHADOW_HIDE.push(sp);
         END.barMats[s] = mt; END.halos[s] = sp; END.barPos[s] = hc;
       });
       gm.visible = false; END.barGlass = null;
@@ -279,13 +279,13 @@ function buildCar() {
 
 /* ---------- secuencia ---------- */
 // el portal se abre con la foto: sales a la calle y Rosario se queda dentro
-function endingExit() {
+function endingExit(coal) {
   if (ST.outside) return; ST.outside = true; ST.escape = false;
   S.state = 'dormant'; S.g.visible = false; S.path = []; if (S.voice) S.voice.setMode('off');
   setTension(0, false); setRiser(0, true);
   const d = WORLD.frontDoor; setTimeout(() => { d.setOpen(false); d.locked = true; d.lockedText = 'Cerrado. Al otro lado del cristal no se ve a nadie.'; d.onTry = null; SFX.thump(d.pos.clone(), 1, 60); }, 700);
-  setTimeout(() => sub('NICO: (jadeando) ...Fuera. Estoy fuera.', 2.6), 1300);
-  setTimeout(() => { sub('NICO: La cabina. Pilar dijo que había una cabina en la esquina.', 3.4); setObjective('Llama a la policía desde la cabina de la esquina.'); }, 4300);
+  setTimeout(() => sub(coal ? 'NICO: (tirado en la acera, tosiendo carbonilla) ...Fuera. Estoy fuera.' : 'NICO: (jadeando) ...Fuera. Estoy fuera.', 2.6), coal ? 5200 : 1300);
+  setTimeout(() => { sub('NICO: La cabina. Pilar dijo que había una cabina en la esquina.', 3.4); setObjective('Llama a la policía desde la cabina de la esquina.'); }, coal ? 8200 : 4300);
   checkpoint();
 }
 function endingCall() {
@@ -306,7 +306,7 @@ const END_STEPS = [
   [4.0, () => sirenStart()],
   [7.0, () => { END.drive = 0; }],
   [12.5, () => { sirenStop(); SFX.thump(END.car.position.clone().add(new V3(0, 1, -1)), 0.7, 120); }],
-  [13.6, () => { sub('AGENTE: ¿Has llamado tú, chaval? ¿Dónde está ese sótano?', 3.2); MODE = 'cine'; UI.hud.classList.remove('on'); UI.prompt.innerHTML = ''; END.look = new V3(-9, 1.55, 4.0); END.camTo = new V3(-6.0, 0, 9.2); }],
+  [13.6, () => { sub('AGENTE: ¿Has llamado tú, chaval? ¿Dónde está ese sótano?', 3.2); MODE = 'cine'; UI.hud.classList.add('on', 'cine'); UI.prompt.innerHTML = ''; END.look = new V3(-9, 1.55, 4.0); END.camTo = new V3(-6.0, 0, 9.2); }],
   [16.5, () => { const d = WORLD.frontDoor; d.locked = false; d.setOpen(true); SFX.buzzer(d.pos.clone(), 1.0);
     END.pl = addLight(-9, 2.4, 3.3, 0xffd9a0, 6.5, { i: 1.8, band: [-0.5, 3.6], group: 'street' }); END.pl.pri = 0.03;   // la luz del portal le da por detrás
     porteraActivate(); setPorteraPos(new V3(-9, 0, 3.55)); S.state = 'scene'; S.yaw = 0; S.g.visible = true; if (S.voice) S.voice.setMode('off'); }],
@@ -315,14 +315,18 @@ const END_STEPS = [
   [28.2, () => sub('ROSARIO: (sonríe) Claro. Pasen, pasen. ...Aquí no tenemos nada que esconder. (Te mira) Y tú tampoco, hijo.', 4.6, { pos: new V3(-9, 1.6, 3.6) })],
   [33.5, () => { END.look = new V3(-0.8, 9.0, 4.1); END.camTo = new V3(-0.5, 0, 12.8); END.winT = 0; sub('Una a una, se encienden las ventanas del Bloque 13.', 3.6); }],
   [38.5, () => sub('En cada ventana hay un vecino mirando. En la del sexto B, nadie.', 4.2)],
-  [43.5, () => {
+  [43.0, () => { END.look = new V3(-9, 1.5, 4.0); sub('AGENTE 2: (saliendo del portal, con la linterna) Sargento... En el sótano no hay nadie. Unas sillas apiladas y olor a cera. Nada más.', 5.2); }],
+  [48.6, () => sub('AGENTE: (te mira) ¿Estás seguro de lo que has visto, chaval?', 3.2)],
+  [52.4, () => {
     END.look = ST.toldMarisa ? new V3(-6, 1.4, 6) : new V3(-1.5, 3 * H + 1.4, 4.1);
     if (ST.toldMarisa && NPC.marisa) { const m = NPC.marisa.g; m.visible = true; END.mar = 0; m.position.set(-9, 0, 3.9); }
     if (ST.toldMarisa) sub('Una agente sube al tercero B. Al rato baja con Marisa, envuelta en una manta. Al pasar a tu lado no dice nada. Solo te aprieta la mano.', 5.6);
     else sub('En la ventana del tercero B, alguien sopla una vela.', 3.6);
   }],
-  [50.0, () => { UI.fade.style.transition = 'opacity 2.4s'; UI.fade.style.opacity = 1; }],
-  [53.0, () => { UI.fade.style.transition = ''; endGame(); }],
+  [59.0, () => { END.look = new V3(-9, 1.55, 4.0); sub('ROSARIO: (desde el portal, sin dejar de sonreír) Buenas noches, hijo. Vuelve cuando quieras. ...Aquí siempre hay sitio.', 5.0, { pos: new V3(-9, 1.6, 3.6) }); }],
+  [65.0, () => { const d = WORLD.frontDoor; d.setOpen(false); SFX.thump(d.pos.clone(), 0.9, 60); if (END.pl) END.pl.on = false; }],
+  [66.2, () => { UI.fade.style.transition = 'opacity 2.4s'; UI.fade.style.opacity = 1; }],
+  [69.2, () => { UI.fade.style.transition = ''; endGame(); }],
 ];
 function endingTick(dt) {
   // salir por el portal (ya abierto) a la acera

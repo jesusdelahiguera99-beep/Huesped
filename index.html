@@ -33,6 +33,10 @@ canvas#c{position:fixed;inset:0;width:100%;height:100%;display:block;image-rende
 .meter i b{display:block;height:100%;background:#cfc6b2;width:100%}
 #batt b{background:var(--amber)}
 #fuses{position:absolute;left:22px;top:84px;font-size:20px;color:var(--amber);text-shadow:2px 2px 0 #000}
+#hud.cine #objective,#hud.cine #fuses,#hud.cine #dot,#hud.cine #prompt,#hud.cine #meters{visibility:hidden}
+#hud.cine::before,#hud.cine::after{content:'';position:absolute;left:0;right:0;height:11vh;background:#000}
+#hud.cine::before{top:0}#hud.cine::after{bottom:0}
+#hud.cine #subs{bottom:2.2vh;z-index:1;font-size:26px}
 #slats{background:repeating-linear-gradient(180deg,#000 0 26px,rgba(0,0,0,.0) 26px 36px);opacity:0;transition:opacity .25s}
 #slats.on{opacity:1}
 #fade{background:#000;opacity:1;transition:opacity 1.2s}
@@ -120,6 +124,7 @@ body.touch #lock .dial i{font-size:30px;height:40px;line-height:40px}
 </head>
 <body>
 <canvas id="c"></canvas>
+<div id="slats" class="layer"></div>
 
 <div id="hud" class="layer">
   <div id="objective"><small>OBJETIVO</small><span id="objText"></span></div>
@@ -132,7 +137,6 @@ body.touch #lock .dial i{font-size:30px;height:40px;line-height:40px}
     <div class="meter" id="batt">LINTERNA<i><b></b></i></div>
   </div>
 </div>
-<div id="slats" class="layer"></div>
 <div id="note"></div>
 <div id="lock"></div>
 <div id="dlg"></div>
@@ -6121,14 +6125,42 @@ function buildGround(FN) {
   box(M.metal, -10.32, -9.96, 1.12, 1.72, 4.15, 4.185, { faces: '+x-x+y-y' });
   box(M.plaque, -9.2, -8.8, 2.42, 2.72, 4.15, 4.165, { faces: '+z', fit: [0, 0, 1, 1] });
   // calle
-  box(M.asphalt, -80, 80, -0.17, -0.15, 4.15, 16, { faces: '+y' });
-  box(M.street, -80, 80, -0.15, 0.0, 4.15, 6.4, { faces: '+y+z' });
-  box(M.street, -80, 14, -0.15, 0.0, 13.9, 16, { faces: '+y-z' }); box(M.street, 20, 80, -0.15, 0.0, 13.9, 16, { faces: '+y-z' });
+  // asfalto de la calle con la luz de las farolas pintada (charcos de sodio), línea discontinua, paso de cebra,
+  // alcantarillas y parches: así de noche se ve textura y no un agujero negro
+  const roadTex = (() => {
+    const W = 4096, Hh = 320, c = document.createElement('canvas'); c.width = W; c.height = Hh; const g = c.getContext('2d'), r = mulberry32(913);
+    const X = x => (x + 80) / 160 * W, Z = z => (z - 4.15) / (16 - 4.15) * Hh;
+    g.fillStyle = '#353331'; g.fillRect(0, 0, W, Hh);
+    for (let i = 0; i < 90000; i++) { const v = r(); g.fillStyle = v < 0.5 ? `rgba(0,0,0,${0.08 + r() * 0.22})` : `rgba(150,146,138,${0.05 + r() * 0.16})`; g.fillRect(r() * W, r() * Hh, 1 + (r() < 0.2), 1); }
+    for (let i = 0; i < 60; i++) { g.fillStyle = `rgba(${r() < 0.5 ? '20,20,20' : '70,68,64'},${0.25 + r() * 0.3})`; g.fillRect(r() * W, Z(6.4) + r() * (Z(13.9) - Z(6.4) - 30), 30 + r() * 120, 12 + r() * 30); }   // parches
+    g.strokeStyle = 'rgba(15,15,15,.6)'; g.lineWidth = 1;
+    for (let i = 0; i < 70; i++) { let x = r() * W, y = r() * Hh; g.beginPath(); g.moveTo(x, y); for (let k = 0; k < 6; k++) { x += (r() - 0.5) * 40; y += (r() - 0.5) * 16; g.lineTo(x, y); } g.stroke(); }   // grietas
+    g.fillStyle = 'rgba(16,16,16,.55)'; g.fillRect(0, Z(6.4) - 6, W, 6); g.fillRect(0, Z(13.9), W, 6);   // cuneta junto al bordillo
+    g.fillStyle = 'rgba(220,214,196,.62)';
+    for (let x = -80; x < 80; x += 5) if (x < 3 || x > 8.5) g.fillRect(X(x), Z(10.15) - 2, X(x + 3) - X(x), 4);   // línea discontinua
+    for (let z = 6.9; z < 13.6; z += 1.0) g.fillRect(X(4.4), Z(z), X(7.6) - X(4.4), Z(z + 0.5) - Z(z));        // paso de cebra
+    for (const [mx, mz] of [[-30, 8.4], [-8, 11.6], [11, 8.2], [33, 11.8], [-52, 11.0]]) {                       // alcantarillas
+      g.fillStyle = '#1a1918'; g.beginPath(); g.arc(X(mx), Z(mz), 11, 0, 6.29); g.fill(); g.strokeStyle = '#4a4844'; g.lineWidth = 2; g.stroke();
+      g.fillStyle = '#2a2826'; for (let k = -2; k <= 2; k++) g.fillRect(X(mx) - 8, Z(mz) + k * 4 - 1, 16, 2);
+    }
+    const pool = (x, z, rad, a) => { const gr = g.createRadialGradient(X(x), Z(z), 2, X(x), Z(z), rad); gr.addColorStop(0, `rgba(255,170,80,${a})`); gr.addColorStop(0.45, `rgba(210,120,50,${a * 0.42})`); gr.addColorStop(1, 'rgba(0,0,0,0)'); g.fillStyle = gr; g.fillRect(X(x) - rad, Z(z) - rad, rad * 2, rad * 2); };
+    for (const lx of [-60, -40, -20, 15, 35, 55]) for (const lz of [6.3, 13.8]) { if (Math.abs(lx - 15) < 3 && lz > 10) continue; pool(lx, lz, 210, 0.42); }
+    pool(-5, 6.3, 240, 0.5);
+    for (let i = 0; i < 9; i++) { const px = -70 + r() * 140, pz = 6.8 + r() * 6.6, gr = g.createRadialGradient(X(px), Z(pz), 1, X(px), Z(pz), 26 + r() * 30); gr.addColorStop(0, 'rgba(120,120,130,.35)'); gr.addColorStop(1, 'rgba(0,0,0,0)'); g.fillStyle = gr; g.fillRect(X(px) - 60, Z(pz) - 60, 120, 120); }   // charcos
+    const t = new THREE.CanvasTexture(c); t.userData = { ftfLim: 4096 }; return t;   // a tamaño completo: si no, el grano se pierde
+  })();
+  const roadMat = ps1Mat(roadTex, { emissive: 0x9a9a9a, fogK: 0.32 }), walkMat = ps1Mat(T.street, { tile: 1, emissive: 0x4a4a46, fogK: 0.35 });
+  box(roadMat, -80, 80, -0.17, -0.15, 4.15, 16, { faces: '+y', fit: [0, 0, 1, 1] }); WORLD.roadMat = roadMat;
+  box(walkMat, -80, 80, -0.15, 0.0, 4.15, 6.4, { faces: '+y+z' });
+  // trampilla de hierro de la carbonera, en la acera delante del bloque
+  box(ps1Mat(makeTex(32, 32, (g, w, h) => { g.fillStyle = '#2e2c2a'; g.fillRect(0, 0, w, h); g.fillStyle = '#4a4744'; for (let y = 3; y < h; y += 5) for (let x = (y % 10 ? 2 : 4); x < w; x += 5) g.fillRect(x, y, 2, 2); g.strokeStyle = '#1a1918'; g.strokeRect(0.5, 0.5, w - 1, h - 1); }, false), { emissive: 0x555555, fogK: 0.35 }), 2.15, 3.05, 0.0, 0.012, 4.45, 5.05, { faces: '+y', fit: [0, 0, 1, 1] });
+  box(walkMat, -80, 14, -0.15, 0.0, 13.9, 16, { faces: '+y-z' }); box(walkMat, 20, 80, -0.15, 0.0, 13.9, 16, { faces: '+y-z' });
   box(M.asphalt, 14, 20, -0.17, -0.15, 16, 46, { faces: '+y' });
   floorRect(-24, 12, 4.15, 6.4, 0, 'stone'); floorRect(-24, 12, 6.4, 16, -0.15, 'stone');
   // fachada propia: la construye buildFacade13() (ending.js)
-  for (const [cx, cz] of [[3, 14.9], [26, 14.9], [-34, 5.3], [44, 5.3]]) { box(M.car, cx - 2.1, cx + 2.1, 0, 0.72, cz - 0.85, cz + 0.85); box(M.car, cx - 1.3, cx + 1.1, 0.72, 1.2, cz - 0.75, cz + 0.75); box(M.dark, cx - 1.25, cx + 1.05, 0.76, 1.16, cz - 0.77, cz + 0.77, { faces: '+z-z' }); }
-  box(M.car, -16, -11.8, 0, 0.75, 9.0, 10.8); box(M.car, -15.2, -12.5, 0.75, 1.25, 9.15, 10.65); box(M.dark, -15.1, -12.6, 0.8, 1.2, 9.1, 10.7, { faces: '+z-z' });
+  const carX = ps1Mat(T.car, { tile: 1, emissive: 0x5a5a5a, fogK: 0.4 });
+  for (const [cx, cz] of [[3, 14.9], [26, 14.9], [-34, 5.3], [44, 5.3]]) { box(carX, cx - 2.1, cx + 2.1, 0, 0.72, cz - 0.85, cz + 0.85); box(carX, cx - 1.3, cx + 1.1, 0.72, 1.2, cz - 0.75, cz + 0.75); box(M.dark, cx - 1.25, cx + 1.05, 0.76, 1.16, cz - 0.77, cz + 0.77, { faces: '+z-z' }); }
+  box(carX, -16, -11.8, 0, 0.75, 9.0, 10.8); box(carX, -15.2, -12.5, 0.75, 1.25, 9.15, 10.65); box(M.dark, -15.1, -12.6, 0.8, 1.2, 9.1, 10.7, { faces: '+z-z' });
   solid(M.metal, -5.08, -4.92, 0, 4.2, 6.2, 6.36); box(M.lampOn, -5.4, -4.6, 4.1, 4.2, 6.0, 6.6);
   addLight(-5, 3.9, 6.3, 0xffa04a, 11, { i: 1.4, band: [-1, 4.0], group: 'street' });
   collider(-24, 12, 0, 5, 16, 16.4); collider(-24, -12.15, 0, 5, -4.2, 4.15); collider(12, 12.2, 0, 5, 4, 16);
@@ -7223,7 +7255,7 @@ function powerOn() {
   checkpoint();
 }
 function endGame() {
-  MODE = 'end'; UI.hud.classList.remove('on'); UI.prompt.innerHTML = '';
+  MODE = 'end'; UI.hud.classList.remove('on', 'cine'); UI.prompt.innerHTML = '';
   if (isLocked()) { ST.ignoreUnlock = true; document.exitPointerLock(); }
   const mins = Math.floor(ST.playT / 60), secs = Math.floor(ST.playT % 60);
   const hh = String(1 + Math.floor((13 + mins) / 60)).padStart(2, '0'), mm = String((13 + mins) % 60).padStart(2, '0');
@@ -7700,7 +7732,8 @@ function buildBasement(FN) {
   // ---- escalera de bajada (desde el Bajo A) ----
   wall('z', -9.375, SZ0, -4.15, y, [], M.bsWall, { h: 6.0 });
   wall('z', -7.625, SZ0, -4.15, y, [], M.bsWall, { h: 6.0 });
-  box(M.terrazo, SX0, SX1, -0.22, 0, SZtop, -4.15, { faces: '+y' }); floorRect(SX0, SX1, SZtop, -4.12, 0, 'stone');
+  box(M.terrazo, SX0, SX1, -0.22, 0, SZtop, -3.98, { faces: '+y' }); floorRect(SX0, SX1, SZtop, -4.12, 0, 'stone');
+  box(M.step, SX0, SX1, -0.4, -0.004, SZtop, -4.0, { faces: '-z-y' });   // frente del rellano (si no, se ve el hueco por debajo)
   const n = 16;
   for (let i = 0; i < n; i++) {
     const za = SZtop - (SZtop - SZ0) * i / n, zb = SZtop - (SZtop - SZ0) * (i + 1) / n, top = -3 * (i + 1) / n;
@@ -7790,12 +7823,23 @@ function buildBasement(FN) {
   const neckP = new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.05, 0.12, 6), M.woodDark || M.door); neckP.position.y = 1.63; man.add(neckP);
   const knob = new THREE.Mesh(new THREE.SphereGeometry(0.06, 8, 6), M.woodDark || M.door); knob.position.y = 1.73; man.add(knob);
   const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.015, 0.015, 0.3, 5), M.dark); pole.position.y = 0.15; man.add(pole);
-  man.position.set(-8.9, y, -1.6); man.rotation.y = 0.4; scene.add(man); XW.mannequin = man;
-  // la llave de su casa, colgada de un clavo en la pared del fondo (norte del trastero)
+  man.position.set(-8.4, y, -0.55); man.rotation.y = 0.9;   // a un lado: desde la puerta se ve la llave del fondo scene.add(man); XW.mannequin = man;
+  // la llave de su casa, colgada de un clavo en la pared del fondo (norte del trastero): grande, con cinta roja y etiqueta,
+  // y un destello de vez en cuando para que se vea con la linterna
   box(M.dark, -9.1, -9.07, y + 1.5, y + 1.53, BZM + 0.075, BZM + 0.1);
-  const key = boxMesh(M.keys, -0.015, 0.015, -0.09, 0, -0.004, 0.004); key.position.set(-9.085, y + 1.5, BZM + 0.11); scene.add(key);
-  const tag = boxMesh(M.white, -0.025, 0.025, -0.13, -0.09, -0.003, 0.003); tag.position.copy(key.position); scene.add(tag);
-  XW.houseKey = [key, tag];
+  const kz = BZM + 0.11, kx = -9.085, ky = y + 1.5;
+  const brass = ps1Mat(T.white, { color: 0xc8a048, emissive: 0x3a2a10 });
+  const ring = new THREE.Mesh(new THREE.TorusGeometry(0.03, 0.006, 5, 10), brass); ring.position.set(kx, ky - 0.03, kz); scene.add(ring);
+  const key = boxMesh(brass, -0.022, 0.022, -0.05, 0, -0.006, 0.006); key.position.set(kx, ky - 0.06, kz); scene.add(key);   // cabeza
+  const shaft = boxMesh(brass, -0.007, 0.007, -0.12, 0, -0.005, 0.005); shaft.position.set(kx, ky - 0.11, kz); scene.add(shaft);
+  const bit = boxMesh(brass, 0, 0.03, -0.035, 0, -0.005, 0.005); bit.position.set(kx + 0.007, ky - 0.195, kz); scene.add(bit);
+  const ribbon = boxMesh(ps1Mat(T.white, { color: 0xb01818 }), -0.006, 0.006, -0.1, 0, -0.003, 0.003); ribbon.position.set(kx - 0.04, ky - 0.03, kz + 0.004); ribbon.rotation.z = -0.35; scene.add(ribbon);
+  const tag = boxMesh(M.white, -0.035, 0.035, -0.05, 0, -0.003, 0.003); tag.position.set(kx - 0.075, ky - 0.12, kz + 0.006); tag.rotation.z = -0.15; scene.add(tag);
+  const gcv = document.createElement('canvas'); gcv.width = gcv.height = 32; const gx = gcv.getContext('2d');
+  gx.fillStyle = '#fff'; gx.fillRect(15, 2, 2, 28); gx.fillRect(2, 15, 28, 2); const gg = gx.createRadialGradient(16, 16, 0, 16, 16, 9); gg.addColorStop(0, 'rgba(255,255,255,1)'); gg.addColorStop(1, 'rgba(255,255,255,0)'); gx.fillStyle = gg; gx.fillRect(0, 0, 32, 32);
+  const glint = new THREE.Sprite(new THREE.SpriteMaterial({ map: (() => { const t = new THREE.CanvasTexture(gcv); t.userData = { ftf: true }; return t; })(), color: 0xffe0a0, blending: THREE.AdditiveBlending, transparent: true, depthWrite: false, opacity: 0 }));
+  glint.position.set(kx + 0.01, ky - 0.08, kz + 0.03); glint.scale.setScalar(0.16); scene.add(glint); XW.keyGlint = glint; SHADOW_HIDE.push(glint);   // que no haga sombra con la linterna
+  XW.houseKey = [ring, key, shaft, bit, ribbon, tag, glint];
   interact(new V3(-9.085, y + 1.45, BZM + 0.2), 1.5, () => ITEMS.casa ? null : 'Coger la llave', () => GAME.takeHouseKey());
   noteObj('trastero', -8.12, y + 0.45, -2.6, `<p><b>MOROSOS — DERRAMA DEL ASCENSOR</b></p><p>2ºA ......... NO<br>4ºD ......... NO<br>5ºC ......... NO<br>6ºB ......... NO</p><p>Se han ido sin pagar. Sus casas, ahora, las uso yo.</p><p>Fusibles generales: 2ºA, en el baúl de la niña. 4ºD, en la cómoda. 5ºC, en la caja del padre.</p><p class="close">— R.</p>`);
   // ---- cuarto de calderas ----
@@ -7817,6 +7861,19 @@ function buildBasement(FN) {
   cyl(M.metal, 2.6, y + 2.2, -5.6, 0.14, 0.7); cyl(M.metal, 2.6, y + 2.6, -2.5, 0.08, 6.0, 'z'); cyl(M.metal, 1.6, y + 2.45, -0.5, 0.05, 8.0, 'z');
   for (let i = 0; i < 18; i++) { const a = rnd(0, 6.28), r = rnd(0, 0.9); solid(M.dark, 2.8 + Math.cos(a) * r - 0.12, 2.8 + Math.cos(a) * r + 0.12, y, y + rnd(0.1, 0.5) * (1 - r), 2.4 + Math.sin(a) * r - 0.12, 2.4 + Math.sin(a) * r + 0.12, { los: false }); }   // carbonilla
   const shovel = boxMesh(M.door, -0.015, 0.015, 0, 1.1, -0.015, 0.015); shovel.position.set(3.6, y, 1.4); shovel.rotation.x = -0.25; scene.add(shovel);
+  // carbonera: rampa de chapa desde la trampilla de la acera hasta el montón de carbón (por aquí echaban el carbón desde la calle)
+  {
+    const ch = new THREE.Group(), L = 2.55;
+    ch.add(boxMesh(M.metal, -0.42, 0.42, -0.03, 0, 0, L));
+    for (const sx of [-0.44, 0.42]) ch.add(boxMesh(M.rust, sx, sx + 0.02, 0, 0.16, 0, L));
+    for (let k = 0.3; k < L; k += 0.45) ch.add(boxMesh(M.dark, -0.4, 0.4, 0.001, 0.012, k, k + 0.05));   // travesaños para agarrarse
+    ch.position.set(2.6, y + 0.55, 2.35); ch.rotation.x = -Math.atan2(2.12, 1.45); ch.traverse(o => { if (o.isMesh) o.frustumCulled = false; }); scene.add(ch);
+    // la trampilla en el techo, junto al muro de la calle: rendijas por las que entra la luz de la farola
+    box(M.dark, 2.1, 3.1, yc - 0.01, yc + 0.02, 3.3, 3.925, { faces: '-y' });
+    for (let k = 0; k < 4; k++) box(M.lampOn, 2.2, 3.0, yc - 0.012, yc - 0.008, 3.38 + k * 0.14, 3.42 + k * 0.14, { faces: '-y' });
+    XW.coalL = addLight(2.6, yc - 0.3, 3.55, 0xffa860, 3.0, { i: 0.7, band: [y - 0.1, yc + 0.1], group: 'misc' });
+    interact(new V3(2.6, y + 1.2, 2.9), 1.7, () => ST.outside ? null : (ST.escape ? (ST.coalHits ? '¡Empujar la trampilla!' : 'Trepar por la carbonera') : 'Mirar la carbonera'), () => GAME.coalChute());
+  }
   // tuberías por el techo del pasillo
   cyl(M.metal, -5, yc - 0.12, -9.6, 0.06, 13.5, 'x'); cyl(M.metal, -5, yc - 0.25, -9.75, 0.035, 13.5, 'x'); cyl(M.metal, 0.6, yc - 0.12, -3, 0.06, 13, 'z');
 }
@@ -8040,7 +8097,7 @@ function buildPuzzles() {
   box(M.signSot, -7.75, -7.3, 1.4, 1.65, -3.99, -3.98, { faces: '+z', fit: [0, 0, 1, 1] });
   lockedDoor(ds, { text: 'SÓTANO · TRASTEROS. Cerrada con llave.', has: () => ITEMS.sotano, okText: 'La llave del sótano entra. Clac.' });
   // ---- casa de Rosario ----
-  lockedDoor(ROOMDOORS['0B'], { text: 'VIVIENDA DE LA PORTERÍA. Cerrada con llave.', has: () => ITEMS.casa, okText: 'La llave de su casa. Gira sin hacer ruido: la cerradura está bien engrasada.' });
+  lockedDoor(ROOMDOORS['0B'], { text: 'VIVIENDA DE LA PORTERÍA. Cerrada con llave. ...Una portera no tira nada: tendrá una copia abajo, en su trastero del sótano.', has: () => ITEMS.casa, okText: 'La llave de su casa. Gira sin hacer ruido: la cerradura está bien engrasada. El llavero de los pisos lo tendrá en algún cajón.' });
   // ---- 4ºD ----
   lockedDoor(ROOMDOORS['4D'], { text: 'Cerrada con llave. Por debajo asoma un papel: «Rosario, devuélvanos la copia de la llave».', has: () => ITEMS.llave4D, okText: 'La llave del 4ºD, del llavero de Rosario.' });
   WORLD.roofDoor.aiBlock = true;
@@ -8599,9 +8656,9 @@ Object.assign(GAME, {
     if (!ITEMS.sotano) {
       ITEMS.sotano = true; SFX.keys(new V3(-0.2, 1.45, -0.55), 0.6); makeNoise(new V3(-0.2, 1, -0.55), 2);
       if (M.keyBoard.uniforms) M.keyBoard.uniforms.map.value = keysTex2(false);
-      sub('Faltan casi todas. Solo queda una, con una etiqueta: SÓTANO. Me la llevo.', 3.5); checkpoint(); return;
+      sub('Faltan casi todas. Solo queda una, con una etiqueta: SÓTANO. Me la llevo. Ahí abajo están los trasteros.', 3.8); checkpoint(); return;
     }
-    sub('Las del 2ºA, el 4ºD y el 5ºC no están. Las tendrá ella... en su casa.', 3.2);
+    sub(ITEMS.casa ? 'Las del 2ºA, el 4ºD y el 5ºC no están. Las tendrá ella... en su casa.' : 'Las del 2ºA, el 4ºD y el 5ºC no están: las tendrá en su casa. Y la de su casa tampoco está aquí... ¿En su trastero del sótano?', 4.2);
   },
   takeHouseKey() {
     ITEMS.casa = true; XW.houseKey.forEach(m => m.visible = false); SFX.keys(new V3(-9.08, -1.5, -2.9), 0.5);
@@ -8743,8 +8800,28 @@ Object.assign(GAME, {
     if (again) { porteraActivate(); setPorteraPos(XW.ritual.ros.clone()); }
     if (XW.s3bNode) { S.cur = XW.s3bNode.id; S.path = []; S.finalP = null; }
     S.g.visible = true; startChase(); S.windup = again ? 0.9 : 0.25; S.knowT = 30; S.lastSeen.copy(P.pos);
-    setObjective('¡CORRE! ¡Al portal: ahora sí abre!');
-    setTimeout(() => { if (MODE === 'play') sub('NICO: ¡CORRE! ¡Al portal!'); }, 300);
+    ST.coalHits = 0; ST.coalBusy = false;
+    setObjective(ST.stairLocked ? '¡Han cerrado la escalera! Sal por la carbonera, en el cuarto de la caldera.' : '¡CORRE! ¡Sal del sótano!');
+    setTimeout(() => { if (MODE === 'play') sub(ST.stairLocked ? 'NICO: ¡La carbonera! ¡Corre!' : 'NICO: ¡CORRE! ¡A la escalera!'); }, 300);
+  },
+  // la carbonera: la trampilla está atascada; hay que empujarla tres veces mientras ella se acerca
+  coalChute() {
+    if (!ST.escape) { sub('Una rampa de chapa sube hasta una trampilla de hierro en el techo. Da a la acera: por aquí echaban el carbón desde la calle.', 4.5); return; }
+    if (ST.coalBusy || ST.outside) return;
+    const hp = new V3(2.6, -0.4, 3.6), tn = performance.now();
+    if (tn - (ST.coalLast || 0) < 550) return; ST.coalLast = tn;
+    ST.coalHits = (ST.coalHits || 0) + 1; P.shake = 0.35; SFX.thump(hp, 0.9, 70 + ST.coalHits * 12); makeNoise(hp, 8);
+    if (ST.coalHits === 1) { sub('NICO: (trepando por la chapa) La trampilla... ¡está atascada! ¡Empuja!', 2.6); setObjective('¡Empuja la trampilla! (E)'); return; }
+    if (ST.coalHits === 2) { sub('Cede un poco. Entra aire frío de la calle.', 2.0); XW.coalL.i = 1.4; return; }
+    ST.coalBusy = true; SFX.thump(hp, 1.0, 50); flash(0x000000, 0.9);
+    setTimeout(() => {
+      if (MODE !== 'play' || S.state === 'kill') { ST.coalBusy = false; return; }
+      P.pos.set(2.6, 0, 4.85); P.vel.set(0, 0, 0); P.vy = 0; P.yaw = Math.PI * 0.62; P.pitch = -0.15; P.crouch = false;
+      S.state = 'dormant'; S.g.visible = false; S.path = []; if (S.voice) S.voice.setMode('off');
+      endingExit(true);
+      setTimeout(() => { sub('ROSARIO: (desde abajo, por la trampilla, sin prisa) ...Hijo. ¿Adónde vas a ir?', 3.4, { pos: new V3(2.6, -0.5, 4.4) }); }, 900);
+      setTimeout(() => SFX.thump(new V3(2.6, 0, 4.4), 0.8, 55), 4200);
+    }, 450);
   },
 });
 function updateRitual(dt, pf) {
@@ -8874,6 +8951,17 @@ function storyExtras(dt, pf) {
     setObjective(fusesObjective()); checkpoint();
   }
   if (ST.farVoice) ST.farVoice.update(dt);
+  // la huida: al acercarte a la escalera del sótano, alguien la cierra con llave desde arriba
+  if (ST.escape && !ST.stairLocked && !ST.outside && MODE === 'play' && P.pos.y < -1.5 && ((P.pos.x < -9.8 && P.pos.z < -5.2) || (P.pos.z < -8.6 && P.pos.x < -4.5))) {
+    ST.stairLocked = true; const d = ROOMDOORS['0A'];
+    if (d.open) d.setOpen(false); d.locked = true; d.onTry = null; d.lockedText = 'Cerrada con llave desde arriba. Al otro lado alguien se ríe bajito.';
+    SFX.thump(d.pos.clone(), 1.0, 55); setTimeout(() => SFX.keys(d.pos.clone(), 0.9), 500); P.shake = 0.3;
+    sub('Arriba, al final de la escalera: un portazo. Una llave que gira dos veces.', 3.2);
+    setTimeout(() => { if (MODE === 'play' && !ST.outside) { sub('NICO: ¡Me han encerrado! ...La carbonera. En el cuarto de la caldera hay una trampilla a la calle.', 4.2); setObjective('¡Han cerrado la escalera! Sal por la carbonera, en el cuarto de la caldera.'); } }, 3300);
+  }
+  // en el sótano, sin la llave de su casa: pista del trastero de la PORTERÍA y destello de la llave
+  if (ITEMS.sotano && !ITEMS.casa && !ST.bsHint && P.pos.y < -1.5 && MODE === 'play') { ST.bsHint = true; setTimeout(() => { if (MODE === 'play' && !ITEMS.casa) sub('NICO: (pensando) Un trastero por piso... Si Rosario guarda aquí abajo la llave de su casa, estará en el suyo: el que pone PORTERÍA.', 5); }, 1800); }
+  if (XW.keyGlint && !ITEMS.casa) { const q = (performance.now() / 1000) % 2.2; XW.keyGlint.material.opacity = q < 0.35 ? Math.sin(q / 0.35 * Math.PI) : 0; XW.keyGlint.material.rotation = q * 2; }
   // la emisora de Rosario se calla cuando llega ella
   if (ST.radioHiss && S.state !== 'dormant' && S.pos.distanceTo(XW.radioPos) < 2.2) {
     ST.radioHiss.stop(); ST.radioHiss = null;
@@ -9249,16 +9337,17 @@ const TREES = {
   },
   // 1ºA — MANOLO: el vecino de toda la vida que paga puntual y no pregunta
   manolo: {
-    start: { line: '(Un hombre en camiseta se asoma por la puerta del 1ºA) ...¿Sí? ¿Buscas a alguien? Yo no he pedido ninguna pizza.', opts: [['¿Ha visto a alguien en la escalera?', 'm1'], ['¿Sabe cómo salir del edificio?', 'm2'], ['¿Qué está escuchando?', 'm5'], ['Perdone, me he equivocado de puerta.', 'bye']] },
-    m1: { line: 'A Rosario. Sube y baja toda la noche, mirando quién está en casa. A la mía ya no llama: aquí nunca ha faltado un pago.', opts: [['¿Y si alguien no paga?', 'm3'], ['¿Desde cuándo manda ella?', 'm6'], ['Gracias.', 'bye']] },
-    m2: { line: 'Por el portal no, chaval. Cuando se va la luz, el portal no abre. Y esta noche no se va a ir nadie, ya lo verás.', opts: [['¿Por qué esta noche?', 'm4'], ['¿Ha visto a alguien en la escalera?', 'm1'], ['Gracias.', 'bye']] },
-    m3: { line: 'Pues que se le va la luz. Mi mujer también se quejaba, ¿sabe? Ahora baja conmigo a las reuniones del sótano y está mucho más tranquila.', opts: [['¿Puedo hablar con su mujer?', 'm7'], ['...Me tengo que ir.', 'bye']] },
-    m4: { line: 'Es trece. Los trece hay reunión. (Sonríe) Puede venir, si quiere. A Rosario le gusta la gente nueva.', opts: [['¿Qué se hace en esas reuniones?', 'm8'], ['...Me tengo que ir.', 'bye']] },
-    m5: { line: 'La radio. El parte de la noche. (Baja el volumen) Antes la ponía alta, pero a Rosario no le gusta el ruido. Dice que en un edificio se oye todo. Y es verdad: aquí se oye todo.', opts: [['¿Ha visto a alguien en la escalera?', 'm1'], ['¿Sabe cómo salir del edificio?', 'm2']] },
-    m6: { line: 'Desde el ochenta y dos. Nos querían echar a todos para tirar el bloque y hacer oficinas. Rosario se plantó en el ayuntamiento y lo paró. Desde entonces le debemos el piso. Todos.', opts: [['¿Y qué le pagan a cambio?', 'm3'], ['Gracias.', 'bye']] },
+    start: { line: '(Un hombre con camisa de cuadros sale al umbral. Dentro suena una radio muy bajita) Ah, eras tú. Te he oído subir. Tú no eres de la casa, ¿verdad?', opts: [['No. Traigo una pizza para el sexto.', 'm0'], ['¿Qué ha pasado con la luz?', 'm2'], ['¿Qué está escuchando?', 'm5'], ['Nada, ya me iba.', 'bye']] },
+    m0: { line: 'Al sexto... (Se rasca la barbilla) Pues sube rápido y baja más rápido. Esta noche no es buena noche para andar por la escalera.', opts: [['¿Por qué no es buena noche?', 'm4'], ['¿Ha pasado algo?', 'm1'], ['Vale, gracias.', 'bye']] },
+    m1: { line: '¿Aquí? Aquí nunca pasa nada. Rosario, la portera, lleva toda la tarde subiendo y bajando, mirando quién está en casa. A la mía ya ni llama: yo siempre he pagado a tiempo.', opts: [['¿Y si alguien no paga?', 'm3'], ['¿Desde cuándo manda ella?', 'm6'], ['Gracias.', 'bye']] },
+    m2: { line: 'La luz se va cuando Rosario quiere. Los fusibles los tiene ella. Y sin luz el portal no abre, así que si pensabas salir ya puedes esperar sentado.', opts: [['¿Y por qué iba a cortarla?', 'm4'], ['¿Quién es Rosario?', 'm6'], ['Gracias.', 'bye']] },
+    m3: { line: 'Pues que se le va la luz. Mi mujer también se quejaba, ¿sabes? Ahora baja conmigo a las reuniones del sótano y está mucho más tranquila.', opts: [['¿Puedo hablar con su mujer?', 'm7'], ['...Me tengo que ir.', 'bye']] },
+    m4: { line: 'Porque es trece. Los trece hay reunión en el sótano y no se mueve nadie. (Sonríe) Si quieres, te bajas. A Rosario le gusta la gente nueva.', opts: [['¿Qué se hace en esas reuniones?', 'm8'], ['...Me tengo que ir.', 'bye']] },
+    m5: { line: 'El parte de la noche. (Baja todavía más el volumen) Antes la ponía alta, pero a Rosario no le gusta el ruido. Dice que en un edificio se oye todo. Y es verdad: aquí se oye todo.', opts: [['¿Qué ha pasado con la luz?', 'm2'], ['¿Quién es Rosario?', 'm6']] },
+    m6: { line: 'La portera. En el ochenta y dos nos querían echar a todos para tirar el bloque y hacer oficinas. Ella se plantó en el ayuntamiento y lo paró. Desde entonces le debemos el piso. Todos.', opts: [['¿Y qué le dan a cambio?', 'm3'], ['Gracias.', 'bye']] },
     m7: { line: '(Mira hacia dentro del piso, a oscuras) Encarna está acostada. Ya no habla mucho. ...Está tranquila, ¿eh? Muy tranquila.', opts: [['...Me tengo que ir.', 'bye']] },
     m8: { line: 'Se habla de la comunidad. De quién entra y de quién se va. Y se canta un poco. (Tararea dos notas y se para en seco) Bueno. Ya lo verás tú.', opts: [['...Me tengo que ir.', 'bye']] },
-    bye: { line: 'Cierra al salir. Bueno... ya cierro yo.', end: 'calm' },
+    bye: { line: 'Venga, chaval. Y pisa flojito, que aquí se oye todo.', end: 'calm' },
   },
   // rellano del 2º — RAMIRO: los ojos de Rosario en la escalera
   ramiro: {
@@ -9280,15 +9369,16 @@ const TREES = {
   // 3ºB — MARISA: inquilina nueva; todavía no es de ellos
   marisa: {
     start: { line: '(Abre con la cadena puesta. Es joven y lleva una vela en la mano.) ¿Eres... eres el de la pizza? Baja la voz, por favor.', opts: [['Sí. ¿Cómo lo sabe?', 'k1'], ['Necesito salir de aquí.', 'k2'], ['¿Por qué tiene la cadena puesta?', 'k6'], ['Perdone, me he equivocado.', 'kbye']] },
-    k1: { line: 'Lo sabe todo el edificio. Rosario lo dijo esta tarde en la escalera: «Esta noche viene uno de fuera». Yo creía que era una forma de hablar.', opts: [['¿Uno de fuera para qué?', 'k3'], ['Necesito salir de aquí.', 'k2']] },
-    k2: { line: 'Por el portal no puedes: sin luz la puerta no abre, y la llave la tiene ella. (Mira hacia la escalera) Yo llevo aquí desde septiembre. Al principio todos eran muy amables.', opts: [['¿Y ahora?', 'k3'], ['¿Sabe dónde están los fusibles?', 'k4']] },
-    k6: { line: 'Porque el del quinto, Ernesto, tiene llave de mi piso. Dice que se la dio el casero «por si acaso». Me deja el pan en la mesa de la cocina cada mañana. Sin que se lo pida.', opts: [['Eso no es normal.', 'k7'], ['Necesito salir de aquí.', 'k2']] },
-    k7: { line: 'Ya lo sé. (Le tiembla la vela) Lo denuncié en comisaría. Al día siguiente Rosario me paró en el portal: «Aquí los problemas se arreglan en casa, cariño». Nadie me había visto ir.', opts: [['¿Uno de fuera para qué?', 'k3'], ['¿Sabe dónde están los fusibles?', 'k4']] },
-    k3: { line: 'Ahora me invitan a las reuniones del sótano. Dicen que el trece ya me toca bajar, que me van a «presentar». ...Y me miran de una forma.', opts: [['¿Conoce a Lucía, la del sexto?', 'k8'], ['Venga conmigo. Salimos juntos.', 'k5'], ['¿Sabe dónde están los fusibles?', 'k4']] },
+    k1: { line: 'Lo sabe todo el edificio. Rosario lo ha ido diciendo esta tarde por los rellanos: «Esta noche viene uno de fuera». Pensé que hablaba de un fontanero.', opts: [['¿Uno de fuera para qué?', 'k3'], ['Necesito salir de aquí.', 'k2']] },
+    k2: { line: 'Por el portal no puedes: sin luz la puerta no abre, y la llave la tiene ella. (Mira hacia la escalera) Yo llevo aquí desde septiembre. Al principio todos eran muy amables.', opts: [['¿Y ya no lo son?', 'k3'], ['¿Sabe dónde están los fusibles?', 'k4']] },
+    k6: { line: 'Porque Ernesto, el del quinto, tiene llave de mi piso. Dice que se la dio el casero «por si acaso». Cada mañana me encuentro el pan en la mesa de la cocina. Sin haberle pedido nada.', opts: [['¿Entra en su casa sin permiso?', 'k7'], ['Necesito salir de aquí.', 'k2']] },
+    k7: { line: '(Le tiembla la vela) Se lo conté a Rosario y me dijo que no fuera desagradecida, que aquí los vecinos se cuidan unos a otros. Desde entonces duermo con la cadena puesta.', opts: [['¿Y por qué no llama a alguien?', 'k9'], ['Necesito salir de aquí.', 'k2']] },
+    k9: { line: 'Mi teléfono lleva una semana sin línea. Desde el día que dije que no pensaba bajar a sus reuniones. (Baja la voz) Y el de la portería lo tiene ella.', opts: [['¿Qué reuniones?', 'k3'], ['¿Sabe dónde están los fusibles?', 'k4']] },
+    k3: { line: 'Las del sótano. Esta noche hay una y Rosario dice que ya me toca bajar, que me van a «presentar» a la comunidad. ...Y a ti también, supongo. Por eso te esperaban.', opts: [['¿Conoce a Lucía, la del sexto?', 'k8'], ['Venga conmigo. Salimos juntos.', 'k5'], ['¿Sabe dónde están los fusibles?', 'k4']] },
     k8: { line: 'La vi una vez. El trece de octubre, bajando al sótano de la mano de Rosario, con un vestido blanco. Me sonrió como si fuera su cumpleaños. No la he vuelto a ver subir.', set: 'knowLucia', opts: [['Venga conmigo. Salimos juntos.', 'k5'], ['¿Sabe dónde están los fusibles?', 'k4']] },
     k4: { line: 'Rosario los ha escondido en los pisos de los que se fueron. Tiene las llaves de todos. La del 4ºD, en su casa, en el cajón de la mesa camilla.', set: 'marisaHint', opts: [['Venga conmigo. Salimos juntos.', 'k5'], ['Gracias.', 'kbye']] },
     k5: { line: 'No puedo. Si no estoy cuando bajen a buscarme, vendrán a por mí antes. (Te aprieta la mano por la rendija) Si sales... avisa a alguien. Di que hay una chica en el tercero B.', set: 'marisaAsk', end: 'calm' },
-    kbye: { line: 'Ten cuidado con los de arriba. Y con los de abajo. ...Con todos.', end: 'calm' },
+    kbye: { line: 'Vale. (Va a cerrar y se para) Ten cuidado con todos. Sobre todo con los que te sonrían.', end: 'calm' },
   },
   // 5ºB — ERNESTO: conductor del autobús nocturno; simpático. Demasiado.
   ernesto: {
@@ -9732,7 +9822,7 @@ function buildCar() {
         const mt = new THREE.MeshBasicMaterial({ color: 0x1a2c80, side: THREE.DoubleSide }), mm = new THREE.Mesh(gg, mt);
         mm.position.copy(gm.position); mm.quaternion.copy(gm.quaternion); mm.scale.copy(gm.scale); mm.frustumCulled = false; mm.userData.lamp = true; gm.parent.add(mm);
         const hc = boxes[s].getCenter(new V3()), sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, color: 0x5a7cff, blending: THREE.AdditiveBlending, transparent: true, depthWrite: false, fog: false }));
-        sp.position.copy(hc); sp.scale.setScalar(0.9); sp.visible = false; sp.renderOrder = 5; g.add(sp);
+        sp.position.copy(hc); sp.scale.setScalar(0.9); sp.visible = false; sp.renderOrder = 5; g.add(sp); SHADOW_HIDE.push(sp);
         END.barMats[s] = mt; END.halos[s] = sp; END.barPos[s] = hc;
       });
       gm.visible = false; END.barGlass = null;
@@ -9820,13 +9910,13 @@ function buildCar() {
 
 /* ---------- secuencia ---------- */
 // el portal se abre con la foto: sales a la calle y Rosario se queda dentro
-function endingExit() {
+function endingExit(coal) {
   if (ST.outside) return; ST.outside = true; ST.escape = false;
   S.state = 'dormant'; S.g.visible = false; S.path = []; if (S.voice) S.voice.setMode('off');
   setTension(0, false); setRiser(0, true);
   const d = WORLD.frontDoor; setTimeout(() => { d.setOpen(false); d.locked = true; d.lockedText = 'Cerrado. Al otro lado del cristal no se ve a nadie.'; d.onTry = null; SFX.thump(d.pos.clone(), 1, 60); }, 700);
-  setTimeout(() => sub('NICO: (jadeando) ...Fuera. Estoy fuera.', 2.6), 1300);
-  setTimeout(() => { sub('NICO: La cabina. Pilar dijo que había una cabina en la esquina.', 3.4); setObjective('Llama a la policía desde la cabina de la esquina.'); }, 4300);
+  setTimeout(() => sub(coal ? 'NICO: (tirado en la acera, tosiendo carbonilla) ...Fuera. Estoy fuera.' : 'NICO: (jadeando) ...Fuera. Estoy fuera.', 2.6), coal ? 5200 : 1300);
+  setTimeout(() => { sub('NICO: La cabina. Pilar dijo que había una cabina en la esquina.', 3.4); setObjective('Llama a la policía desde la cabina de la esquina.'); }, coal ? 8200 : 4300);
   checkpoint();
 }
 function endingCall() {
@@ -9847,7 +9937,7 @@ const END_STEPS = [
   [4.0, () => sirenStart()],
   [7.0, () => { END.drive = 0; }],
   [12.5, () => { sirenStop(); SFX.thump(END.car.position.clone().add(new V3(0, 1, -1)), 0.7, 120); }],
-  [13.6, () => { sub('AGENTE: ¿Has llamado tú, chaval? ¿Dónde está ese sótano?', 3.2); MODE = 'cine'; UI.hud.classList.remove('on'); UI.prompt.innerHTML = ''; END.look = new V3(-9, 1.55, 4.0); END.camTo = new V3(-6.0, 0, 9.2); }],
+  [13.6, () => { sub('AGENTE: ¿Has llamado tú, chaval? ¿Dónde está ese sótano?', 3.2); MODE = 'cine'; UI.hud.classList.add('on', 'cine'); UI.prompt.innerHTML = ''; END.look = new V3(-9, 1.55, 4.0); END.camTo = new V3(-6.0, 0, 9.2); }],
   [16.5, () => { const d = WORLD.frontDoor; d.locked = false; d.setOpen(true); SFX.buzzer(d.pos.clone(), 1.0);
     END.pl = addLight(-9, 2.4, 3.3, 0xffd9a0, 6.5, { i: 1.8, band: [-0.5, 3.6], group: 'street' }); END.pl.pri = 0.03;   // la luz del portal le da por detrás
     porteraActivate(); setPorteraPos(new V3(-9, 0, 3.55)); S.state = 'scene'; S.yaw = 0; S.g.visible = true; if (S.voice) S.voice.setMode('off'); }],
@@ -9856,14 +9946,18 @@ const END_STEPS = [
   [28.2, () => sub('ROSARIO: (sonríe) Claro. Pasen, pasen. ...Aquí no tenemos nada que esconder. (Te mira) Y tú tampoco, hijo.', 4.6, { pos: new V3(-9, 1.6, 3.6) })],
   [33.5, () => { END.look = new V3(-0.8, 9.0, 4.1); END.camTo = new V3(-0.5, 0, 12.8); END.winT = 0; sub('Una a una, se encienden las ventanas del Bloque 13.', 3.6); }],
   [38.5, () => sub('En cada ventana hay un vecino mirando. En la del sexto B, nadie.', 4.2)],
-  [43.5, () => {
+  [43.0, () => { END.look = new V3(-9, 1.5, 4.0); sub('AGENTE 2: (saliendo del portal, con la linterna) Sargento... En el sótano no hay nadie. Unas sillas apiladas y olor a cera. Nada más.', 5.2); }],
+  [48.6, () => sub('AGENTE: (te mira) ¿Estás seguro de lo que has visto, chaval?', 3.2)],
+  [52.4, () => {
     END.look = ST.toldMarisa ? new V3(-6, 1.4, 6) : new V3(-1.5, 3 * H + 1.4, 4.1);
     if (ST.toldMarisa && NPC.marisa) { const m = NPC.marisa.g; m.visible = true; END.mar = 0; m.position.set(-9, 0, 3.9); }
     if (ST.toldMarisa) sub('Una agente sube al tercero B. Al rato baja con Marisa, envuelta en una manta. Al pasar a tu lado no dice nada. Solo te aprieta la mano.', 5.6);
     else sub('En la ventana del tercero B, alguien sopla una vela.', 3.6);
   }],
-  [50.0, () => { UI.fade.style.transition = 'opacity 2.4s'; UI.fade.style.opacity = 1; }],
-  [53.0, () => { UI.fade.style.transition = ''; endGame(); }],
+  [59.0, () => { END.look = new V3(-9, 1.55, 4.0); sub('ROSARIO: (desde el portal, sin dejar de sonreír) Buenas noches, hijo. Vuelve cuando quieras. ...Aquí siempre hay sitio.', 5.0, { pos: new V3(-9, 1.6, 3.6) }); }],
+  [65.0, () => { const d = WORLD.frontDoor; d.setOpen(false); SFX.thump(d.pos.clone(), 0.9, 60); if (END.pl) END.pl.on = false; }],
+  [66.2, () => { UI.fade.style.transition = 'opacity 2.4s'; UI.fade.style.opacity = 1; }],
+  [69.2, () => { UI.fade.style.transition = ''; endGame(); }],
 ];
 function endingTick(dt) {
   // salir por el portal (ya abierto) a la acera

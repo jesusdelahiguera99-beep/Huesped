@@ -226,16 +226,17 @@ const TREES = {
   },
   // 1ºA — MANOLO: el vecino de toda la vida que paga puntual y no pregunta
   manolo: {
-    start: { line: '(Un hombre en camiseta se asoma por la puerta del 1ºA) ...¿Sí? ¿Buscas a alguien? Yo no he pedido ninguna pizza.', opts: [['¿Ha visto a alguien en la escalera?', 'm1'], ['¿Sabe cómo salir del edificio?', 'm2'], ['¿Qué está escuchando?', 'm5'], ['Perdone, me he equivocado de puerta.', 'bye']] },
-    m1: { line: 'A Rosario. Sube y baja toda la noche, mirando quién está en casa. A la mía ya no llama: aquí nunca ha faltado un pago.', opts: [['¿Y si alguien no paga?', 'm3'], ['¿Desde cuándo manda ella?', 'm6'], ['Gracias.', 'bye']] },
-    m2: { line: 'Por el portal no, chaval. Cuando se va la luz, el portal no abre. Y esta noche no se va a ir nadie, ya lo verás.', opts: [['¿Por qué esta noche?', 'm4'], ['¿Ha visto a alguien en la escalera?', 'm1'], ['Gracias.', 'bye']] },
-    m3: { line: 'Pues que se le va la luz. Mi mujer también se quejaba, ¿sabe? Ahora baja conmigo a las reuniones del sótano y está mucho más tranquila.', opts: [['¿Puedo hablar con su mujer?', 'm7'], ['...Me tengo que ir.', 'bye']] },
-    m4: { line: 'Es trece. Los trece hay reunión. (Sonríe) Puede venir, si quiere. A Rosario le gusta la gente nueva.', opts: [['¿Qué se hace en esas reuniones?', 'm8'], ['...Me tengo que ir.', 'bye']] },
-    m5: { line: 'La radio. El parte de la noche. (Baja el volumen) Antes la ponía alta, pero a Rosario no le gusta el ruido. Dice que en un edificio se oye todo. Y es verdad: aquí se oye todo.', opts: [['¿Ha visto a alguien en la escalera?', 'm1'], ['¿Sabe cómo salir del edificio?', 'm2']] },
-    m6: { line: 'Desde el ochenta y dos. Nos querían echar a todos para tirar el bloque y hacer oficinas. Rosario se plantó en el ayuntamiento y lo paró. Desde entonces le debemos el piso. Todos.', opts: [['¿Y qué le pagan a cambio?', 'm3'], ['Gracias.', 'bye']] },
+    start: { line: '(Un hombre con camisa de cuadros sale al umbral. Dentro suena una radio muy bajita) Ah, eras tú. Te he oído subir. Tú no eres de la casa, ¿verdad?', opts: [['No. Traigo una pizza para el sexto.', 'm0'], ['¿Qué ha pasado con la luz?', 'm2'], ['¿Qué está escuchando?', 'm5'], ['Nada, ya me iba.', 'bye']] },
+    m0: { line: 'Al sexto... (Se rasca la barbilla) Pues sube rápido y baja más rápido. Esta noche no es buena noche para andar por la escalera.', opts: [['¿Por qué no es buena noche?', 'm4'], ['¿Ha pasado algo?', 'm1'], ['Vale, gracias.', 'bye']] },
+    m1: { line: '¿Aquí? Aquí nunca pasa nada. Rosario, la portera, lleva toda la tarde subiendo y bajando, mirando quién está en casa. A la mía ya ni llama: yo siempre he pagado a tiempo.', opts: [['¿Y si alguien no paga?', 'm3'], ['¿Desde cuándo manda ella?', 'm6'], ['Gracias.', 'bye']] },
+    m2: { line: 'La luz se va cuando Rosario quiere. Los fusibles los tiene ella. Y sin luz el portal no abre, así que si pensabas salir ya puedes esperar sentado.', opts: [['¿Y por qué iba a cortarla?', 'm4'], ['¿Quién es Rosario?', 'm6'], ['Gracias.', 'bye']] },
+    m3: { line: 'Pues que se le va la luz. Mi mujer también se quejaba, ¿sabes? Ahora baja conmigo a las reuniones del sótano y está mucho más tranquila.', opts: [['¿Puedo hablar con su mujer?', 'm7'], ['...Me tengo que ir.', 'bye']] },
+    m4: { line: 'Porque es trece. Los trece hay reunión en el sótano y no se mueve nadie. (Sonríe) Si quieres, te bajas. A Rosario le gusta la gente nueva.', opts: [['¿Qué se hace en esas reuniones?', 'm8'], ['...Me tengo que ir.', 'bye']] },
+    m5: { line: 'El parte de la noche. (Baja todavía más el volumen) Antes la ponía alta, pero a Rosario no le gusta el ruido. Dice que en un edificio se oye todo. Y es verdad: aquí se oye todo.', opts: [['¿Qué ha pasado con la luz?', 'm2'], ['¿Quién es Rosario?', 'm6']] },
+    m6: { line: 'La portera. En el ochenta y dos nos querían echar a todos para tirar el bloque y hacer oficinas. Ella se plantó en el ayuntamiento y lo paró. Desde entonces le debemos el piso. Todos.', opts: [['¿Y qué le dan a cambio?', 'm3'], ['Gracias.', 'bye']] },
     m7: { line: '(Mira hacia dentro del piso, a oscuras) Encarna está acostada. Ya no habla mucho. ...Está tranquila, ¿eh? Muy tranquila.', opts: [['...Me tengo que ir.', 'bye']] },
     m8: { line: 'Se habla de la comunidad. De quién entra y de quién se va. Y se canta un poco. (Tararea dos notas y se para en seco) Bueno. Ya lo verás tú.', opts: [['...Me tengo que ir.', 'bye']] },
-    bye: { line: 'Cierra al salir. Bueno... ya cierro yo.', end: 'calm' },
+    bye: { line: 'Venga, chaval. Y pisa flojito, que aquí se oye todo.', end: 'calm' },
   },
   // rellano del 2º — RAMIRO: los ojos de Rosario en la escalera
   ramiro: {
@@ -257,15 +258,16 @@ const TREES = {
   // 3ºB — MARISA: inquilina nueva; todavía no es de ellos
   marisa: {
     start: { line: '(Abre con la cadena puesta. Es joven y lleva una vela en la mano.) ¿Eres... eres el de la pizza? Baja la voz, por favor.', opts: [['Sí. ¿Cómo lo sabe?', 'k1'], ['Necesito salir de aquí.', 'k2'], ['¿Por qué tiene la cadena puesta?', 'k6'], ['Perdone, me he equivocado.', 'kbye']] },
-    k1: { line: 'Lo sabe todo el edificio. Rosario lo dijo esta tarde en la escalera: «Esta noche viene uno de fuera». Yo creía que era una forma de hablar.', opts: [['¿Uno de fuera para qué?', 'k3'], ['Necesito salir de aquí.', 'k2']] },
-    k2: { line: 'Por el portal no puedes: sin luz la puerta no abre, y la llave la tiene ella. (Mira hacia la escalera) Yo llevo aquí desde septiembre. Al principio todos eran muy amables.', opts: [['¿Y ahora?', 'k3'], ['¿Sabe dónde están los fusibles?', 'k4']] },
-    k6: { line: 'Porque el del quinto, Ernesto, tiene llave de mi piso. Dice que se la dio el casero «por si acaso». Me deja el pan en la mesa de la cocina cada mañana. Sin que se lo pida.', opts: [['Eso no es normal.', 'k7'], ['Necesito salir de aquí.', 'k2']] },
-    k7: { line: 'Ya lo sé. (Le tiembla la vela) Lo denuncié en comisaría. Al día siguiente Rosario me paró en el portal: «Aquí los problemas se arreglan en casa, cariño». Nadie me había visto ir.', opts: [['¿Uno de fuera para qué?', 'k3'], ['¿Sabe dónde están los fusibles?', 'k4']] },
-    k3: { line: 'Ahora me invitan a las reuniones del sótano. Dicen que el trece ya me toca bajar, que me van a «presentar». ...Y me miran de una forma.', opts: [['¿Conoce a Lucía, la del sexto?', 'k8'], ['Venga conmigo. Salimos juntos.', 'k5'], ['¿Sabe dónde están los fusibles?', 'k4']] },
+    k1: { line: 'Lo sabe todo el edificio. Rosario lo ha ido diciendo esta tarde por los rellanos: «Esta noche viene uno de fuera». Pensé que hablaba de un fontanero.', opts: [['¿Uno de fuera para qué?', 'k3'], ['Necesito salir de aquí.', 'k2']] },
+    k2: { line: 'Por el portal no puedes: sin luz la puerta no abre, y la llave la tiene ella. (Mira hacia la escalera) Yo llevo aquí desde septiembre. Al principio todos eran muy amables.', opts: [['¿Y ya no lo son?', 'k3'], ['¿Sabe dónde están los fusibles?', 'k4']] },
+    k6: { line: 'Porque Ernesto, el del quinto, tiene llave de mi piso. Dice que se la dio el casero «por si acaso». Cada mañana me encuentro el pan en la mesa de la cocina. Sin haberle pedido nada.', opts: [['¿Entra en su casa sin permiso?', 'k7'], ['Necesito salir de aquí.', 'k2']] },
+    k7: { line: '(Le tiembla la vela) Se lo conté a Rosario y me dijo que no fuera desagradecida, que aquí los vecinos se cuidan unos a otros. Desde entonces duermo con la cadena puesta.', opts: [['¿Y por qué no llama a alguien?', 'k9'], ['Necesito salir de aquí.', 'k2']] },
+    k9: { line: 'Mi teléfono lleva una semana sin línea. Desde el día que dije que no pensaba bajar a sus reuniones. (Baja la voz) Y el de la portería lo tiene ella.', opts: [['¿Qué reuniones?', 'k3'], ['¿Sabe dónde están los fusibles?', 'k4']] },
+    k3: { line: 'Las del sótano. Esta noche hay una y Rosario dice que ya me toca bajar, que me van a «presentar» a la comunidad. ...Y a ti también, supongo. Por eso te esperaban.', opts: [['¿Conoce a Lucía, la del sexto?', 'k8'], ['Venga conmigo. Salimos juntos.', 'k5'], ['¿Sabe dónde están los fusibles?', 'k4']] },
     k8: { line: 'La vi una vez. El trece de octubre, bajando al sótano de la mano de Rosario, con un vestido blanco. Me sonrió como si fuera su cumpleaños. No la he vuelto a ver subir.', set: 'knowLucia', opts: [['Venga conmigo. Salimos juntos.', 'k5'], ['¿Sabe dónde están los fusibles?', 'k4']] },
     k4: { line: 'Rosario los ha escondido en los pisos de los que se fueron. Tiene las llaves de todos. La del 4ºD, en su casa, en el cajón de la mesa camilla.', set: 'marisaHint', opts: [['Venga conmigo. Salimos juntos.', 'k5'], ['Gracias.', 'kbye']] },
     k5: { line: 'No puedo. Si no estoy cuando bajen a buscarme, vendrán a por mí antes. (Te aprieta la mano por la rendija) Si sales... avisa a alguien. Di que hay una chica en el tercero B.', set: 'marisaAsk', end: 'calm' },
-    kbye: { line: 'Ten cuidado con los de arriba. Y con los de abajo. ...Con todos.', end: 'calm' },
+    kbye: { line: 'Vale. (Va a cerrar y se para) Ten cuidado con todos. Sobre todo con los que te sonrían.', end: 'calm' },
   },
   // 5ºB — ERNESTO: conductor del autobús nocturno; simpático. Demasiado.
   ernesto: {

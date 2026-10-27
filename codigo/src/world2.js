@@ -199,7 +199,8 @@ function buildBasement(FN) {
   // ---- escalera de bajada (desde el Bajo A) ----
   wall('z', -9.375, SZ0, -4.15, y, [], M.bsWall, { h: 6.0 });
   wall('z', -7.625, SZ0, -4.15, y, [], M.bsWall, { h: 6.0 });
-  box(M.terrazo, SX0, SX1, -0.22, 0, SZtop, -4.15, { faces: '+y' }); floorRect(SX0, SX1, SZtop, -4.12, 0, 'stone');
+  box(M.terrazo, SX0, SX1, -0.22, 0, SZtop, -3.98, { faces: '+y' }); floorRect(SX0, SX1, SZtop, -4.12, 0, 'stone');
+  box(M.step, SX0, SX1, -0.4, -0.004, SZtop, -4.0, { faces: '-z-y' });   // frente del rellano (si no, se ve el hueco por debajo)
   const n = 16;
   for (let i = 0; i < n; i++) {
     const za = SZtop - (SZtop - SZ0) * i / n, zb = SZtop - (SZtop - SZ0) * (i + 1) / n, top = -3 * (i + 1) / n;
@@ -289,12 +290,23 @@ function buildBasement(FN) {
   const neckP = new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.05, 0.12, 6), M.woodDark || M.door); neckP.position.y = 1.63; man.add(neckP);
   const knob = new THREE.Mesh(new THREE.SphereGeometry(0.06, 8, 6), M.woodDark || M.door); knob.position.y = 1.73; man.add(knob);
   const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.015, 0.015, 0.3, 5), M.dark); pole.position.y = 0.15; man.add(pole);
-  man.position.set(-8.9, y, -1.6); man.rotation.y = 0.4; scene.add(man); XW.mannequin = man;
-  // la llave de su casa, colgada de un clavo en la pared del fondo (norte del trastero)
+  man.position.set(-8.4, y, -0.55); man.rotation.y = 0.9;   // a un lado: desde la puerta se ve la llave del fondo scene.add(man); XW.mannequin = man;
+  // la llave de su casa, colgada de un clavo en la pared del fondo (norte del trastero): grande, con cinta roja y etiqueta,
+  // y un destello de vez en cuando para que se vea con la linterna
   box(M.dark, -9.1, -9.07, y + 1.5, y + 1.53, BZM + 0.075, BZM + 0.1);
-  const key = boxMesh(M.keys, -0.015, 0.015, -0.09, 0, -0.004, 0.004); key.position.set(-9.085, y + 1.5, BZM + 0.11); scene.add(key);
-  const tag = boxMesh(M.white, -0.025, 0.025, -0.13, -0.09, -0.003, 0.003); tag.position.copy(key.position); scene.add(tag);
-  XW.houseKey = [key, tag];
+  const kz = BZM + 0.11, kx = -9.085, ky = y + 1.5;
+  const brass = ps1Mat(T.white, { color: 0xc8a048, emissive: 0x3a2a10 });
+  const ring = new THREE.Mesh(new THREE.TorusGeometry(0.03, 0.006, 5, 10), brass); ring.position.set(kx, ky - 0.03, kz); scene.add(ring);
+  const key = boxMesh(brass, -0.022, 0.022, -0.05, 0, -0.006, 0.006); key.position.set(kx, ky - 0.06, kz); scene.add(key);   // cabeza
+  const shaft = boxMesh(brass, -0.007, 0.007, -0.12, 0, -0.005, 0.005); shaft.position.set(kx, ky - 0.11, kz); scene.add(shaft);
+  const bit = boxMesh(brass, 0, 0.03, -0.035, 0, -0.005, 0.005); bit.position.set(kx + 0.007, ky - 0.195, kz); scene.add(bit);
+  const ribbon = boxMesh(ps1Mat(T.white, { color: 0xb01818 }), -0.006, 0.006, -0.1, 0, -0.003, 0.003); ribbon.position.set(kx - 0.04, ky - 0.03, kz + 0.004); ribbon.rotation.z = -0.35; scene.add(ribbon);
+  const tag = boxMesh(M.white, -0.035, 0.035, -0.05, 0, -0.003, 0.003); tag.position.set(kx - 0.075, ky - 0.12, kz + 0.006); tag.rotation.z = -0.15; scene.add(tag);
+  const gcv = document.createElement('canvas'); gcv.width = gcv.height = 32; const gx = gcv.getContext('2d');
+  gx.fillStyle = '#fff'; gx.fillRect(15, 2, 2, 28); gx.fillRect(2, 15, 28, 2); const gg = gx.createRadialGradient(16, 16, 0, 16, 16, 9); gg.addColorStop(0, 'rgba(255,255,255,1)'); gg.addColorStop(1, 'rgba(255,255,255,0)'); gx.fillStyle = gg; gx.fillRect(0, 0, 32, 32);
+  const glint = new THREE.Sprite(new THREE.SpriteMaterial({ map: (() => { const t = new THREE.CanvasTexture(gcv); t.userData = { ftf: true }; return t; })(), color: 0xffe0a0, blending: THREE.AdditiveBlending, transparent: true, depthWrite: false, opacity: 0 }));
+  glint.position.set(kx + 0.01, ky - 0.08, kz + 0.03); glint.scale.setScalar(0.16); scene.add(glint); XW.keyGlint = glint; SHADOW_HIDE.push(glint);   // que no haga sombra con la linterna
+  XW.houseKey = [ring, key, shaft, bit, ribbon, tag, glint];
   interact(new V3(-9.085, y + 1.45, BZM + 0.2), 1.5, () => ITEMS.casa ? null : 'Coger la llave', () => GAME.takeHouseKey());
   noteObj('trastero', -8.12, y + 0.45, -2.6, `<p><b>MOROSOS — DERRAMA DEL ASCENSOR</b></p><p>2ºA ......... NO<br>4ºD ......... NO<br>5ºC ......... NO<br>6ºB ......... NO</p><p>Se han ido sin pagar. Sus casas, ahora, las uso yo.</p><p>Fusibles generales: 2ºA, en el baúl de la niña. 4ºD, en la cómoda. 5ºC, en la caja del padre.</p><p class="close">— R.</p>`);
   // ---- cuarto de calderas ----
@@ -316,6 +328,19 @@ function buildBasement(FN) {
   cyl(M.metal, 2.6, y + 2.2, -5.6, 0.14, 0.7); cyl(M.metal, 2.6, y + 2.6, -2.5, 0.08, 6.0, 'z'); cyl(M.metal, 1.6, y + 2.45, -0.5, 0.05, 8.0, 'z');
   for (let i = 0; i < 18; i++) { const a = rnd(0, 6.28), r = rnd(0, 0.9); solid(M.dark, 2.8 + Math.cos(a) * r - 0.12, 2.8 + Math.cos(a) * r + 0.12, y, y + rnd(0.1, 0.5) * (1 - r), 2.4 + Math.sin(a) * r - 0.12, 2.4 + Math.sin(a) * r + 0.12, { los: false }); }   // carbonilla
   const shovel = boxMesh(M.door, -0.015, 0.015, 0, 1.1, -0.015, 0.015); shovel.position.set(3.6, y, 1.4); shovel.rotation.x = -0.25; scene.add(shovel);
+  // carbonera: rampa de chapa desde la trampilla de la acera hasta el montón de carbón (por aquí echaban el carbón desde la calle)
+  {
+    const ch = new THREE.Group(), L = 2.55;
+    ch.add(boxMesh(M.metal, -0.42, 0.42, -0.03, 0, 0, L));
+    for (const sx of [-0.44, 0.42]) ch.add(boxMesh(M.rust, sx, sx + 0.02, 0, 0.16, 0, L));
+    for (let k = 0.3; k < L; k += 0.45) ch.add(boxMesh(M.dark, -0.4, 0.4, 0.001, 0.012, k, k + 0.05));   // travesaños para agarrarse
+    ch.position.set(2.6, y + 0.55, 2.35); ch.rotation.x = -Math.atan2(2.12, 1.45); ch.traverse(o => { if (o.isMesh) o.frustumCulled = false; }); scene.add(ch);
+    // la trampilla en el techo, junto al muro de la calle: rendijas por las que entra la luz de la farola
+    box(M.dark, 2.1, 3.1, yc - 0.01, yc + 0.02, 3.3, 3.925, { faces: '-y' });
+    for (let k = 0; k < 4; k++) box(M.lampOn, 2.2, 3.0, yc - 0.012, yc - 0.008, 3.38 + k * 0.14, 3.42 + k * 0.14, { faces: '-y' });
+    XW.coalL = addLight(2.6, yc - 0.3, 3.55, 0xffa860, 3.0, { i: 0.7, band: [y - 0.1, yc + 0.1], group: 'misc' });
+    interact(new V3(2.6, y + 1.2, 2.9), 1.7, () => ST.outside ? null : (ST.escape ? (ST.coalHits ? '¡Empujar la trampilla!' : 'Trepar por la carbonera') : 'Mirar la carbonera'), () => GAME.coalChute());
+  }
   // tuberías por el techo del pasillo
   cyl(M.metal, -5, yc - 0.12, -9.6, 0.06, 13.5, 'x'); cyl(M.metal, -5, yc - 0.25, -9.75, 0.035, 13.5, 'x'); cyl(M.metal, 0.6, yc - 0.12, -3, 0.06, 13, 'z');
 }
@@ -539,7 +564,7 @@ function buildPuzzles() {
   box(M.signSot, -7.75, -7.3, 1.4, 1.65, -3.99, -3.98, { faces: '+z', fit: [0, 0, 1, 1] });
   lockedDoor(ds, { text: 'SÓTANO · TRASTEROS. Cerrada con llave.', has: () => ITEMS.sotano, okText: 'La llave del sótano entra. Clac.' });
   // ---- casa de Rosario ----
-  lockedDoor(ROOMDOORS['0B'], { text: 'VIVIENDA DE LA PORTERÍA. Cerrada con llave.', has: () => ITEMS.casa, okText: 'La llave de su casa. Gira sin hacer ruido: la cerradura está bien engrasada.' });
+  lockedDoor(ROOMDOORS['0B'], { text: 'VIVIENDA DE LA PORTERÍA. Cerrada con llave. ...Una portera no tira nada: tendrá una copia abajo, en su trastero del sótano.', has: () => ITEMS.casa, okText: 'La llave de su casa. Gira sin hacer ruido: la cerradura está bien engrasada. El llavero de los pisos lo tendrá en algún cajón.' });
   // ---- 4ºD ----
   lockedDoor(ROOMDOORS['4D'], { text: 'Cerrada con llave. Por debajo asoma un papel: «Rosario, devuélvanos la copia de la llave».', has: () => ITEMS.llave4D, okText: 'La llave del 4ºD, del llavero de Rosario.' });
   WORLD.roofDoor.aiBlock = true;
