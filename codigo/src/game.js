@@ -544,16 +544,6 @@ function updateAudio(dt) {
   ST.fear += (target - ST.fear) * Math.min(1, dt * (target > ST.fear ? 2.5 : 0.6));
   POST.fear.value = ST.fear * 0.85;
   setTension(ST.fear, S.state === 'chase');
-  // música: la reunión del sótano (antes de la foto) y las persecuciones
-  {
-    let mm = 'off';
-    if ((MODE === 'play' || MODE === 'note' || MODE === 'lock') && !(ST.silenceT > 0)) {
-      if (S.state === 'chase' || S.state === 'rush' || (ST.escape && ST.photo && S.state !== 'dormant')) mm = 'chase';
-      else if (ST.ritual && !ST.photo && P.pos.y < -1.5) mm = 'ritual';
-    }
-    if (MODE === 'kill' || MODE === 'dead' || MODE === 'pause') mm = MODE === 'pause' ? MUS.mode : 'off';
-    musSet(mm);
-  }
   // "te va a pillar": cuanto más cerca en la persecución, más sube el ruido y se cierra la vista
   if (MODE === 'play') {
     let nt = 0;
