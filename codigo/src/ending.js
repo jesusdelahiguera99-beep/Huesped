@@ -159,17 +159,30 @@ function buildCar() {
       if (glow) { o.userData.lamp = true; const col = /Headlights/.test(nm) ? 0xfff4dc : /Brakelights/.test(nm) ? 0xff2412 : 0xffa22a; o.material = new THREE.MeshBasicMaterial({ color: col, side: THREE.DoubleSide }); }
       if (/Headlights_Glass/.test(nm)) o.material = new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.12, depthWrite: false, side: THREE.DoubleSide });
       if (/Taillight_Glass/.test(nm)) { const mp = [].concat(o.material)[0].map; o.material = new THREE.MeshBasicMaterial({ map: mp, color: 0xffc8c0, transparent: true, opacity: 1, depthWrite: false, side: THREE.DoubleSide }); }   // pilotos rojos encendidos
-      if (/Lightbar_Glass/.test(nm)) { o.material = new THREE.MeshBasicMaterial({ color: 0x3a6aff, transparent: true, opacity: 0.95, side: THREE.DoubleSide }); END.barGlass = o.material; }
+      if (/Lightbar_Glass/.test(nm)) { o.material = new THREE.MeshBasicMaterial({ color: 0x3a6aff, transparent: true, opacity: 0.95, side: THREE.DoubleSide }); END.barGlass = o.material; END.barMesh = o; }
     });
     m.updateMatrixWorld(true); const bb = new THREE.Box3().setFromObject(m), sz = bb.getSize(new V3()), c = bb.getCenter(new V3());
     const k = 5.0 / Math.max(sz.x, sz.z);
     const holder = new THREE.Group(); holder.add(m); m.position.set(-c.x, -bb.min.y, -c.z); holder.scale.setScalar(k);
     holder.rotation.y = sz.z > sz.x ? END.carYaw || Math.PI / 2 : 0; g.add(holder);
+    // halos azules a cada lado del puente de luces (destellan por turnos)
+    if (END.barMesh) {
+      g.updateMatrixWorld(true); const bx = new THREE.Box3().setFromObject(END.barMesh), bc = bx.getCenter(new V3()), bs = bx.getSize(new V3());
+      const cv = document.createElement('canvas'); cv.width = cv.height = 64; const cx = cv.getContext('2d'), gr = cx.createRadialGradient(32, 32, 0, 32, 32, 32);
+      gr.addColorStop(0, 'rgba(255,255,255,1)'); gr.addColorStop(0.18, 'rgba(255,255,255,0.85)'); gr.addColorStop(0.45, 'rgba(255,255,255,0.25)'); gr.addColorStop(1, 'rgba(255,255,255,0)');
+      cx.fillStyle = gr; cx.fillRect(0, 0, 64, 64); const tex = new THREE.CanvasTexture(cv);
+      const across = bs.z >= bs.x;   // el puente va a lo ancho del coche
+      END.halos = [-1, 1].map(s => {
+        const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, color: 0x6a8cff, blending: THREE.AdditiveBlending, transparent: true, depthWrite: false, fog: false }));
+        sp.position.set(bc.x + (across ? 0 : s * bs.x * 0.32), bc.y + 0.02, bc.z + (across ? s * bs.z * 0.32 : 0)); sp.scale.setScalar(1.5); sp.renderOrder = 5; g.add(sp); return sp;
+      });
+      END.barSide = across ? new V3(0, 0, bs.z * 0.32) : new V3(bs.x * 0.32, 0, 0); END.barTop = bc.y;
+    }
     // como el resto de la calle: algo de luz propia de la noche de ciudad (si no, sale negro)
     g.traverse(o => { if (!o.isMesh) return; o.frustumCulled = false; if (!o.userData.lamp) for (const mt of [].concat(o.material)) if (mt.uniforms && mt.uniforms.emissive) { mt.uniforms.emissive.value.setHex(0x3c3c3a); if (mt.uniforms.fogK) mt.uniforms.fogK.value = 0.5; } });
     if (typeof ftfKeep === 'function') ftfKeep(g, 512);
     g.position.set(-46, 0, 11.2); scene.add(g); END.car = g;
-    END.blue = addLight(-46, 1.6, 11.2, 0x3a5cff, 14, { i: 2.2, band: [-1, 9], group: 'street' }); END.blue.pri = 0.02;
+    END.blue = addLight(-46, 1.6, 11.2, 0x3a5cff, 18, { i: 3.4, band: [-1, 9], group: 'street' }); END.blue.pri = 0.02;
     END.head = addLight(-44, 0.8, 11.2, 0xfff0d0, 11, { i: 1.6, band: [-1, 4], group: 'street' });
     END.tail = addLight(-49, 0.7, 11.2, 0xff2a1a, 3.2, { i: 0.9, band: [-1, 3], group: 'street' }); END.tail.pri = 0.03;
     return;
@@ -308,10 +321,18 @@ function endingAnim(dt) {
     c.position.x = -46 + (2.5 + 46) * e; END.head.pos.set(c.position.x + 2.3, 0.8, 11.2);
   }
   if (c && END.blue) {
-    const ph = Math.floor(END.t * 5) % 2; END.blue.pos.set(c.position.x, 1.7, 11.2 + (ph ? 0.4 : -0.4)); END.blue.on = true;
+    // destello doble por cada lado, como las luces de verdad: izq-izq ... dcha-dcha ...
+    const q = (END.flashT !== undefined ? END.flashT : END.t) % 0.9, fl = (a) => (q > a && q < a + 0.085) || (q > a + 0.15 && q < a + 0.235);
+    const L = fl(0), R = fl(0.45), ph = R ? 1 : 0;
+    if (END.halos) {
+      END.halos[0].material.opacity = L ? 1 : 0.12; END.halos[1].material.opacity = R ? 1 : 0.12;
+      END.halos.forEach((h, i) => h.scale.setScalar((i ? R : L) ? 3.0 : 1.0));
+      const sd = END.barSide; END.blue.pos.set(c.position.x + (R ? sd.x : -sd.x), (END.barTop || 1.6) + 0.1, c.position.z + (R ? sd.z : -sd.z));
+    } else END.blue.pos.set(c.position.x, 1.7, 11.2 + (ph ? 0.4 : -0.4));
+    END.blue.on = true; END.blue.i = (L || R) ? 4.5 : 0.35;
     const on = (m, v) => m && m.uniforms && m.uniforms.emissive && m.uniforms.emissive.value.setHex(v ? 0x4a70ff : 0x0a1440);
-    on(END.barA, ph === 0); on(END.barB, ph === 1);
-    if (END.barGlass) END.barGlass.color.setHex(ph ? 0x5a80ff : 0x16246a);
+    on(END.barA, L); on(END.barB, R);
+    if (END.barGlass) END.barGlass.color.setHex((L || R) ? 0x8aa8ff : 0x1a2c80);
     if (END.tail) END.tail.pos.set(c.position.x - 2.7, 0.7, 11.2);
   }
   if (END.mar !== undefined && END.mar < 1 && NPC.marisa) {   // Marisa sale del portal hacia la patrulla
