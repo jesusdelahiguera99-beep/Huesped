@@ -1,18 +1,18 @@
-# BLOQUE 13
+# HUÉSPED
 
-*Madrid, noviembre de 1998. Un pedido de pizza. Un edificio que no te deja salir.*
+*Carretera de la sierra, octubre de 2006. Una avería. Un hostal donde nadie pregunta por curiosidad.*
 
-![La vecina del 3ºB](capturas/marisa.jpg)
+![La gasolinera](capturas/gasolinera.jpg)
 
-Eres Nico, repartidor de pizzas. El último pedido de la noche es para el 6ºB del Bloque 13. Al poco de llegar se va la luz, el portal no abre y los vecinos son demasiado amables.
+Eres Nico. Vas a pasar el fin de semana con tu amigo Dani, pero el coche te deja tirado de noche en mitad de la sierra. El único sitio para dormir es el Hostal-Restaurante El Cruce. La dueña es muy amable. Demasiado.
 
-Terror en primera persona con gráficos al estilo PlayStation 1. Sin fantasmas: aquí lo que da miedo son las personas. Dura unos 25-30 minutos.
+Terror en primera persona al estilo Fears to Fathom. Sin fantasmas: aquí lo que da miedo son las personas. El juego sale por partes y esta es la **Parte 1 de 4: VIERNES**.
 
 ## Cómo jugar
 
 1. Pulsa **Code → Download ZIP** y descomprímelo.
-2. Abre `index.html` con Chrome, Edge o Firefox. No hace falta instalar nada ni tener internet.
-3. Ponte auriculares.
+2. Abre `index.html` con Chrome, Edge o Firefox. Deja `snd_data.js` en la misma carpeta, que son los sonidos. No hace falta instalar nada ni tener internet.
+3. Ponte cascos.
 
 | Tecla | Acción |
 |---|---|
@@ -21,17 +21,21 @@ Terror en primera persona con gráficos al estilo PlayStation 1. Sin fantasmas: 
 | Shift | Correr |
 | C | Agacharse |
 | F | Linterna |
-| E | Usar / esconderse |
+| E | Usar / hablar |
+| M | Mirar el móvil |
+| 1 2 3 | Elegir respuesta |
 | Esc | Pausa |
 
 ## Capturas
 
-![El vecino del 2º, en el pasillo](capturas/ramiro.jpg)
+![Recepción](capturas/recepcion.jpg)
 
-![Pilar, en el 6ºB](capturas/pilar.jpg) ![El vecino del 1ºA](capturas/manolo.jpg)
+![Llegando al hostal](capturas/hostal.jpg) ![La carretera de noche](capturas/carretera.jpg)
 
-![Un pasillo del edificio](capturas/escalera2.jpg)
+![La escalera del hostal](capturas/escalera.jpg) ![El pasillo de las habitaciones](capturas/pasillo.jpg)
 
 ---
 
-Hecho con JavaScript y [Three.js](https://threejs.org). El código está en `codigo/src`. Los créditos de modelos y sonidos están en [CREDITOS.md](CREDITOS.md).
+Hecho con JavaScript y [Three.js](https://threejs.org). Los créditos de modelos y sonidos están en [CREDITOS.md](CREDITOS.md).
+
+El juego anterior, Bloque 13, sigue guardado en la rama `bloque-13`.

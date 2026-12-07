@@ -1,14 +1,15 @@
 # Créditos
 
-Bloque 13 usa recursos de otras personas con licencias libres que piden nombrarlas. Gracias a todas.
+HUÉSPED usa recursos de otras personas con licencias libres que piden nombrarlas. Gracias a todas.
 
 ## Modelos 3D (Sketchfab, CC BY 4.0)
 
-- Vecinos: Jim Wing («90s Survival Horror Protagonist (PSX Style)»), jonniemadeit («PSX Base Male»), vinrax, murilo.kleine y Wardster.
-- Coche patrulla: DanielZhabotinsky («Murphy '92 Cop Cruiser»), repintado con la rotulación POLICÍA.
+- Personajes: Jim Wing («90s Survival Horror Protagonist (PSX Style)» y «Major Sergey Nechaev (P-3) Demake»), jonniemadeit («PSX Base Male»), vinrax («Female Secretary Character PSX»), murilo.kleine («PSX GRAPHICS | Low Poly Woman») y Wardster («PSX prop - Male Character 01»).
+- Coche: DanielZhabotinsky («Murphy '92 Cop Cruiser»), repintado.
 
 ## Sonidos
 
+- Freesound.org: cuerdas «orchestral horror swarm chaotic string jumpscare» de tommasomotteran, y puertas, pestillo, llave, perros, suelo, capó y mordiscos de varios autores.
 - Pasos: Veloren (GPL-3.0).
 - Puertas: CGEffex y bennstir; armario: Percy Duke (CC BY 3.0, vía Minetest Game).
 - Mueble arrastrado: SCP: Containment Breach (Regalis11 y colaboradores, CC BY-SA 3.0).
@@ -16,6 +17,6 @@ Bloque 13 usa recursos de otras personas con licencias libres que piden nombrarl
 ## Otros
 
 - Animaciones: Mixamo.
+- Texturas de foto: ambientCG (CC0).
 - Parte de los modelos y texturas: generados con Higgsfield.
-- Textura de ladrillo del sótano: ejemplos de three.js (MIT).
 - Motor 3D: [Three.js](https://threejs.org) (MIT).
