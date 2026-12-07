@@ -95,6 +95,9 @@ canvas#c{position:fixed;inset:0;width:100%;height:100%;display:block;image-rende
 .keys{font-size:20px;color:#9f9787;line-height:1.35;max-width:620px;margin-top:10px}
 .keys b{color:#efe7d6;font-weight:normal}
 .warn{font-size:18px;color:#7c7468;margin-top:16px;letter-spacing:1px}
+#menu{overflow-y:auto;justify-content:safe center;padding:14px 0}
+.parts{display:flex;flex-wrap:wrap;justify-content:center;gap:2px 8px}
+@media (max-height:760px){#menu .title{font-size:clamp(46px,10vh,100px)}#menu .keys{font-size:15px;margin-top:6px}#menu .warn{margin-top:8px}#menu .btn{font-size:26px}}
 #card{position:fixed;inset:0;display:none;align-items:center;justify-content:center;flex-direction:column;background:#000;pointer-events:none}
 #card.on{display:flex}
 #card p{font-size:clamp(22px,3.2vw,34px);color:#cfc6b2;margin:6px 0;opacity:0;transition:opacity 1s;text-align:center;padding:0 20px}
@@ -163,15 +166,15 @@ body.touch #lock .dial i{font-size:30px;height:40px;line-height:40px}
 <div id="menu" class="screen on">
   <div class="title">HUÉSPED</div>
   <div class="sub">LA SIERRA · OCTUBRE DE 2006</div>
-  <button class="btn" id="startBtn">EMPEZAR</button>
+  <div class="parts"><button class="btn" id="startBtn">PARTE 1 · VIERNES</button><button class="btn" id="p2Btn">PARTE 2 · SÁBADO</button></div>
   <div class="panel">
     <label for="sens">Sensibilidad del ratón</label><input id="sens" type="range" min="0.3" max="2.5" step="0.05" value="1">
     <label for="bright">Brillo</label><input id="bright" type="range" min="0.7" max="1.8" step="0.05" value="1">
   </div>
-  <div class="keys"><b>WASD</b> moverse · <b>RATÓN</b> mirar · <b>SHIFT</b> correr · <b>C</b> agacharse · <b>F</b> linterna · <b>E</b> usar · <b>M</b> móvil · <b>ESC</b> pausa<br>
+  <div class="keys"><b>WASD</b> moverse · <b>RATÓN</b> mirar · <b>SHIFT</b> correr · <b>C</b> agacharse · <b>F</b> luz (linterna o mechero) · <b>E</b> usar · <b>M</b> móvil · <b>ESC</b> pausa<br>
   Si el ratón no queda capturado, mantén pulsado el botón y arrastra, o gira con las flechas.</div>
-  <div class="warn">Usa auriculares. Parte 1 de 4.</div>
-  <div class="warn" style="font-size:14px;margin-top:6px">Pasos: Veloren (GPL-3.0). Puertas: CGEffex y bennstir, armario: Percy Duke (CC BY 3.0, vía Minetest Game). Mueble arrastrado: SCP: Containment Breach (Regalis11, CC BY-SA 3.0). Vecinos: Jim Wing, jonniemadeit, vinrax, murilo.kleine y Wardster; coche: DanielZhabotinsky (Sketchfab, CC BY 4.0). Animaciones: Mixamo. Texturas de foto: ambientCG (CC0). Textura de ladrillo del sótano: ejemplos de three.js (MIT).</div>
+  <div class="warn">Usa auriculares. Partes 1 y 2 de 4.</div>
+  <div class="warn" style="font-size:14px;margin-top:6px">Personajes: Jim Wing, jonniemadeit, vinrax, murilo.kleine y Wardster; coche: DanielZhabotinsky (Sketchfab, CC BY 4.0). Animaciones: Mixamo. Sonidos: Freesound.org (tommasomotteran y otros autores), lluvia, pasos en tierra y fuego de Veloren (GPL-3.0; Zesterer, Pfau, Ellinia), grillos y agua de DaforLynx (CC BY 4.0), puertas de CGEffex, bennstir y Percy Duke (CC BY 3.0). Texturas de foto: ambientCG (CC0). Motor: Three.js (MIT).</div>
 </div>
 
 <div id="pause" class="screen">
@@ -188,8 +191,9 @@ body.touch #lock .dial i{font-size:30px;height:40px;line-height:40px}
 </div>
 
 <div id="end" class="screen">
-  <div class="title" style="font-size:clamp(48px,9vw,96px)">VIERNES</div>
+  <div class="title" id="endTitle" style="font-size:clamp(48px,9vw,96px)">VIERNES</div>
   <div id="endTxt"></div>
+  <button class="btn" id="p2Next" style="display:none">CONTINUAR: PARTE 2</button>
   <button class="btn small" id="againBtn">JUGAR OTRA VEZ</button>
 </div>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
@@ -1265,6 +1269,8 @@ function playRec(name, pos, vol = 0.8, rate = 1) {
 const SFX = {
   step(pos, surf, vol, run = false, rate = 1) {
     if (!SND.ctx) return; const t = now();
+    if (surf === 'mud' && typeof mudStep === 'function') { mudStep(pos, vol, run); return; }
+    if (surf === 'gravel' && hasSnd('step_mud')) { playSnd('step_mud', pos, vol * (pos ? 1.05 : 0.8), { rate: (run ? 1.12 : 1.02) * (0.94 + Math.random() * 0.12), rev: 0.1 }); return; }   // arcén y campo: pisadas en tierra
     const recKey = surf === 'wood' ? 'wood' : 'stone';
     const rec = SND.rec && SND.rec[recKey];
     let buf, r = rate;
@@ -4885,12 +4891,12 @@ function buildHostal() {
   box(M.hDirt, -96, -92, -0.02, 0.004, -80, -36, { faces: '+y' });
   villageHouse(-104, -90, -94, -82, 1, '+z', { stone: true, rise: 2.2, door: 0 });
   box(M.hStone, -98.2, -95.8, 4.2, 6.6, -82.6, -82.2, { faces: '+z+x-x' }); box(M.hWinDark, -97.5, -96.5, 5.0, 6.0, -82.19, -82.18, { faces: '+z', fit: [0, 0, 1, 1] });   // espadaña con la campana
-  box(M.hStone, -124, -104, 0, 1.8, -84, -83.6); box(M.hStone, -124, -123.6, 0, 1.8, -100, -84);
+  box(M.hStone, -124, -116, 0, 1.8, -84, -83.6); box(M.hStone, -114, -104, 0, 1.8, -84, -83.6); box(M.hStone, -124, -123.6, 0, 1.8, -100, -84);
   for (let i = 0; i < 7; i++) { const x = -121 + i * 2.4; box(M.hStone, x, x + 0.1, 1.8, 2.9, -83.9, -83.7); box(M.hStone, x - 0.22, x + 0.32, 2.5, 2.6, -83.9, -83.7); }
   // ---- cierre del área a pie (vallas bajas y el monte)
   const fenceM = mat(0x6a6058, 0x18160f, { map: T.hBeam || T.white });
-  for (const [a, b, z] of [[PX0, PX1, PZ0]]) { for (let x = a; x <= b; x += 2.5) box(fenceM, x - 0.06, x + 0.06, 0, 1.0, z - 0.06, z + 0.06); box(fenceM, a, b, 0.8, 0.9, z - 0.04, z + 0.04); box(fenceM, a, b, 0.4, 0.5, z - 0.04, z + 0.04); }
-  collider(PX0, PX1, 0, 3, PZ0 - 0.3, PZ0); collider(PX0 - 0.3, PX0, 0, 3, PZ0, -R - 2.8); collider(PX1, PX1 + 0.3, 0, 3, PZ0, -R - 2.8);
+  for (const [a, b, z] of [[PX0, -96.6, PZ0], [-91.4, PX1, PZ0]]) { for (let x = a; x <= b; x += 2.5) box(fenceM, x - 0.06, x + 0.06, 0, 1.0, z - 0.06, z + 0.06); box(fenceM, a, b, 0.8, 0.9, z - 0.04, z + 0.04); box(fenceM, a, b, 0.4, 0.5, z - 0.04, z + 0.04); }
+  collider(PX0, -96.6, 0, 3, PZ0 - 0.3, PZ0); HW.gateCol = collider(-96.6, -91.4, 0, 3, PZ0 - 0.3, PZ0); collider(-91.4, PX1, 0, 3, PZ0 - 0.3, PZ0); collider(PX0 - 0.3, PX0, 0, 3, PZ0, -R - 2.8); collider(PX1, PX1 + 0.3, 0, 3, PZ0, -R - 2.8);
   for (let i = 0; i < 70; i++) { const x = rw(-200, -20), z = -rw(40, 110); if (x > -126 && x < -86 && z > -100) continue; tree(x, z, rw(5, 10), rw() < 0.3 ? 'oak' : 'pine'); }
   buildCasaFacade();
 }
@@ -5698,7 +5704,7 @@ function buildCasa() {
   // pasillo (x -112..-98, z -25.6..-23.6), habitaciones delante (z -23.6..-18) y detrás (z -30..-25.6)
   IW('x', -23.6, -112, -101, y1, [{ a: -109.75, b: -108.85, top: 2.1 }, { a: -104.2, b: -103.3, top: 2.1 }]);
   IW('x', -25.6, -112, -98, y1, [{ a: -109.75, b: -108.85, top: 2.1 }, { a: -104.2, b: -103.3, top: 2.1 }, { a: -100.0, b: -99.1, top: 2.1 }]);
-  IW('z', -106.6, -23.6, -18, y1, []); IW('z', -106.6, -30, -25.6, y1, []); IW('z', -101, -30, -25.6, y1, []);
+  IW('z', -106.6, -23.6, -18, y1, [{ a: -18.70, b: -18.64, sill: 0.86, top: 0.92 }]); IW('z', -106.6, -30, -25.6, y1, []); IW('z', -101, -30, -25.6, y1, []);
   const room = (k, label, x, z, locked, openDir, lockedText) => { CASA.doors[k] = makeDoor('x', z, x, y1, { locked, openDir, plate: label, plateSide: z > -24.6 ? -1 : 1, lockedText: lockedText || 'Cerrada con llave.' }); };
   room('h4', '4', -109.3, -23.6, true, 1, 'Habitación 4. Cerrada con llave.');
   room('h3', '3', -103.75, -23.6, true, 1, 'Habitación 3. Necesito la llave.');
@@ -5919,7 +5925,7 @@ function winMusic(dur = 25) {
    ese nombre (.mp3/.ogg/.wav), se usa la grabación; si no,
    el sonido sintetizado de arriba. Variantes: nombre_2, _3...
    =========================================================== */
-const SNDF = { started: false, bufs: {}, names: ['door_open', 'door_close', 'door_latch', 'door_locked', 'knock', 'key_lock', 'dog_far', 'jumpscare', 'sting', 'engine_idle', 'car_pass', 'hood_slam', 'metal_clink', 'floor_creak', 'drone', 'bite', 'chew', 'breath_close', 'whisper', 'sting_long', 'door_open_slow', 'murmur'] };
+const SNDF = { started: false, bufs: {}, names: ['door_open', 'door_close', 'door_latch', 'door_locked', 'knock', 'key_lock', 'dog_far', 'jumpscare', 'sting', 'engine_idle', 'car_pass', 'hood_slam', 'metal_clink', 'floor_creak', 'drone', 'bite', 'chew', 'breath_close', 'whisper', 'sting_long', 'door_open_slow', 'murmur', 'rain', 'thunder', 'step_mud', 'fire', 'cricket', 'owl', 'splash'] };
 function loadSoundFiles() {
   if (SNDF.started || !SND.ctx) return; SNDF.started = true;
   // 1) los que van empaquetados en snd_data.js (funcionan también abriendo el juego desde el disco)
@@ -6107,8 +6113,8 @@ function nightAmbience() {
   const n = nsrc('pink', true), bp = filt('bandpass', 380, 0.5); n.connect(bp); bp.connect(out.input); n.start();
   const lfo = SND.ctx.createOscillator(); lfo.frequency.value = 0.07; const lg = gainNode(160); lfo.connect(lg); lg.connect(bp.frequency); lfo.start();
   HSND.night = { out };
-  const owl = () => { if (HSND.night && HS.outside) { const t = now(), p = camera.position.clone().add(new V3(rnd(-30, 30), 6, rnd(-30, 30))), o2 = spatial(p, { vol: 0.7, rev: 0.6, ref: 6 }); for (const [d, f] of [[0, 420], [0.55, 390], [0.95, 400]]) { const o = SND.ctx.createOscillator(); o.type = 'sine'; o.frequency.setValueAtTime(f, t + d); o.frequency.linearRampToValueAtTime(f * 0.92, t + d + 0.28); const g = gainNode(0); envAD(g, t + d, 0.05, 0.3, 0.25); o.connect(g); g.connect(o2.input); o.start(t + d); o.stop(t + d + 0.4); } } setTimeout(owl, rnd(9000, 20000)); };
-  const crick = () => { if (HSND.night && HS.outside) { const t = now(), p = camera.position.clone().add(new V3(rnd(-8, 8), 0.2, rnd(-8, 8))), o2 = spatial(p, { vol: 0.28, rev: 0.2 }); for (let i = 0; i < 6; i++) { const o = SND.ctx.createOscillator(); o.frequency.value = 4300; const g = gainNode(0); envAD(g, t + i * 0.06, 0.004, 0.03, 0.12); o.connect(g); g.connect(o2.input); o.start(t + i * 0.06); o.stop(t + i * 0.06 + 0.05); } } setTimeout(crick, rnd(400, 1600)); };
+  const owl = () => { if (HSND.night && HS.outside && hasSnd('owl')) playSnd('owl', camera.position.clone().add(new V3(rnd(-30, 30), 7, rnd(-30, 30))), 0.5, { rev: 0.6, ref: 8 }); else if (HSND.night && HS.outside) { const t = now(), p = camera.position.clone().add(new V3(rnd(-30, 30), 6, rnd(-30, 30))), o2 = spatial(p, { vol: 0.7, rev: 0.6, ref: 6 }); for (const [d, f] of [[0, 420], [0.55, 390], [0.95, 400]]) { const o = SND.ctx.createOscillator(); o.type = 'sine'; o.frequency.setValueAtTime(f, t + d); o.frequency.linearRampToValueAtTime(f * 0.92, t + d + 0.28); const g = gainNode(0); envAD(g, t + d, 0.05, 0.3, 0.25); o.connect(g); g.connect(o2.input); o.start(t + d); o.stop(t + d + 0.4); } } setTimeout(owl, hasSnd('owl') ? rnd(16000, 32000) : rnd(9000, 20000)); };
+  const crick = () => { if (HSND.night && HS.outside && hasSnd('cricket')) playSnd('cricket', camera.position.clone().add(new V3(rnd(-9, 9), 0.2, rnd(-9, 9))), 0.38, { rev: 0.2, rate: 0.94 + Math.random() * 0.12 }); else if (HSND.night && HS.outside) { const t = now(), p = camera.position.clone().add(new V3(rnd(-8, 8), 0.2, rnd(-8, 8))), o2 = spatial(p, { vol: 0.28, rev: 0.2 }); for (let i = 0; i < 6; i++) { const o = SND.ctx.createOscillator(); o.frequency.value = 4300; const g = gainNode(0); envAD(g, t + i * 0.06, 0.004, 0.03, 0.12); o.connect(g); g.connect(o2.input); o.start(t + i * 0.06); o.stop(t + i * 0.06 + 0.05); } } setTimeout(crick, rnd(400, 1600)); };
   setTimeout(owl, 6000); setTimeout(crick, 1500);
 }
 function nightAmbienceSet(v) { if (HSND.night) HSND.night.out.gain.gain.setTargetAtTime(v * AMB_K, now(), 1.5); }
@@ -6286,7 +6292,8 @@ function rosarioProcAnim(dt, sp, chase) {
     const yc = clamp(yt, -0.9, 0.9) * R.look, pc = clamp(Math.atan2(d.y, Math.max(0.3, hd)), -0.5, 0.6) * R.look;
     rot(B.neck, up, yc * 0.4); rot(B.head, up, yc * 0.6); rot(B.head, new V3(-Math.cos(yaw + yc), 0, Math.sin(yaw + yc)), pc * 0.8);
   }
-  if (typeof rosPose === 'function') rosPose(dt);   // posturas de la escena final (coger el móvil)
+  if (typeof rosPose === 'function') rosPose(dt);
+  if (S.sitK && typeof p2Sit === 'function') p2Sit(rot, right, B);   // posturas de la escena final (coger el móvil)
   S.model.position.y = Math.abs(c) * 0.018 * w;
 }
 /* ---------------- comer en primera persona (como en Fears to Fathom): el plato delante, sin manos; con cada E se acerca y masticas ---------------- */
@@ -6691,8 +6698,8 @@ function gotKey() {
   S.yaw = Math.PI; if (NPC.ramiro) NPC.ramiro.watch = true;
   checkpoint();
 }
-function clockTick() { if (!SND.ctx || HSND.clock) return; HSND.clock = true; let k = 0; const tick = () => { if ((SCN.name === 'casa' || SCN.name === 'room' || SCN.name === 'night') && CASA.clockPos) { const t = now(), o2 = spatial(CASA.clockPos, { vol: 0.5, rev: 0.25, ref: 1.2 }), s = nsrc('white'), bp = filt('bandpass', k++ % 2 ? 2600 : 3200, 6), g = gainNode(0); envAD(g, t, 0.001, 0.015, 0.6); s.connect(bp); bp.connect(g); g.connect(o2.input); s.start(t, Math.random(), 0.03); } setTimeout(tick, 1000); }; tick(); }
-function fireCrackle() { if (!SND.ctx || HSND.fire) return; HSND.fire = true; const tick = () => { if (SCN.name === 'casa' || SCN.name === 'room') { const p = new V3(-111.4, 0.6, -21.3), t = now(), o2 = spatial(p, { vol: 0.6, rev: 0.2, ref: 1.5 }); const n = (Math.random() * 3) | 0; for (let i = 0; i < n + 1; i++) { const tt = t + Math.random() * 0.3, s = nsrc('white'), bp = filt('bandpass', rnd(1500, 4000), 2), g = gainNode(0); envAD(g, tt, 0.001, 0.02, 0.5); s.connect(bp); bp.connect(g); g.connect(o2.input); s.start(tt, Math.random(), 0.05); } } setTimeout(tick, rnd(150, 700)); }; tick(); }
+function clockTick() { if (!SND.ctx || HSND.clock) return; HSND.clock = true; let k = 0; const tick = () => { if ((SCN.name === 'casa' || SCN.name === 'room' || SCN.name === 'night' || /^sat_(am|eve|night)$/.test(SCN.name)) && CASA.clockPos) { const t = now(), o2 = spatial(CASA.clockPos, { vol: 0.5, rev: 0.25, ref: 1.2 }), s = nsrc('white'), bp = filt('bandpass', k++ % 2 ? 2600 : 3200, 6), g = gainNode(0); envAD(g, t, 0.001, 0.015, 0.6); s.connect(bp); bp.connect(g); g.connect(o2.input); s.start(t, Math.random(), 0.03); } setTimeout(tick, 1000); }; tick(); }
+function fireCrackle() { if (typeof fireLoop === 'function') fireLoop(); if (!SND.ctx || HSND.fire) return; HSND.fire = true; const tick = () => { if ((SCN.name === 'casa' || SCN.name === 'room' || SCN.name === 'sat_am') && !HSND.fireRec) { const p = new V3(-111.4, 0.6, -21.3), t = now(), o2 = spatial(p, { vol: 0.6, rev: 0.2, ref: 1.5 }); const n = (Math.random() * 3) | 0; for (let i = 0; i < n + 1; i++) { const tt = t + Math.random() * 0.3, s = nsrc('white'), bp = filt('bandpass', rnd(1500, 4000), 2), g = gainNode(0); envAD(g, tt, 0.001, 0.02, 0.5); s.connect(bp); bp.connect(g); g.connect(o2.input); s.start(tt, Math.random(), 0.05); } } setTimeout(tick, rnd(150, 700)); }; tick(); }
 
 /* ---------------- 4. la habitación ---------------- */
 function updateCasa(dt) {
@@ -6855,7 +6862,7 @@ function finalSleep(scared) {
   MODE = 'cine'; UI.fade.style.transition = 'opacity 2s'; UI.fade.style.opacity = 1;
   setTimeout(() => {
     UI.endTxt.innerHTML = (scared ? `<p>Por la mañana, la puerta sigue cerrada con llave. Desde fuera.</p><p>El móvil ya no está. Nadie sabe que Nico está aquí.</p>` : `<p>Nico no vuelve a dormirse. Escucha cada crujido de la casa hasta que la ventana se pone gris.</p><p>En el móvil, el último mensaje sigue sin enviar.</p>`) + `<p style="color:#8a8378;font-size:20px">Parte 1 de 4 · Tiempo: ${Math.floor(ST.playT / 60)} min</p><p style="color:#a3121b">Continuará: SÁBADO</p>`;
-    UI.end.classList.add('on'); MODE = 'end'; UI.hud.classList.remove('on');
+    UI.end.classList.add('on'); MODE = 'end'; UI.hud.classList.remove('on'); if (typeof p1Done === 'function') p1Done(scared);
     if (isLocked()) { ST.ignoreUnlock = true; document.exitPointerLock(); }
   }, 2200);
 }
@@ -6929,11 +6936,11 @@ async function init() {
   try { await loadPhotos(); } catch (e) { console.warn('fotos', e); }   // texturas de foto (ambientCG)
   if (PHOTO.wood) T.woodPlain = PHOTO.wood;
   buildMaterials(); applyTileOverrides(); buildWorldMaterials();
-  buildOutside(); buildCasa();
+  buildOutside(); buildCasa(); if (typeof buildPart2World === 'function') buildPart2World();
   const tris = flushBatches(scene);
   buildPortera(); initNPCs();
   if (typeof CAR_GLB !== 'undefined') await new Promise(res => new THREE.GLTFLoader().parse(b64ToBuf(CAR_GLB), '', (gl) => { buildNicoCar(gl); rigHood(); res(); }, (e) => { console.warn('coche', e); res(); }));
-  setupGasInteract(); setupWalkInteract(); setupCasaInteract(); tensionSetup();
+  setupGasInteract(); setupWalkInteract(); setupCasaInteract(); tensionSetup(); if (typeof setupPart2 === 'function') setupPart2();
   setGfx('ps2'); ftfKeep(S.g); charLight(S.g, 0.45, 0.85); applyFtfStyle();
   S.g.visible = false; S.state = 'dormant';
   window.__hu = { P, S, ST, HS, CAR, CASA, HW, NPC, SCN, goScene, setMode: (m) => { MODE = m; }, tris, startGas, startDrive, exitCar, knockCasa, enterCasa, gotKey, dinnerKnock, firstSMS, sleepNight, lookWindow, startTow, TOW };
@@ -6955,7 +6962,7 @@ function loop(nowT) {
   if (MODE !== 'menu' && MODE !== 'intro' && MODE !== 'dlg') npcStory(dt); else if (MODE === 'dlg') { }
   if (S.state === 'scene' && S.g.visible) animPortera(dt);
   updateProcession(dt); tensionTick(dt);
-  updateCarFx(dt); updateHood(dt); updateOutside(dt); updateTraffic(dt); updateEat(dt); updateDrowsy(dt);
+  updateCarFx(dt); updateHood(dt); updateOutside(dt); updateTraffic(dt); updateEat(dt); updateDrowsy(dt); if (typeof p2Tick === 'function') p2Tick(dt);
   { const hz = (SCN.name === 'walk' && CAR.hazard) || (SCN.name === 'drive' && HS.stopped), on = !!hz && Math.floor(t * 1.6) % 2 === 0;   // los warnings: parpadean los 4 intermitentes
     if (CAR.hazard) { CAR.hazard.pos.set(CAR.g.position.x, 0.8, CAR.g.position.z); CAR.hazard.on = on && SCN.name === 'walk'; }
     if (CAR.blink) CAR.blink.material.color.setHex(on ? 0xffa21e : 0x3a1c05); }
@@ -7031,7 +7038,7 @@ function tensionTick(dt) {
   if (TEN.strip) { const d = CASA.doors && CASA.doors.h3; TEN.strip.visible = (SCN.name === 'room' || SCN.name === 'night') && CASA.lights.corr && CASA.lights.corr.on && d && !d.open; }
   if (TEN.fin) finTick(dt);
   // la casa cruje sola de vez en cuando (madera vieja), más de noche
-  if ((SCN.name === 'night' || SCN.name === 'room') && hasSnd('floor_creak') && MODE !== 'end') { TEN.creakT = (TEN.creakT === undefined ? 25 : TEN.creakT) - dt; if (TEN.creakT <= 0) { TEN.creakT = (SCN.name === 'night' ? 18 : 35) + Math.random() * 25; const sp = [new V3(-108, 3.2, -24.6), new V3(-100, 3.2, -24.6), new V3(-110, 6, -21), new V3(-104, 0.2, -21)][Math.floor(Math.random() * 4)]; playSnd('floor_creak', sp, 0.35 + Math.random() * 0.25, { rev: 0.5 }); } }
+  if ((SCN.name === 'night' || SCN.name === 'room' || SCN.name === 'sat_night') && hasSnd('floor_creak') && MODE !== 'end') { TEN.creakT = (TEN.creakT === undefined ? 25 : TEN.creakT) - dt; if (TEN.creakT <= 0) { TEN.creakT = (SCN.name === 'night' ? 18 : 35) + Math.random() * 25; const sp = [new V3(-108, 3.2, -24.6), new V3(-100, 3.2, -24.6), new V3(-110, 6, -21), new V3(-104, 0.2, -21)][Math.floor(Math.random() * 4)]; playSnd('floor_creak', sp, 0.35 + Math.random() * 0.25, { rev: 0.5 }); } }
 }
 
 /* ---------- pasos que se paran delante de tu puerta. Nadie llama. Nadie dice nada. ---------- */
@@ -7171,6 +7178,1048 @@ function finTick(dt) {
   if (S.g.visible && F.t > 13) { F.hb = (F.hb || 0) - dt; if (F.hb <= 0) { F.hb = Math.max(0.55, 1.3 - (F.t - 13) * 0.03); SFX.heartbeat(0.35 + Math.min(0.35, (F.t - 13) * 0.015)); } }
 }
 /* =====================================================================
+   HUÉSPED — PARTE 2: SÁBADO
+   Mañana de lluvia en el hostal. Rosario te enseña tus mensajes (los ha
+   escrito ella), Marisa te deja una servilleta, el ojo en la cerradura de la 4.
+   Por la noche: la tila, los golpes en la pared, el agujero, la procesión de
+   faroles, el cementerio y tu nombre en una cruz. Al volver, Rosario te espera
+   sentada en tu cama.
+   ===================================================================== */
+const P2 = { on: false, stage: '', lights: {}, glows: null, rain: null, lan: [], chase: null, flags: {}, prev: {}, guide: null };
+function p2Load() { try { return JSON.parse(localStorage.getItem('huesped_p1') || '{}') || {}; } catch (e) { return {}; } }
+// al acabar la parte 1: se guarda lo que importa y se ofrece seguir
+function p1Done(scared) {
+  try { localStorage.setItem('huesped_p1', JSON.stringify({ flags: HS.flags, sawPoso: !!HS.sawPoso, sawPoster: !!HS.sawPoster, drugged: !!HS.drugged, scared: !!scared })); } catch (e) { }
+  const b = $('p2Next'); if (b && !P2.on) b.style.display = '';
+}
+$('p2Next').addEventListener('click', () => { try { location.hash = 'parte2'; } catch (e) { } location.reload(); });
+$('p2Btn').addEventListener('click', () => { if (window.TOUCH && TOUCH.on) { try { const de = document.documentElement; (de.requestFullscreen || de.webkitRequestFullscreen || (() => { })).call(de); } catch (e) { } } startPart2(); });
+// si vienes de acabar la parte 1, el botón de la parte 2 va primero
+if (/parte2/.test(location.hash)) { const a = $('startBtn'), b = $('p2Btn'); if (a && b) { a.classList.add('small'); b.parentNode.insertBefore(b, a); } }
+
+/* ---------------- utilidades ---------------- */
+function p2Wait(ms) { return new Promise(r => setTimeout(r, ms)); }
+function p2Seq(list) { let t = 0; for (const [dt, f] of list) { t += dt; setTimeout(f, t); } }
+function p2Yaw(from, to) { return Math.atan2(-(to.x - from.x), -(to.z - from.z)); }   // yaw de la cámara para mirar hacia 'to'
+function p2Gy(x, z, y) { const g = groundAt(x, z, y + 0.4); return g.y > -50 ? g.y : y; }
+// Rosario andando por puntos
+function p2RosWalk(pts, speed = 1.0, done) { P2.rw = { pts: pts.map(p => p.clone()), speed, done, step: 0 }; S.state = 'scene'; }
+function p2RosTick(dt) {
+  const w = P2.rw; if (!w) return;
+  const q = w.pts[0]; if (!q) { P2.rw = null; S.moving = 0; if (w.done) w.done(); return; }
+  const dx = q.x - S.pos.x, dz = q.z - S.pos.z, d = Math.hypot(dx, dz), st = w.speed * dt;
+  if (d > 0.04) S.yaw = angLerp(S.yaw, Math.atan2(dx, dz), Math.min(1, dt * 6));
+  if (d <= st) { S.pos.set(q.x, q.y, q.z); w.pts.shift(); } else { S.pos.x += dx / d * st; S.pos.z += dz / d * st; S.pos.y += (q.y - S.pos.y) * Math.min(1, st / Math.max(d, 1e-3)); }
+  S.g.position.copy(S.pos); S.moving = w.speed;
+  w.step += st; if (w.step > 0.62) { w.step = 0; const out = S.pos.y < -0.02 || S.pos.z > -17.6 || S.pos.z < -30.2; SFX.step(S.pos.clone().add(new V3(0, 0.1, 0)), out ? 'mud' : S.pos.y > 2 ? 'wood' : 'stone', 0.6, false, 0.9); }
+}
+function p2Npc(key, p, yaw) { const n = npcAt(key, p, yaw); if (n) { n.watch = false; n.faceT = null; n.path = null; n.anim = null; } return n; }
+function p2Hide(key) { const n = NPC[key]; if (n) { n.g.visible = false; n.path = null; n.watch = false; n.faceT = null; } for (const l of P2.lan) if (l.who === n) l.who = null; }
+function p2RosHide() { S.g.visible = false; S.state = 'dormant'; if (S.sitK) p2SitDress(false); S.sitK = 0; P2.rw = null; for (const l of P2.lan) if (l.who === 'ros') l.who = null; }
+
+/* ---------------- tiempo: mañana de lluvia, tarde, madrugada, fuera ---------------- */
+function p2SkyGrey() {
+  if (P2.skyGrey) return P2.skyGrey;
+  const W = 1024, Hh = 512, c = document.createElement('canvas'); c.width = W; c.height = Hh; const g = c.getContext('2d'), r = mulberry32(14);
+  const gr = g.createLinearGradient(0, Hh / 2, 0, 0); gr.addColorStop(0, '#6c7279'); gr.addColorStop(0.25, '#646a71'); gr.addColorStop(1, '#4c5157');
+  g.fillStyle = gr; g.fillRect(0, 0, W, Hh / 2); g.fillStyle = '#6c7279'; g.fillRect(0, Hh / 2, W, Hh / 2);
+  for (let i = 0; i < 160; i++) { const x = r() * W, y = r() * Hh * 0.42; g.fillStyle = `rgba(${48 + r() * 30},${52 + r() * 30},${58 + r() * 30},${0.14 + r() * 0.22})`; g.beginPath(); g.ellipse(x, y, 60 + r() * 170, 10 + r() * 28, 0, 0, 7); g.fill(); g.beginPath(); g.ellipse(x - W, y, 60 + r() * 170, 10 + r() * 28, 0, 0, 7); g.fill(); }
+  const t = new THREE.CanvasTexture(c); t.wrapS = THREE.RepeatWrapping; t.magFilter = THREE.LinearFilter; t.minFilter = THREE.LinearFilter; t.generateMipmaps = false; t.userData = { ftf: true };
+  return (P2.skyGrey = t);
+}
+function p2Glows(on) {
+  if (!P2.glows) { P2.glows = []; scene.traverse(o => { if (o.isSprite && o.material && o.material.map === GLOW_T && !o.userData.p2) P2.glows.push(o); }); }
+  for (const s of P2.glows) s.visible = on;
+}
+function p2Env(kind) {
+  P2.env = kind;
+  const L = CASA.lights, day = kind === 'am';
+  for (const k in L) L[k].on = !(k === 'moon' || k === 'parkGlow');
+  if (CASA.fireL) { CASA.fireL.on = true; CASA.fireL.i = day ? 1.0 : 0.45; }
+  for (const k in P2.lights) P2.lights[k].on = false;
+  for (const Lt of LIGHTS) if (Lt.group === 'out') Lt.on = !day;
+  if (HW.sky && !P2.skyNight) P2.skyNight = HW.sky.material.map;
+  if (HW.sky) { HW.sky.material.map = day ? p2SkyGrey() : P2.skyNight; HW.sky.material.needsUpdate = true; }
+  if (HW.ridge) HW.ridge.visible = !day;
+  p2Glows(!day);
+  if (kind === 'am') {   // mañana gris de lluvia: dentro las lámparas encendidas; fuera, gris, y a lo lejos se pierde todo
+    U.ambient.value.setRGB(0.13, 0.13, 0.14); setFog(10, 95, 0x6c7279);
+    for (const k of ['winSal1', 'winSal2', 'winRec', 'win3', 'win4', 'winStair']) if (P2.lights[k]) P2.lights[k].on = true;
+    p2Rain(1);
+  } else if (kind === 'eve') {   // ya de noche: dentro encendido, fuera oscuro y llovizna
+    U.ambient.value.setRGB(0.038, 0.037, 0.046); setFog(2.0, 17, 0x060504); p2Rain(0.4);
+  } else if (kind === 'night') {   // las tres de la mañana: todo apagado, la luna por las ventanas
+    for (const k in L) L[k].on = false; L.moon.on = true; L.parkGlow.on = true; if (CASA.fireL) { CASA.fireL.on = true; CASA.fireL.i = 0.25; }
+    if (P2.lights.moon4) P2.lights.moon4.on = true; if (P2.lights.park4) P2.lights.park4.on = true;
+    U.ambient.value.setRGB(0.045, 0.045, 0.058); setFog(2.0, 17, 0x060504); p2Rain(0);
+  } else if (kind === 'out') {   // fuera, de madrugada: niebla baja, la luna, la ermita encendida a lo lejos
+    for (const k in L) L[k].on = false; if (CASA.fireL) CASA.fireL.on = false;
+    U.ambient.value.setRGB(0.07, 0.074, 0.09); setFog(6, 78, 0x0b0f16); p2Rain(0);
+    if (P2.lights.moonOut) P2.lights.moonOut.on = true;
+  }
+}
+
+/* ---------------- la lluvia: rayas que caen delante de la fachada (se ven por las ventanas) y su sonido grabado ---------------- */
+function p2Rain(k) {
+  if (!P2.rain) {
+    const N = 1600, pos = new Float32Array(N * 6), seed = new Float32Array(N * 3), r = mulberry32(31);
+    for (let i = 0; i < N; i++) { seed[i * 3] = -134 + r() * 54; seed[i * 3 + 1] = r() * 10; seed[i * 3 + 2] = -17.4 + r() * 17; }
+    const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+    const m = new THREE.LineSegments(geo, new THREE.LineBasicMaterial({ color: 0xc4ccd4, transparent: true, opacity: 0.3, depthWrite: false }));
+    m.frustumCulled = false; m.visible = false; scene.add(m); P2.rain = { m, pos, seed, N, k: 0 };
+  }
+  const R = P2.rain; R.k = k; R.m.visible = k > 0; p2RainSnd();
+}
+function p2RainSnd() {
+  const R = P2.rain; if (!R || !SND.ctx) return;
+  if (!R.snd) {
+    const out = flat(0, 0.12), lp = filt('lowpass', 1500, 0.5); lp.connect(out.input); R.snd = { out, lp, src: null };
+  }
+  if (!R.snd.src) {
+    if (hasSnd('rain')) { const s = SND.ctx.createBufferSource(), b = SNDF.bufs.rain[0]; s.buffer = b; s.loop = true; s.loopStart = 0.08; s.loopEnd = b.duration - 0.08; s.connect(R.snd.lp); s.start(now(), 0.08); R.snd.src = s; }   // sin los bordes del mp3: así no se nota el corte al repetirse
+    else if (!R.retry && R.k > 0) { R.retry = setTimeout(() => { R.retry = null; p2RainSnd(); }, 600); }
+  }
+  // dentro se oye amortiguada; desde la ventana o fuera, entera
+  const near = P.pos.z > -19.2;
+  R.snd.lp.frequency.setTargetAtTime(near ? 4200 : 1300, now(), 0.6);
+  R.snd.out.gain.gain.setTargetAtTime((near ? 0.75 : 0.5) * R.k, now(), 1.2);
+}
+function p2RainTick(dt) {
+  const R = P2.rain; if (!R || R.k <= 0) return;
+  const t = performance.now() / 1000, p = R.pos, s = R.seed;
+  for (let i = 0; i < R.N; i++) { const y = 10 - ((s[i * 3 + 1] * 1.7 + t * 9.5) % 10); const x = s[i * 3], z = s[i * 3 + 2]; p[i * 6] = x; p[i * 6 + 1] = y; p[i * 6 + 2] = z; p[i * 6 + 3] = x + 0.02; p[i * 6 + 4] = y + 0.5; p[i * 6 + 5] = z; }
+  R.m.geometry.attributes.position.needsUpdate = true;
+  R.sT = (R.sT || 0) - dt; if (R.sT <= 0) { R.sT = 0.5; p2RainSnd(); }
+  // algún trueno lejos (la grabación entera es un retumbar largo: se coge un trozo)
+  R.tT = (R.tT === undefined ? 14 : R.tT) - dt;
+  if (R.tT <= 0 && R.k > 0.6) { R.tT = 35 + Math.random() * 30; if (hasSnd('thunder')) playSnd('thunder', null, 0.55 * R.k, { offset: Math.random() * 20, dur: 9, fadeIn: 1.5, fadeOut: 3, rev: 0.4 }); }
+}
+
+/* ---------------- piezas de la parte 2 (se construyen al cargar; las que se mueven, escondidas hasta que hacen falta) ---------------- */
+function p2Mat(c, e = 0x16130f, o = {}) { return ps1Mat(o.map || T.white, Object.assign({ color: c, emissive: e }, o)); }
+function p2Group(list) { const g = new THREE.Group(); for (const m of list) g.add(m); g.visible = false; scene.add(g); g.traverse(o => { o.frustumCulled = false; }); return g; }
+function p2Text(w, h, lines, o = {}) {
+  const t = makeTex(w, h, (g) => {
+    g.fillStyle = o.bg || '#6a5038'; g.fillRect(0, 0, w, h);
+    const r = mulberry32(w * 7 + h + lines[0].length); for (let i = 0; i < w * h / 16; i++) { g.fillStyle = `rgba(0,0,0,${r() * 0.14})`; g.fillRect(r() * w, r() * h, 2, 1); }
+    g.fillStyle = o.fg || '#f0e8d8'; g.textAlign = 'center'; g.textBaseline = 'middle';
+    lines.forEach((l, i) => { g.font = (i === 0 ? o.f0 : o.f1) || `bold ${Math.round(h / (lines.length + 1.2))}px serif`; g.fillText(l, w / 2, h * (i + 0.85) / (lines.length + 0.7)); });
+  }, false);
+  t.userData.ftfLim = 256; return t;
+}
+function buildPart2World() {
+  // --- luz gris de día por las ventanas (solo el sábado por la mañana)
+  const day = 0xaebac6;
+  P2.lights.winSal1 = addLight(-110.0, 1.7, -18.7, day, 5.2, { i: 0.7, band: [-0.1, 2.9], group: 'p2', on: false });
+  P2.lights.winSal2 = addLight(-107.4, 1.7, -18.7, day, 5.2, { i: 0.7, band: [-0.1, 2.9], group: 'p2', on: false });
+  P2.lights.winRec = addLight(-103.4, 1.7, -18.7, day, 5.0, { i: 0.55, band: [-0.1, 2.9], group: 'p2', on: false });
+  P2.lights.win3 = addLight(-103.8, 4.7, -18.7, day, 5.4, { i: 0.8, band: [2.9, 5.9], group: 'p2', on: false });
+  P2.lights.win4 = addLight(-109.7, 4.7, -18.7, day, 5.4, { i: 0.8, band: [2.9, 5.9], group: 'p2', on: false });
+  P2.lights.winStair = addLight(-99.9, 4.4, -18.9, day, 5, { i: 0.55, band: [-0.1, 5.9], group: 'p2', on: false });
+  P2.lights.moon4 = addLight(-109.7, 4.6, -19.4, 0x7088b8, 6.0, { i: 0.8, band: [2.9, 5.9], group: 'p2', on: false });
+  P2.lights.park4 = addLight(-109.7, 5.3, -18.5, 0xff9a50, 6.0, { i: 0.55, band: [2.9, 5.9], group: 'p2', on: false });
+  P2.lights.moonOut = addLight(-104, 26, -60, 0x7484ac, 95, { i: 0.42, group: 'p2', on: false }); P2.lights.moonOut.pri = 0.02;
+  P2.lights.lighter = addLight(0, -50, 0, 0xffa050, 5.2, { i: 1.25, group: 'p2', on: false }); P2.lights.lighter.pri = 0.001;
+  // --- el desayuno: café y media tostada en la mesa del centro del comedor (mesa en -109.2, -25.6)
+  { const cup = new THREE.Mesh(new THREE.CylinderGeometry(0.042, 0.034, 0.08, 12), p2Mat(0xe8e2d4, 0x2a2824)); cup.position.set(-109.55, 0.825, -25.45);
+    const cof = new THREE.Mesh(new THREE.CylinderGeometry(0.037, 0.037, 0.004, 12), p2Mat(0x2a160a, 0x0a0604)); cof.position.set(-109.55, 0.862, -25.45);
+    const sau = new THREE.Mesh(new THREE.CylinderGeometry(0.075, 0.06, 0.012, 14), p2Mat(0xe8e2d4, 0x2a2824)); sau.position.set(-109.55, 0.79, -25.45);
+    const pl = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.09, 0.014, 16), p2Mat(0xe8e2d4, 0x2a2824)); pl.position.set(-109.55, 0.792, -25.75);
+    const toast = boxMesh(p2Mat(0xc8904a, 0x2a1a0a), -109.6, -109.5, 0.8, 0.815, -25.81, -25.69);
+    P2.breakfast = p2Group([cup, cof, sau, pl, toast]);
+    P2.napkin = p2Group([boxMesh(p2Mat(0xf0ece2, 0x3a3830), -109.42, -109.3, 0.787, 0.797, -25.33, -25.25)]); }
+  // --- la habitación 4: la silla pegada a la pared (debajo del agujero), correas en la cama, el zapato y un cenicero lleno
+  { const wood = p2Mat(0x5a3c26, 0x16130f, { map: T.woodPlain, tile: 0.5 }), leather = p2Mat(0x8a5a32, 0x24160c), metal = p2Mat(0xc8c8c8, 0x404040, { map: T.metal });
+    const ch = []; const B = (m, ...a) => ch.push(boxMesh(m, ...a));
+    const cx = -106.97, cz = -18.67, y = 3;
+    B(wood, cx - 0.21, cx + 0.21, y + 0.43, y + 0.47, cz - 0.21, cz + 0.21);
+    for (const [dx, dz] of [[-0.18, -0.18], [0.18, -0.18], [-0.18, 0.18], [0.18, 0.18]]) B(wood, cx + dx - 0.02, cx + dx + 0.02, y, y + 0.43, cz + dz - 0.02, cz + dz + 0.02);
+    B(wood, cx - 0.21, cx - 0.17, y + 0.47, y + 0.95, cz - 0.21, cz + 0.21);   // respaldo: de espaldas a la habitación, mirando a la pared
+    B(wood, cx - 0.21, cx - 0.17, y + 0.62, y + 0.68, cz - 0.21, cz + 0.21);
+    const ax = -107.32, az = -18.42;   // cenicero en el suelo, junto a la pata
+    B(p2Mat(0x6a6a6a, 0x1a1a1a), ax - 0.07, ax + 0.07, y, y + 0.03, az - 0.07, az + 0.07);
+    const butt = p2Mat(0xe8e0d0, 0x2a2824); for (let i = 0; i < 9; i++) { const bx = ax - 0.05 + (i % 3) * 0.035, bz = az - 0.04 + Math.floor(i / 3) * 0.035; B(butt, bx, bx + 0.012, y + 0.03, y + 0.042, bz, bz + 0.03); }
+    for (let i = 0; i < 4; i++) { const bx = ax + 0.12 + i * 0.07, bz = az - 0.1 + i * 0.05; B(butt, bx, bx + 0.03, y, y + 0.012, bz, bz + 0.012); }
+    // correas de cuero en la cama de la 4 (cama: x -111.8..-110.2, z -21.6..-18.4)
+    for (const z of [-18.9, -21.3]) for (const x of [-111.84, -110.16]) { B(leather, x - 0.03, x + 0.03, y + 0.18, y + 0.56, z - 0.025, z + 0.025); B(metal, x - 0.036, x + 0.036, y + 0.4, y + 0.44, z - 0.032, z + 0.032); }
+    B(leather, -111.82, -110.18, y + 0.522, y + 0.534, -18.93, -18.87); B(leather, -111.82, -110.18, y + 0.522, y + 0.534, -21.33, -21.27);
+    // el zapato granate de Marisa, tirado junto a la cama
+    B(p2Mat(0x6a2026, 0x160608), -110.06, -109.82, y, y + 0.05, -20.62, -20.52); B(p2Mat(0x6a2026, 0x160608), -109.84, -109.81, y, y + 0.1, -20.61, -20.53);
+    P2.room4 = p2Group(ch); P2.chairCol = collider(cx - 0.22, cx + 0.22, y, y + 0.95, cz - 0.22, cz + 0.22); P2.chairCol.on = false; }
+  // --- la bandeja de la noche: sopa y una tila
+  { const pl = new THREE.Mesh(new THREE.CylinderGeometry(0.13, 0.1, 0.03, 16), p2Mat(0xe8e2d4, 0x2a2824)); pl.position.set(-104.48, 3.592, -18.66);
+    const soup = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.11, 0.004, 16), p2Mat(0xb08a40, 0x2a2010)); soup.position.set(-104.48, 3.606, -18.66);
+    const cup = new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.032, 0.07, 12), p2Mat(0xe8e2d4, 0x2a2824)); cup.position.set(-104.29, 3.612, -18.88);
+    const tila = new THREE.Mesh(new THREE.CylinderGeometry(0.035, 0.035, 0.004, 12), p2Mat(0xc8a040, 0x3a2a08)); tila.position.set(-104.29, 3.642, -18.88);
+    P2.tray = p2Group([pl, soup, cup, tila]); P2.tila = tila; }
+  // --- la cancela de la valla de atrás (donde empieza el camino de la ermita): abierta solo esa noche
+  { const gm = p2Mat(0x6a6058, 0x18160f, { map: T.hBeam || T.white });
+    for (const x of [-96.6, -91.4]) box(gm, x - 0.09, x + 0.09, 0, 1.25, -36.09, -35.91);
+    const leaf = (x0, x1) => { const g = new THREE.Group(); const L = x1 - x0, s = Math.sign(L);
+      g.add(boxMesh(gm, Math.min(0, L), Math.max(0, L), 0.15, 0.25, -0.03, 0.03)); g.add(boxMesh(gm, Math.min(0, L), Math.max(0, L), 0.85, 0.95, -0.03, 0.03));
+      for (let i = 0; i <= 4; i++) { const xx = i / 4 * L; g.add(boxMesh(gm, Math.min(xx, xx - s * 0.06), Math.max(xx, xx - s * 0.06), 0.1, 1.0, -0.03, 0.03)); }
+      g.position.set(x0, 0, -36); scene.add(g); g.traverse(o => { o.frustumCulled = false; }); return g; };
+    P2.gateL = leaf(-96.5, -94.05); P2.gateR = leaf(-91.5, -93.95); }
+  // --- el campo de detrás está embarrado (suena a barro al pisar) y el cementerio es de tierra
+  floorRect(-130, -84, -103, -36.05, -0.095, 'mud');
+  const dirtM = p2Mat(0x4a3c2c, 0x0e0b08, { map: T.hDirt || T.white, tile: 1.6 });
+  box(dirtM, -123.6, -104, -0.078, -0.07, -100, -84, { faces: '+y' });
+  box(dirtM, -105, -100, -0.078, -0.07, -83.95, -80.5, { faces: '+y' });   // la explanada delante de la puerta de la ermita
+  // --- la tapia del cementerio: con su entrada (hueco en x -116..-114), y las paredes y choques que no tenía
+  const st = M.hStone;
+  collider(-124, -116, 0, 2, -84.05, -83.55); collider(-114, -104, 0, 2, -84.05, -83.55);
+  box(st, -124, -104, 0, 1.8, -100.4, -100, { faces: '+z-z+y' }); collider(-124, -104, 0, 2, -100.45, -99.95);
+  collider(-124.05, -123.55, 0, 2, -100, -84);
+  box(st, -104.4, -104, 0, 1.8, -100, -94); collider(-104.45, -103.95, 0, 2, -100, -94);
+  for (const x of [-116.25, -113.75]) { box(st, x - 0.2, x + 0.2, 0, 2.05, -84.2, -83.4); box(st, x - 0.24, x + 0.24, 2.05, 2.15, -84.24, -83.36); }   // pilares de la entrada
+  collider(-103.25, -101.95, 0, 2.4, -82.12, -81.9);   // la puerta de la ermita: no se entra
+  { const iron = p2Mat(0x2a2624, 0x0a0908), gg = new THREE.Group();   // la verja, abierta hacia fuera
+    for (let i = 0; i < 8; i++) gg.add(boxMesh(iron, i * 0.12, i * 0.12 + 0.025, 0.05, 1.7, -0.012, 0.012));
+    gg.add(boxMesh(iron, 0, 0.9, 0.2, 0.24, -0.015, 0.015)); gg.add(boxMesh(iron, 0, 0.9, 1.45, 1.49, -0.015, 0.015));
+    gg.position.set(-116.0, 0, -83.6); gg.rotation.y = -2.2; scene.add(gg); gg.traverse(o => { o.frustumCulled = false; }); }
+  // --- las tumbas: lápidas viejas y cruces de hierro al fondo; las nuevas, juntas, de madera
+  const r = mulberry32(1031), old = p2Mat(0x8a8680, 0x1a1918, { map: T.hStone || T.white, tile: 0.6 }), mound = p2Mat(0x3a2e22, 0x0c0906, { map: T.hDirt || T.white, tile: 0.7 }), woodC = p2Mat(0x6a5038, 0x1a120a, { map: T.hBeam || T.white, tile: 0.4 }), ironC = p2Mat(0x2a2624, 0x0a0908);
+  P2.graves = [];
+  const oldNames = ['FAMILIA GÁLVEZ', 'ANTONIO RUIZ · 1961', 'CARMEN LARA · 1974', 'JULIA SANZ · 1983', 'EUGENIO PEÑA · 1990', 'FAMILIA CORTÉS', 'MANUEL OSUNA · 1987', 'R.I.P.'];
+  let oi = 0;
+  for (let row = 0; row < 4; row++) for (let col = 0; col < 6; col++) {
+    if (row >= 2 && col >= 4) continue;   // esa esquina es para las nuevas
+    const x = -122.2 + col * 2.6 + (r() - 0.5) * 0.4, z = -97.6 + row * 2.6 + (r() - 0.5) * 0.3;
+    const tilt = (r() - 0.5) * 0.18, h = 0.7 + r() * 0.45;
+    box(mound, x - 0.42, x + 0.42, -0.08, 0.06 + r() * 0.08, z - 0.95, z + 0.95);
+    if (r() < 0.62) {   // lápida de piedra (con nombre, las primeras)
+      const m = new THREE.Matrix4().makeTranslation(x, h / 2 - 0.08, z - 1.0).multiply(new THREE.Matrix4().makeRotationX(tilt)); geoInto(old, new THREE.BoxGeometry(0.7, h, 0.12), m);
+      if (oi < oldNames.length) { const nm = oldNames[oi++]; const tx = p2Text(128, 48, nm.split(' · '), { bg: '#7a7670', fg: '#2a2622', f0: 'bold 15px serif', f1: '13px serif' }); const mm = m.clone().multiply(new THREE.Matrix4().makeTranslation(0, h * 0.15, 0.062)); geoInto(fitMat(tx, { emissive: 0x2a2826 }), new THREE.PlaneGeometry(0.56, 0.21), mm); P2.graves.push({ p: new V3(x, 0.75, z - 0.85), name: nm, kind: 'old' }); }
+    } else {   // cruz de hierro
+      const m = new THREE.Matrix4().makeTranslation(x, -0.08, z - 1.0).multiply(new THREE.Matrix4().makeRotationZ(tilt));
+      geoInto(ironC, new THREE.BoxGeometry(0.05, 1.1, 0.05), m.clone().multiply(new THREE.Matrix4().makeTranslation(0, 0.55, 0)));
+      geoInto(ironC, new THREE.BoxGeometry(0.5, 0.05, 0.05), m.clone().multiply(new THREE.Matrix4().makeTranslation(0, 0.82, 0)));
+    }
+  }
+  // las nuevas: cruces de madera sin barnizar con una tablilla, y la tierra todavía removida
+  const fresh = p2Mat(0x4a3424, 0x100a06, { map: T.hDirt || T.white, tile: 0.7 });
+  const newOnes = [['J. SOLÍS', '19-03-2005'], ['E. VIDAL', '02-11-2005'], ['ANDRÉS MOLINA', '12-09-2006'], ['R. FERRER', '27-09-2006'], ['N. N.', '30-09-2006']];
+  newOnes.forEach(([nm, dt], i) => {
+    const x = -112.4 + (i % 3) * 2.3, z = -93.4 + Math.floor(i / 3) * 2.8;
+    box(fresh, x - 0.45, x + 0.45, -0.08, 0.14, z - 1.0, z + 1.0); box(fresh, x - 0.32, x + 0.32, 0.14, 0.22, z - 0.8, z + 0.8);
+    const cx = x, cz = z - 1.12;
+    box(woodC, cx - 0.04, cx + 0.04, -0.08, 1.25, cz - 0.04, cz + 0.04); box(woodC, cx - 0.32, cx + 0.32, 0.86, 0.94, cz - 0.04, cz + 0.04);
+    const tx = p2Text(128, 64, [nm, dt], { bg: '#8a6a4a', fg: '#1e140c', f0: 'bold 17px serif', f1: '15px serif' });
+    box(fitMat(tx, { emissive: 0x3a2a1a }), cx - 0.2, cx + 0.2, 0.62, 0.82, cz + 0.041, cz + 0.05, { faces: '+z', fit: [0, 0, 1, 1] });
+    P2.graves.push({ p: new V3(cx, 0.72, cz + 0.1), name: nm, date: dt, kind: 'new' });
+  });
+  // la fosa recién cavada, todavía abierta: el montón de tierra, la pala y la cruz preparada con TU nombre
+  { const fx = -107.4, fz = -88.6;
+    const pit = p2Mat(0x030202, 0x000000), rim = p2Mat(0x3a2a1c, 0x0c0806, { map: T.hDirt || T.white, tile: 0.6 });
+    box(pit, fx - 0.42, fx + 0.42, -0.066, -0.06, fz - 1.0, fz + 1.0, { faces: '+y' });
+    box(rim, fx - 0.56, fx - 0.42, -0.08, 0.06, fz - 1.12, fz + 1.12); box(rim, fx + 0.42, fx + 0.56, -0.08, 0.06, fz - 1.12, fz + 1.12);
+    box(rim, fx - 0.56, fx + 0.56, -0.08, 0.06, fz - 1.14, fz - 1.0); box(rim, fx - 0.56, fx + 0.56, -0.08, 0.06, fz + 1.0, fz + 1.14);
+    for (let i = 0; i < 4; i++) box(rim, fx + 0.64 + i * 0.05, fx + 1.7 - i * 0.12, 0.0 + i * 0.15, 0.2 + i * 0.15, fz - 0.9 + i * 0.12, fz + 0.9 - i * 0.12);   // el montón de tierra
+    collider(fx - 0.6, fx + 1.75, 0, 1.2, fz - 1.18, fz + 1.18);
+    const sh = new THREE.Group(); sh.add(boxMesh(woodC, -0.02, 0.02, 0, 1.0, -0.02, 0.02)); sh.add(boxMesh(p2Mat(0x6a6a68, 0x1a1a18, { map: T.metal }), -0.1, 0.1, -0.28, 0.0, -0.01, 0.01));
+    sh.position.set(fx + 1.2, 0.9, fz + 0.5); sh.rotation.set(0.2, 0.4, -0.3); scene.add(sh); sh.traverse(o => { o.frustumCulled = false; });
+    const cx = fx, cz = fz + 1.3;   // la cruz, ya clavada junto a la fosa, de cara a quien llega desde la entrada
+    box(woodC, cx - 0.045, cx + 0.045, -0.08, 1.3, cz - 0.045, cz + 0.045); box(woodC, cx - 0.34, cx + 0.34, 0.9, 0.99, cz - 0.045, cz + 0.045);
+    const tx = p2Text(128, 64, ['NICOLÁS ARRANZ', '15-10-2006'], { bg: '#a88a68', fg: '#1a120a', f0: 'bold 16px serif', f1: '15px serif' });
+    box(fitMat(tx, { emissive: 0x4a3a2a }), cx - 0.23, cx + 0.23, 0.63, 0.86, cz + 0.046, cz + 0.055, { faces: '+z', fit: [0, 0, 1, 1] });
+    P2.myCross = new V3(cx, 0.74, cz + 0.12); P2.pit = new V3(fx, 0, fz);
+    // una vela encendida al pie de la cruz (la han dejado ellos)
+    const cand = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.032, 0.16, 8), p2Mat(0xe8e0c8, 0x4a463c)); cand.position.set(cx + 0.14, 0.0, cz + 0.16);
+    const cf = new THREE.Sprite(new THREE.SpriteMaterial({ map: (() => { const c = document.createElement('canvas'); c.width = 16; c.height = 32; const g = c.getContext('2d'), gr = g.createRadialGradient(8, 22, 1, 8, 18, 14); gr.addColorStop(0, 'rgba(255,248,220,1)'); gr.addColorStop(0.4, 'rgba(255,180,80,.9)'); gr.addColorStop(1, 'rgba(220,90,20,0)'); g.fillStyle = gr; g.beginPath(); g.moveTo(8, 1); g.bezierCurveTo(15, 14, 14, 27, 8, 31); g.bezierCurveTo(2, 27, 1, 14, 8, 1); g.fill(); return new THREE.CanvasTexture(c); })(), transparent: true, depthWrite: false, blending: THREE.AdditiveBlending }));
+    cf.scale.set(0.05, 0.1, 1); cf.position.set(cx + 0.14, 0.13, cz + 0.16); cf.userData.p2 = true;
+    const cg = new THREE.Sprite(new THREE.SpriteMaterial({ map: GLOW_T, color: 0xffa040, blending: THREE.AdditiveBlending, transparent: true, depthWrite: false })); cg.scale.setScalar(0.7); cg.position.copy(cf.position); cg.userData.p2 = true;
+    P2.candle = p2Group([cand, cf, cg]); P2.candleFlame = cf;
+    P2.lights.candle = addLight(cx + 0.14, 0.35, cz + 0.3, 0xffa050, 3.6, { i: 1.0, group: 'p2', on: false, flick: 0.22 }); }
+  // --- la ermita encendida (dentro hay luz y se reza): ventanas, la puerta entornada y un ventanuco hacia el cementerio
+  { const lit = p2Mat(0xffd9a0, 0xffc070), inner = p2Mat(0xffcf90, 0xd89048), leafM = p2Mat(0x3a2414, 0x1a0c06);
+    const ms = []; for (const x of [-99.8, -97.0, -94.2, -91.4]) ms.push(boxMesh(lit, x - 0.4, x + 0.4, 1.0, 2.2, -81.97, -81.96, { faces: '+z' }));
+    ms.push(boxMesh(inner, -103.15, -102.05, 0, 2.2, -81.975, -81.965, { faces: '+z' }));
+    ms.push(boxMesh(leafM, -103.15, -103.08, 0, 2.2, -81.96, -81.2));
+    const dim = p2Mat(0xc89058, 0x7a4a1c); ms.push(boxMesh(dim, -104.03, -104.02, 1.35, 1.95, -88.78, -88.42, { faces: '-x' }));
+    for (const z of [-88.66, -88.54]) ms.push(boxMesh(p2Mat(0x1a1816, 0x050505), -104.06, -104.03, 1.35, 1.95, z - 0.012, z + 0.012));
+    P2.ermitaLit = p2Group(ms);
+    P2.lights.ermDoor = addLight(-102.6, 1.5, -80.4, 0xffb060, 10, { i: 1.4, group: 'p2', on: false, flick: 0.12 });
+    P2.lights.ermSide = addLight(-105.0, 1.7, -88.6, 0xffa850, 5.0, { i: 0.6, group: 'p2', on: false, flick: 0.15 });
+    P2.lights.ermWin = addLight(-95.6, 1.8, -80.6, 0xffb868, 9, { i: 0.9, group: 'p2', on: false, flick: 0.1 }); }
+  // --- huellas de barro de la puerta de tu habitación a la cama (para el final)
+  { const mud = new THREE.MeshBasicMaterial({ color: 0x24170c, transparent: true, opacity: 0.75, depthWrite: false }), fp = [];
+    const steps = [[-103.75, -23.1], [-103.95, -22.55], [-104.15, -22.0], [-104.35, -21.45], [-104.55, -20.95], [-104.7, -20.5]];
+    steps.forEach(([x, z], i) => { const m = new THREE.Mesh(new THREE.PlaneGeometry(0.1, 0.25), mud); m.rotation.x = -Math.PI / 2; m.rotation.z = 0.38; m.position.set(x + (i % 2 ? 0.08 : -0.08), 3.017, z); fp.push(m); });
+    for (let i = 0; i < 3; i++) { const m = new THREE.Mesh(new THREE.PlaneGeometry(0.14, 0.1), mud); m.rotation.x = -Math.PI / 2; m.position.set(-104.75 + i * 0.07, 3.017, -20.15 - i * 0.12); fp.push(m); }
+    P2.prints = p2Group(fp); }
+}
+
+/* ---------------- faroles (los lleva la gente de la procesión) ---------------- */
+function p2Lantern(who, off) {
+  const g = new THREE.Group(), frame = p2Mat(0x1e1c1a, 0x080706), glass = p2Mat(0xffe0a0, 0xffc060);
+  g.add(boxMesh(frame, -0.07, 0.07, 0, 0.02, -0.07, 0.07)); g.add(boxMesh(frame, -0.08, 0.08, 0.24, 0.27, -0.08, 0.08));
+  for (const [x, z] of [[-0.065, -0.065], [0.065, -0.065], [-0.065, 0.065], [0.065, 0.065]]) g.add(boxMesh(frame, x - 0.008, x + 0.008, 0.02, 0.24, z - 0.008, z + 0.008));
+  g.add(boxMesh(glass, -0.055, 0.055, 0.03, 0.23, -0.055, 0.055)); g.add(boxMesh(frame, -0.01, 0.01, 0.27, 0.4, -0.01, 0.01));
+  if (!GLOW_T) { const s0 = lampGlow(0, -99, 0, 0xffffff, 0.1); s0.visible = false; }
+  const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: GLOW_T, color: 0xffb060, blending: THREE.AdditiveBlending, transparent: true, depthWrite: false })); sp.scale.setScalar(0.85); sp.position.y = 0.13; sp.userData.p2 = true; g.add(sp);
+  g.traverse(o => { o.frustumCulled = false; }); scene.add(g); g.visible = false;
+  const L = addLight(0, -50, 0, 0xffb060, 7, { i: 1.2, group: 'p2', on: false, flick: 0.16 });
+  const o = { g, L, who: who || null, off: off || new V3(0.27, 0.74, 0.14) }; P2.lan.push(o); return o;
+}
+function p2LanternTick() {
+  const t = performance.now() / 1000;
+  for (const o of P2.lan) {
+    const n = o.who, vis = !!n && (n === 'ros' ? S.g.visible : n.g.visible);
+    o.g.visible = vis; o.L.on = vis; if (!vis) continue;
+    const gp = n === 'ros' ? S.g.position : n.g.position, yaw = n === 'ros' ? S.yaw : n.g.rotation.y, c = Math.cos(yaw), s = Math.sin(yaw);
+    const sw = Math.sin(t * 3.6 + gp.x) * 0.025;
+    o.g.position.set(gp.x + o.off.x * c + o.off.z * s, gp.y + o.off.y + sw, gp.z - o.off.x * s + o.off.z * c); o.g.rotation.y = yaw;
+    o.L.pos.set(o.g.position.x, o.g.position.y + 0.16, o.g.position.z);
+  }
+}
+
+/* ---------------- el mechero (venía en la servilleta): llama pequeña, luz cálida y corta alrededor ---------------- */
+function p2MakeFlame() {
+  if (P2.flame) return;
+  {
+    const c = document.createElement('canvas'); c.width = 32; c.height = 64; const g = c.getContext('2d');
+    const gr = g.createRadialGradient(16, 42, 2, 16, 34, 26); gr.addColorStop(0, 'rgba(255,250,225,1)'); gr.addColorStop(0.35, 'rgba(255,190,90,.95)'); gr.addColorStop(0.75, 'rgba(230,110,30,.5)'); gr.addColorStop(1, 'rgba(200,60,10,0)');
+    g.fillStyle = gr; g.beginPath(); g.moveTo(16, 2); g.bezierCurveTo(30, 28, 28, 52, 16, 60); g.bezierCurveTo(4, 52, 2, 28, 16, 2); g.fill();
+    const fl = new THREE.Sprite(new THREE.SpriteMaterial({ map: new THREE.CanvasTexture(c), transparent: true, depthWrite: false, depthTest: false, blending: THREE.AdditiveBlending }));
+    fl.scale.set(0.01, 0.022, 1); fl.renderOrder = 21; fl.position.y = 0.017;
+    const bm = new THREE.MeshBasicMaterial({ color: 0x6e1212, depthTest: false }), body = new THREE.Mesh(new THREE.BoxGeometry(0.0125, 0.032, 0.0075), bm); body.position.y = -0.012; body.renderOrder = 20;
+    const cap = new THREE.Mesh(new THREE.BoxGeometry(0.013, 0.007, 0.008), new THREE.MeshBasicMaterial({ color: 0x9a9a9a, depthTest: false })); cap.position.y = 0.0075; cap.renderOrder = 20;
+    const holder = new THREE.Group(); holder.add(body); holder.add(cap); holder.add(fl); holder.position.set(0.135, -0.1, -0.2); holder.rotation.z = 0.18;
+    camera.add(holder); if (!camera.parent) scene.add(camera); P2.flame = { holder, fl, body }; holder.visible = false;
+  }
+}
+function p2LighterOn(on) {
+  P2.lighter = on; const L = P2.lights.lighter;
+  p2MakeFlame(); P2.flame.holder.visible = on; L.on = on;
+  if (on) { SFX.click(null, 0.4); if (SND.ctx) { const t = now(), o = flat(0.25, 0.05), s = nsrc('white'), bp = filt('bandpass', 3000, 1.5), g = gainNode(0); envAD(g, t + 0.05, 0.005, 0.12, 0.6); s.connect(bp); bp.connect(g); g.connect(o.input); s.start(t + 0.05, Math.random(), 0.2); } }
+  else SFX.click(null, 0.25);
+}
+function p2FlameTick(dt) {
+  if (!P2.flame || !P2.lighter) return;
+  const t = performance.now() / 1000, k = 0.84 + 0.1 * Math.sin(t * 17) * Math.sin(t * 7.3) + 0.06 * Math.random();
+  P2.flame.fl.scale.set(0.0095 + 0.002 * Math.sin(t * 11), 0.018 * k + 0.004, 1);
+  const L = P2.lights.lighter, fwd = new V3(-Math.sin(P.yaw), 0, -Math.cos(P.yaw)), rt = new V3(Math.cos(P.yaw), 0, -Math.sin(P.yaw));
+  L.pos.copy(camera.position).addScaledVector(fwd, 0.28).addScaledVector(rt, 0.1).add(new V3(0, -0.1, 0)); L.i = 1.15 * k; L.range = 4.6 + 0.6 * k;
+}
+// F: encender o apagar el mechero (si lo tienes). Va antes que el F de la linterna del juego.
+addEventListener('keydown', (e) => {
+  if (e.code !== 'KeyF' || !P2.on || !P2.lighterGot) return;
+  e.stopImmediatePropagation(); e.stopPropagation();
+  if (MODE === 'play' && !e.repeat) p2LighterOn(!P2.lighter);
+}, true);
+
+/* ---------------- arranque de la parte 2 ---------------- */
+async function startPart2() {
+  if (P2.on) return; P2.on = true; P2.prev = p2Load(); Object.assign(HS.flags, P2.prev.flags || {});
+  audioInit(); readSettings(); startAmbience(); loadSoundFiles(); nightAmbience(); nightAmbienceSet(0);
+  if (SND.loops.amb) { SND.loops.amb.hum.gain.value = 0; SND.loops.amb.out.gain.gain.value = 0.15; }
+  UI.menu.classList.remove('on'); MODE = 'intro'; lockPointer();
+  $('endTitle').textContent = 'SÁBADO';
+  goScene('sat_am'); p2Env('am');
+  p2MakeFlame(); P2.flame.holder.visible = true; setTimeout(() => { if (!P2.lighter) P2.flame.holder.visible = false; }, 700);
+  const lines = ['Sábado, 14 de octubre de 2006.', '09:40. Llueve.', 'La puerta sigue cerrada con llave.<br>Desde fuera.'];
+  UI.card.innerHTML = lines.map(l => `<p>${l}</p>`).join(''); UI.card.classList.add('on');
+  const ps = UI.card.querySelectorAll('p');
+  for (let i = 0; i < ps.length; i++) { await p2Wait(400); ps[i].classList.add('on'); await p2Wait(1700); }
+  await p2Wait(1100);
+  for (let i = 0; i < 50 && !NPC_READY; i++) await p2Wait(200);   // los personajes ya cargados antes de colocarlos
+  p2SetupWorld();
+  for (const p of ps) p.classList.remove('on'); await p2Wait(900);
+  UI.card.classList.remove('on');
+  p2Wake();
+}
+// el hostal el sábado por la mañana
+function p2SetupWorld() {
+  goScene('sat_am'); HS.outside = false; HS.hasPhone = false; ST.hasFL = false; P.fl = false;
+  if (CAR.g) CAR.g.visible = false; if (CAR.col) CAR.col.on = false; if (CAR.hazard) CAR.hazard.on = false; if (TOW.g) TOW.g.visible = false;
+  const D = CASA.doors;
+  D.front.locked = true; D.front.lockedText = 'Cerrada con llave.';
+  D.h3.locked = true; D.h3.lockedText = 'Cerrada con llave. Por fuera.'; if (D.h3.open) D.h3.setOpen(false, true);
+  D.h4.locked = true; D.h4.lockedText = 'Habitación 4. Cerrada con llave.';
+  D.h1.lockedText = 'Habitación 1. Cerrada con llave.'; D.h2.lockedText = 'Habitación 2. Se oye una radio, muy bajita. Siempre la misma emisora.';
+  const r = p2Npc('ramiro', CASA.spots.ramiro.clone(), -Math.PI / 2);
+  const m = p2Npc('marisa', new V3(-107.35, 0, -18.62), 0); if (m) m.faceT = 0;   // en la ventana de la salita, mirando llover
+  for (const k of ['julian', 'manolo', 'ernesto', 'pilar']) p2Hide(k);
+  p2RosHide();
+  if (P2.breakfast) P2.breakfast.visible = true;
+  fireCrackle(); clockTick();
+  if (SND.loops.amb) SND.loops.amb.out.gain.gain.setTargetAtTime(0.4, now(), 1);
+}
+// te despiertas tumbado, con la cabeza a punto de estallar, y te incorporas
+function p2Wake() {
+  P2.stage = 'wake'; MODE = 'cine';
+  P.pos.set(-105.55, 3, -19.75); P.eyeH = 0.82; P.yaw = Math.PI / 2; P.pitch = 1.05;
+  eyelids(true, 0.05); UI.fade.style.transition = 'opacity 2.5s'; UI.fade.style.opacity = 0;
+  DRZ.v = P2.prev.drugged ? 0.6 : 0.42; drowsy(0, 0.03);
+  const to = new V3(-104.45, 3, -20.3);
+  p2Seq([
+    [600, () => eyelids(true, 0.3)], [900, () => eyelids(false)],
+    [800, () => sub('NICO: (pensando) ...La cabeza. Como si me hubieran dado con un martillo.', 3.2)],
+    [1800, () => { P2.rise = { t: 0, from: P.pos.clone(), to, y0: 0.82, p0: P.pitch, yaw0: P.yaw, yaw1: p2Yaw(to, CASA.doors.h3.pos) }; }],
+    [2300, () => { MODE = 'play'; UI.hud.classList.add('on'); setObjective('Sal de la habitación.'); checkpoint(); }],
+  ]);
+  const d = CASA.doors.h3;
+  d.verbFn = () => (P2.stage === 'wake' && P2.triedDoor) ? 'Golpear la puerta' : 'Abrir';
+  d.onTry = () => {
+    if (P2.stage !== 'wake') return false;
+    if (!P2.triedDoor) { P2.triedDoor = true; setTimeout(() => sub('NICO: (pensando) Me han vuelto a encerrar.', 2.6), 2300); return false; }
+    p2KnockRosario(); return true;
+  };
+}
+function p2Rise(dt) {
+  const R = P2.rise; if (!R) return; R.t = Math.min(1, R.t + dt / 1.8); const k = smooth(R.t);
+  P.pos.lerpVectors(R.from, R.to, k); P.eyeH = lerp(R.y0, 1.62, k); P.pitch = lerp(R.p0, 0, k); P.yaw = angLerp(R.yaw0, R.yaw1, k);
+  if (R.t >= 1) P2.rise = null;
+}
+
+/* ---------------- 1. Rosario abre la puerta ---------------- */
+const T_P2_ROS_AM = {
+  start: { line: '¡Ay, hijo! Perdona, que esta cerradura se encasquilla con la humedad. ¿Has dormido bien?', opts: [['¿Dónde está mi móvil?', 'm1', null, () => { P2.flags.askedPhone = true; }], ['Me habéis encerrado.', 'm2'], ['Anoche vi a Julián llevándose mi coche.', 'm3']] },
+  m1: { line: '¿Tu móvil? Ni idea, hijo. Lo tendrás en la chaqueta. O en el coche.', opts: [['El coche ya no está. Se lo llevó Julián.', 'm3'], ['...Vale.', 'mfin']] },
+  m2: { line: '¿Encerrado? Qué cosas tienes. Es la madera, que con la lluvia se hincha y no hay quien la abra.', opts: [['Ya.', 'mfin'], ['¿Y mi coche?', 'm3']] },
+  m3: { line: '(Se le borra la sonrisa un segundo) ...Al taller. Julián se lo ha llevado al taller, para adelantar. ¿Ves qué bien te cuidamos?', opts: [['¿A las tres de la mañana?', 'm4'], ['...Gracias.', 'mfin']] },
+  m4: { line: 'Julián madruga mucho. La pieza llega el lunes.', opts: [['...', 'mfin']] },
+  mfin: { line: 'Baja a desayunar, anda, que te he puesto café. Y no andes descalzo, que este suelo es muy frío.', end: 'am' },
+};
+function p2KnockRosario() {
+  if (P2.knocked) return; P2.knocked = true; P2.stage = 'knock'; const d = CASA.doors.h3;
+  DOORSND.knock(d.pos.clone(), 1.0, [0, 0.26, 0.52, 1.15, 1.4]);
+  setTimeout(() => sub('ROSARIO: (desde abajo) ¡Ya voy, ya voooy!', 2.4), 1900);
+  for (let i = 0; i < 7; i++) setTimeout(() => SFX.step(new V3(-99.6 - i * 0.62, 3.1, -24.6), 'wood', 0.8, false, 0.9), 3600 + i * 560);
+  setTimeout(() => { if (!playSnd('key_lock', d.pos.clone(), 1.0)) DOORSND.latch(d.pos.clone(), 0.7); }, 7900);
+  setTimeout(() => {
+    d.locked = false; d.lockedText = 'Cerrada.'; d.setOpen(true); d.verbFn = null; d.onTry = null;
+    rosarioShow(new V3(-103.75, 3, -24.25), 0); rosarioNPC().home = S.pos.clone();
+    talk(rosarioNPC(), T_P2_ROS_AM, () => {
+      P2.stage = 'am_down'; setObjective('Baja a desayunar al comedor.');
+      p2RosWalk([new V3(-101.2, 3, -24.6), new V3(-99.5, 3, -24.2), new V3(-99.5, 3, -23.6), new V3(-99.5, 0, -18.7)], 1.05, () => p2RosHide());
+    }, 0.5);
+  }, 9000);
+}
+
+/* ---------------- 2. el desayuno: Rosario te enseña tus mensajes ---------------- */
+const T_P2_ROS_PHONE = { start: { line: '(Saca un móvil del bolsillo del delantal. Es el tuyo) Mira, te ha escrito tu amigo. Dani, ¿no? Qué majo.', end: 'phone' } };
+const T_P2_ROS_PHONE2 = {
+  start: { line: '¿Ves? Ya está tranquilo. Nadie se preocupa por ti, hijo.', opts: [['Eso no lo he escrito yo.', 'p1'], ['Dijiste que no sabías dónde estaba.', 'p0', () => P2.flags.askedPhone], ['Devuélveme el móvil.', 'p2'], ['Quiero irme. Hoy.', 'p3']] },
+  p0: { line: '¿Yo? Ay, hijo, con la edad una dice cada cosa... Estaba en el suelo del pasillo.', opts: [['...', 'pfin'], ['Devuélvemelo.', 'p2']] },
+  p1: { line: 'Pues alguien tenía que contestarle al pobre chico. Estaba muy nervioso.', opts: [['...', 'pfin'], ['Devuélvemelo.', 'p2']] },
+  p2: { line: 'Luego. Aquí no hay cobertura y se te gasta la batería. Yo te lo guardo.', opts: [['...', 'pfin']] },
+  p3: { line: '¿Irte? ¿Sin coche, con esta lluvia? Ay, hijo... Tú desayuna.', opts: [['...', 'pfin']] },
+  pfin: { line: '(Se lo vuelve a guardar en el delantal) Desayuna tranquilo. Yo estoy en la cocina.', end: 'ok' },
+};
+const T_P2_MARISA = {
+  start: { line: '(Se para junto a tu mesa, con la taza en las manos, sin mirarte) ¿A ti también se te ha roto el coche?', opts: [['Sí. ¿Y a ti?', 'mm1'], ['¿Quién eres?', 'mm0']] },
+  mm0: { line: 'Marisa. Estoy en la habitación de al lado de la tuya. (Baja la voz) No hables tan alto.', opts: [['¿Cuánto llevas aquí?', 'mm1']] },
+  mm1: { line: 'Nueve días. La pieza llega mañana. Siempre llega mañana.', opts: [['¿Por qué no te vas?', 'mm2'], ['...', 'mm2']] },
+  mm2: { line: '(Mira hacia la puerta de la cocina) Aquí todo el mundo es muy amable contigo. Muchísimo.', opts: [['¿Qué quieres decir?', 'mm3'], ['...', 'mm3']] },
+  mm3: { line: 'Nada. Que te comas la tostada. (Deja algo junto a tu taza y se va sin despedirse)', end: 'napkin' },
+};
+NOTES.servilleta = `<p style="font-size:26px;line-height:1.3;font-style:italic">No bebas nada de lo que te suban.<br>Estoy en la 4.<br>Esta noche te lo cuento todo.</p><p style="font-size:18px;color:#6b5f4b">Dentro de la servilleta, envuelto, hay un mechero rojo. <b>[F]</b> para encenderlo.</p>`;
+NOTES.libro2 = `<p><b>LIBRO DE REGISTRO</b></p><p style="font-size:17px;line-height:1.5">12-09 · Andrés Molina · Toledo · hab. 3 · <i>viaja solo</i> ✝<br>27-09 · R. Ferrer · Lleida · <i>viaja solo</i> ✝<br>30-09 · (página arrancada)<br>04-10 · Marisa Lozano · Madrid · <i>sola</i><br>13-10 · <b>Nicolás Arranz · Madrid</b> · <i>{solo}</i></p><p style="font-size:15px;color:#6a5a40">Al lado de tu nombre alguien ha dibujado a lápiz una cruz pequeña. Y una fecha: <b>15-10</b>.</p>`;
+function p2Breakfast() {
+  P2.stage = 'breakfast'; MODE = 'cine'; UI.prompt.innerHTML = '';
+  P2.seat = { t: 0, from: P.pos.clone(), to: new V3(-109.88, 0, -25.6), y0: P.eyeH, y1: 1.14, yaw0: P.yaw, yaw1: -Math.PI / 2, p0: P.pitch, p1: -0.3 };
+  SFX.thump(new V3(-109.9, 0.4, -25.6), 0.25, 150);
+  const kd = CASA.doors.comedorCocina;
+  p2Seq([
+    [2200, () => sub('NICO: (pensando) Café de puchero. Si no fuera por lo de anoche...', 3)],
+    [3400, () => { kd.locked = false; kd.setOpen(true); rosarioShow(new V3(-104.8, 0, -27.15), -Math.PI / 2); p2RosWalk([new V3(-106.7, 0, -27.15), new V3(-107.7, 0, -26.7), new V3(-108.62, 0, -26.32)], 0.95); }],
+    [4400, () => { kd.setOpen(false); kd.locked = true; }],
+    [1300, () => { rosarioNPC().home = S.pos.clone(); talk(rosarioNPC(), T_P2_ROS_PHONE, () => p2ShowPhone(), 0.3); }],
+  ]);
+}
+function p2ShowPhone() {
+  PHONE.time = '09:52'; PHONE.noSignal = true; PHONE.opts = null;
+  PHONE.msgs = [
+    { t: 'Lo último que se sabe de él es que durmió en ESE hostal', from: 'Dani' },
+    { t: 'Tío, no me hace ninguna gracia. Sal de ahí. Llámame cuando puedas', from: 'Dani' },
+    { t: 'Mensaje no enviado', from: '!' },
+  ];
+  const push = (t, me, from) => () => { PHONE.msgs.push({ t, me, from }); phoneRender(); };
+  phoneOpen('cine');
+  phoneScript([
+    { wait: 1200, fn: () => { } },
+    { fn: push('Perdona tío, anoche me rayé con lo del coche. Estoy bien', true), wait: 2300 },
+    { fn: push('La dueña es muy maja. Me quedo el finde hasta que llegue la pieza', true), wait: 2600 },
+    { fn: push('Joder, qué susto me has dado. Vale', false, 'Dani'), wait: 2000 },
+    { fn: push('Disfruta del pueblo jaja. Llámame el lunes', false, 'Dani'), wait: 2000 },
+    { fn: () => { dreadSilence(7); setTimeout(() => sub('NICO: (pensando) Yo no he escrito eso.', 3), 1200); }, wait: 2600 },
+  ], () => { });
+  PHONE.endHint = '[E] apartar la vista';
+  const w = () => { if (MODE === 'phone') return setTimeout(w, 300); talk(rosarioNPC(), T_P2_ROS_PHONE2, () => p2RosLeaves(), 0.2); };
+  setTimeout(w, 2000);
+}
+function p2RosLeaves() {
+  MODE = 'cine'; const kd = CASA.doors.comedorCocina;
+  p2RosWalk([new V3(-107.7, 0, -26.7), new V3(-106.7, 0, -27.15)], 1.0, () => { kd.locked = false; kd.setOpen(true); p2RosWalk([new V3(-104.8, 0, -27.15)], 1.0, () => { p2RosHide(); kd.setOpen(false); kd.locked = true; }); });
+  setTimeout(() => {   // Marisa viene desde la ventana de la salita
+    const m = NPC.marisa; if (!m) { p2Napkin(); return; } m.faceT = null;
+    walkTo(m, [new V3(-108.0, 0, -21.0), new V3(-109.5, 0, -23.3), new V3(-109.42, 0, -24.62)], () => { m.home = m.g.position.clone(); talk(m, T_P2_MARISA, () => p2Napkin(), 0.2); }, 0.9);
+  }, 3600);
+}
+function p2Napkin() {
+  if (P2.napkin) P2.napkin.visible = true;
+  const m = NPC.marisa; if (m) walkTo(m, [new V3(-109.4, 0, -23.2), new V3(-106.8, 0, -20.6), new V3(-101.6, 0, -19.6), new V3(-99.6, 0, -19.1)], () => p2Hide('marisa'), 0.95);
+  setTimeout(() => { MODE = 'play'; P2.stage = 'am_napkin'; setObjective('Mira lo que te ha dejado Marisa.'); }, 1400);
+}
+
+/* ---------------- 3. la habitación 4: el ojo en la cerradura ---------------- */
+const T_P2_ERNESTO = {
+  start: { line: '¿QUÉ MIRAS?', opts: [['Buscaba a Marisa.', 'e1'], ['Perdón. Me he equivocado de puerta.', 'e2']] },
+  e1: { line: 'Marisa no está. Y tú deberías estar en tu cuarto.', opts: [['¿Qué hacías ahí dentro?', 'e3'], ['...', 'efin']] },
+  e2: { line: 'Cuatro puertas hay. Y te has equivocado. Ya.', opts: [['¿Qué hacías ahí dentro?', 'e3'], ['...', 'efin']] },
+  e3: { line: 'Arreglar la persiana. (Se limpia polvo de yeso de las manos) Mi madre dice que tienes que descansar.', opts: [['...', 'efin']] },
+  efin: { line: 'Aquí no se fisgonea. A tu cuarto.', end: 'ok' },
+};
+function p2KeyholeUI(on) {
+  let el = $('p2hole');
+  if (!el) {
+    el = document.createElement('div'); el.id = 'p2hole'; el.style.cssText = 'position:fixed;inset:0;pointer-events:none;z-index:3;display:none';
+    el.innerHTML = `<svg width="100%" height="100%" viewBox="0 0 1600 900" preserveAspectRatio="xMidYMid slice" style="position:absolute;inset:0">
+      <image id="p2eyeImg" x="630" y="345" width="340" height="212" preserveAspectRatio="none" style="image-rendering:pixelated;opacity:0"/>
+      <path fill="#000" fill-rule="evenodd" d="M-100 -100H1700V1000H-100Z M800 350a100 100 0 1 0 0.1 0Z M754 598 L712 850 L888 850 L846 598Z"/></svg>`;
+    document.body.appendChild(el);
+  }
+  el.style.display = on ? 'block' : 'none';
+}
+function p2EyeFrame(look, blink) {   // un ojo de cerca y a baja resolución: piel, el blanco con venitas, iris marrón y la pupila
+  const cv = P2.eyeCv || (P2.eyeCv = Object.assign(document.createElement('canvas'), { width: 64, height: 40 }));
+  const g = cv.getContext('2d'), w = cv.width, h = cv.height, r = mulberry32(77);
+  g.fillStyle = '#9c7058'; g.fillRect(0, 0, w, h);
+  for (let i = 0; i < 220; i++) { g.fillStyle = `rgba(${60 + r() * 40},${35 + r() * 25},${25 + r() * 20},${0.12 + r() * 0.15})`; g.fillRect(r() * w, r() * h, 1, 1); }
+  const open = blink ? 0.12 : 1, cy = h * 0.55;
+  g.save(); g.beginPath(); g.moveTo(5, cy); g.quadraticCurveTo(w / 2, cy - h * 0.62 * open, w - 5, cy - 1); g.quadraticCurveTo(w / 2, cy + h * 0.5 * open, 5, cy); g.closePath(); g.clip();
+  g.fillStyle = '#e2d8ca'; g.fillRect(0, 0, w, h);
+  g.strokeStyle = 'rgba(165,40,40,.55)'; g.lineWidth = 1; for (let i = 0; i < 10; i++) { g.beginPath(); const sx = i < 5 ? 5 : w - 5; g.moveTo(sx, cy - 8 + r() * 14); g.lineTo(w / 2 + (sx < w / 2 ? -11 : 11) + r() * 5, cy + (r() - 0.5) * 9); g.stroke(); }
+  const ix = w / 2 + look * 7, iy = cy - 1;
+  g.fillStyle = '#2e1c0e'; g.beginPath(); g.arc(ix, iy, 11.5, 0, 7); g.fill();
+  g.fillStyle = '#5a3a1c'; g.beginPath(); g.arc(ix, iy, 8.5, 0, 7); g.fill();
+  g.fillStyle = '#040302'; g.beginPath(); g.arc(ix, iy, 4.2, 0, 7); g.fill();
+  g.fillStyle = 'rgba(255,255,255,.9)'; g.fillRect(ix + 2, iy - 4, 2, 2);
+  g.fillStyle = 'rgba(30,15,8,.5)'; g.fillRect(0, 0, w, cy - h * 0.3);
+  g.restore();
+  g.strokeStyle = '#26160e'; g.lineWidth = 2; g.beginPath(); g.moveTo(5, cy); g.quadraticCurveTo(w / 2, cy - h * 0.62 * open, w - 5, cy - 1); g.stroke();
+  g.fillStyle = '#140c08'; for (let i = 0; i < 15; i++) { const u = i / 14, x = 7 + u * (w - 14), y = cy - Math.sin(u * Math.PI) * (h * 0.31 * open) - 1; g.fillRect(x, y - 3, 1, 3); }
+  const img = $('p2eyeImg'); if (img) { const url = cv.toDataURL(); img.setAttribute('href', url); img.setAttributeNS('http://www.w3.org/1999/xlink', 'href', url); }
+}
+function p2Keyhole() {
+  if (P2.keyholeDone) return; P2.keyholeDone = true; P2.stage = 'keyhole'; MODE = 'cine'; UI.prompt.innerHTML = '';
+  if (P2.lighter) p2LighterOn(false);
+  const e = p2Npc('ernesto', new V3(-107.15, 3, -18.95), Math.PI / 2);   // de espaldas, rascando la pared de tu habitación
+  P.pos.set(-109.3, 3, -23.46); P.eyeH = 1.06; P.yaw = p2Yaw(P.pos, new V3(-107.15, 3, -18.95)); P.pitch = 0.04;   // el ojo en la cerradura, mirando dentro de la 4 (hacia él)
+  P2.khTrack = e;
+  UI.hud.classList.add('cine'); p2KeyholeUI(true); p2EyeFrame(0, false);
+  SFX.breathIn(0.25); P2.scrape = true;
+  p2Seq([
+    [900, () => sub('Por la cerradura se ve la habitación 4. Hay alguien dentro, de espaldas, rascando la pared.', 3.6)],
+    [3600, () => { P2.scrape = false; if (e) e.faceT = Math.PI; }],
+    [900, () => sub('...Se ha parado.', 1.6)],
+    [700, () => { if (e) walkTo(e, [new V3(-108.6, 3, -21.2), new V3(-109.3, 3, -22.95)], null, 1.25); }],
+    [2300, () => { P2.khTrack = null; P2.look = null; P.yaw = Math.PI; P.pitch = 0; const img = $('p2eyeImg'); img.style.opacity = 1; SFX.heartbeat(0.55); }],
+    [500, () => p2EyeFrame(-0.35, false)], [450, () => p2EyeFrame(-0.35, true)], [130, () => p2EyeFrame(0.05, false)],
+    [700, () => p2Burst()],
+  ]);
+}
+function p2Burst() {
+  const d = CASA.doors.h4, e = NPC.ernesto;
+  p2KeyholeUI(false); $('p2eyeImg').style.opacity = 0; UI.hud.classList.remove('cine');
+  P.pos.set(-109.3, 3, -24.35); P.eyeH = 1.62; P.yaw = Math.PI; P.pitch = 0.02;
+  d.locked = false; d.angle = 1.2; d.target = 1.45; d.open = true; d.col.on = false; d.g.rotation.y = d.base + d.openSign * d.angle;
+  SFX.thump(d.pos.clone(), 1, 55); SFX.sting(1.0); P.shake = 0.7; flash(0x000000, 0.35);
+  if (!e) { MODE = 'play'; P2.stage = 'am_back'; return; }
+  e.g.position.set(-109.3, 3, -23.05); e.home = e.g.position.clone(); e.path = null; e.faceT = null;
+  npcStart(e, { tree: T_P2_ERNESTO, wait: 0.9, onEnd: () => {
+    P2.stage = 'am_back'; setObjective('Vuelve a tu habitación.');
+    walkTo(e, [new V3(-109.3, 3, -22.4)], () => { p2Hide('ernesto'); d.setOpen(false); d.locked = true; d.lockedText = 'Cerrada con llave. Al otro lado no se oye nada.'; setTimeout(() => playSnd('key_lock', d.pos.clone(), 0.9), 900); }, 1.2);
+  } });
+  e.anim = { kind: 'lunge', t: 0, from: e.g.position.clone(), to: new V3(-109.3, 3, -23.78), dur: 0.18 };
+}
+
+/* ---------------- 4. la tarde: descansar, y por la noche la tila ---------------- */
+const T_P2_ROS_EVE = {
+  start: { line: 'Te he hecho sopa de cocido. Y una tila bien calentita, para que duermas del tirón.', opts: [['No tengo hambre.', 'v1'], ['Gracias.', 'vfin']] },
+  v1: { line: 'La tila por lo menos tómatela. Que anoche dormiste fatal, ¿a que sí? Se te oía dar vueltas.', opts: [['...', 'vfin']] },
+  vfin: { line: 'Mañana es domingo. Mañana va a ser un día muy especial. Buenas noches, hijo.', end: 'tray' },
+};
+function p2Evening() {
+  P2.stage = 'eve'; MODE = 'cine'; UI.prompt.innerHTML = ''; UI.fade.style.transition = 'opacity 1.4s'; UI.fade.style.opacity = 1;
+  if (P2.lighter) p2LighterOn(false);
+  setTimeout(() => {
+    UI.card.innerHTML = '<p class="on">21:40</p>'; UI.card.classList.add('on');
+    goScene('sat_eve'); p2Env('eve'); if (P2.breakfast) P2.breakfast.visible = false; if (P2.napkin) P2.napkin.visible = false; p2Hide('ramiro'); p2Hide('marisa');
+    P.pos.set(-104.5, 3, -20.6); P.eyeH = 1.62; P.yaw = p2Yaw(P.pos, CASA.doors.h3.pos); P.pitch = 0;
+  }, 1500);
+  setTimeout(() => { UI.card.classList.remove('on'); UI.fade.style.opacity = 0; }, 4000);
+  setTimeout(() => sub('NICO: (pensando) Me he quedado dormido. No he comido nada en todo el día.', 3.2), 4800);
+  setTimeout(() => p2TrayDelivery(), 8200);
+}
+function p2TrayDelivery() {
+  const d = CASA.doors.h3; if (d.open) d.setOpen(false); DOORSND.knock(d.pos.clone(), 0.9, [0, 0.3, 0.6]);
+  setTimeout(() => {
+    d.locked = false; d.setOpen(true); rosarioShow(new V3(-103.75, 3, -24.3), 0); rosarioNPC().home = S.pos.clone();
+    talk(rosarioNPC(), T_P2_ROS_EVE, () => {
+      if (P2.tray) P2.tray.visible = true; if (P2.tila) P2.tila.visible = true; P2.hasTray = true; P2.poured = false;
+      setTimeout(() => { d.onShut = () => p2RosHide(); d.setOpen(false); }, 800);
+      setTimeout(() => sub('Esta vez no echa la llave.', 2.6), 3600);
+      P2.stage = 'eve_tray'; setObjective('La tila. Ni se te ocurra bebértela.'); MODE = 'play';
+    }, 0.8);
+  }, 2300);
+}
+function p2PourTila() {
+  P2.poured = true; P2.stage = 'eve_poured';
+  if (P2.tila) P2.tila.visible = false;
+  SFX.click(new V3(-103.8, 4.4, -18.1), 0.5);
+  setTimeout(() => { if (!playSnd('splash', new V3(-103.8, 0.3, -16.9), 0.75, { rev: 0.35, rate: 1.1 }) && SND.ctx) { const t = now(), o = spatial(new V3(-103.8, 0.3, -16.9), { vol: 0.5, rev: 0.3 }), s = nsrc('pink'), bp = filt('bandpass', 1300, 0.8), g = gainNode(0); envAD(g, t, 0.02, 0.5, 0.5); s.connect(bp); bp.connect(g); g.connect(o.input); s.start(t, Math.random(), 1); } }, 750);
+  sub('Abres la ventana y tiras la tila al patio. Huele a hierba y a algo amargo.', 3.4);
+  setTimeout(() => setObjective('Haz como que duermes.'), 3000);
+}
+// si te la bebes de todas formas: te duermes... y ya no te despiertas en tu cama
+function p2DrinkBad() {
+  P2.stage = 'drunk'; MODE = 'cine'; UI.prompt.innerHTML = ''; if (P2.tila) P2.tila.visible = false;
+  if (typeof gulp === 'function') gulp(); else SFX.thump(null, 0.2, 180);
+  sub('NICO: (pensando) ...Está amarga. Muy amarga.', 2.8);
+  drowsy(0.95, 0.12);
+  setTimeout(() => { UI.fade.style.transition = 'opacity 2.4s'; UI.fade.style.opacity = 1; }, 3800);
+  setTimeout(() => {
+    UI.card.innerHTML = '<p class="on">03:04</p>'; UI.card.classList.add('on'); goScene('sat_night'); p2Env('night');
+    P.pos.set(-105.55, 3, -19.4); P.eyeH = 0.82; P.yaw = Math.PI / 2 + 0.55; P.pitch = 0.12; DRZ.v = 0.9; drowsy(0.9, 0);
+  }, 6500);
+  setTimeout(() => { UI.card.classList.remove('on'); UI.fade.style.transition = 'opacity 1.5s'; UI.fade.style.opacity = 0; eyelids(true, 0.22); }, 9000);
+  setTimeout(() => sub('No puedes moverte. Ni los dedos.', 3), 10000);
+  setTimeout(() => { const d = CASA.doors.h3; d.locked = false; d.setOpen(true); DOORSND.open(d.pos.clone(), 0.7); rosarioShow(new V3(-103.75, 3, -23.0), 0); const l = p2Lantern('ros'); l.off.set(0.24, 0.74, 0.12); p2RosWalk([new V3(-104.2, 3, -21.2)], 0.7); }, 12500);
+  setTimeout(() => { sub('ROSARIO: Ya está, hijo. Ya está. No te resistas, que es peor.', 3.4); }, 15000);
+  setTimeout(() => { eyelids(true, 0.06); }, 18200);
+  setTimeout(() => { UI.fade.style.transition = 'opacity .8s'; UI.fade.style.opacity = 1; }, 19000);
+  setTimeout(() => {
+    p2RosHide(); for (const l of P2.lan) l.who = null;
+    UI.deadTxt.textContent = 'TE HAS DORMIDO'; UI.deadSub.textContent = 'Marisa te lo dijo: no bebas nada de lo que te suban.';
+    UI.dead.classList.add('on'); MODE = 'dead'; eyelids(false); DRZ.v = 0; drowsy(0, 0);
+    if (isLocked()) { ST.ignoreUnlock = true; document.exitPointerLock(); }
+    P2.retry = () => {   // vuelta a cuando te deja la bandeja
+      goScene('sat_eve'); p2Env('eve'); P.pos.set(-104.5, 3, -20.6); P.eyeH = 1.62; P.yaw = p2Yaw(P.pos, new V3(-104.3, 3.6, -18.8)); P.pitch = -0.2;
+      const d = CASA.doors.h3; d.setOpen(false, true); d.angle = 0; d.g.rotation.y = d.base;
+      if (P2.tila) P2.tila.visible = true; P2.stage = 'eve_tray'; MODE = 'play'; setObjective('La tila. Ni se te ocurra bebértela.');
+    };
+  }, 20200);
+}
+function p2Night() {
+  P2.stage = 'night'; MODE = 'cine'; UI.prompt.innerHTML = ''; UI.fade.style.transition = 'opacity 1.6s'; UI.fade.style.opacity = 1;
+  if (P2.lighter) p2LighterOn(false);
+  setTimeout(() => {
+    UI.card.innerHTML = '<p class="on">03:04</p>'; UI.card.classList.add('on');
+    goScene('sat_night'); p2Env('night'); if (P2.tray) P2.tray.visible = false;
+    P.pos.set(-105.55, 3, -19.4); P.eyeH = 0.82; P.yaw = -Math.PI / 2 + 0.25; P.pitch = 0.1;   // tumbado, mirando hacia la pared de la 4
+  }, 1600);
+  setTimeout(() => { UI.card.classList.remove('on'); UI.fade.style.opacity = 0; }, 4200);
+  // tres golpes despacio en la pared, al lado de tu cabeza. Y otros tres.
+  const wall = new V3(-106.62, 3.9, -18.7), knock3 = () => { for (let i = 0; i < 3; i++) setTimeout(() => { DOORSND.knock(wall.clone(), 0.75, [0]); SFX.thump(wall.clone(), 0.45, 95); }, i * 950); };
+  setTimeout(knock3, 5400);
+  setTimeout(() => sub('Tres golpes. Despacio. En la pared, al lado de tu cabeza.', 3), 6800);
+  setTimeout(knock3, 10600);
+  setTimeout(() => sub('NICO: (susurrando) ...¿Marisa?', 2.4), 13600);
+  setTimeout(() => { const to = new V3(-104.45, 3, -20.2); P2.rise = { t: 0, from: P.pos.clone(), to, y0: 0.82, p0: P.pitch, yaw0: P.yaw, yaw1: p2Yaw(to, CASA.doors.h3.pos) }; }, 15200);
+  setTimeout(() => {
+    MODE = 'play'; P2.stage = 'night_go4'; P2.t4 = 0; setObjective('Ve a la habitación 4.');
+    CASA.doors.h3.locked = false; CASA.doors.h3.lockedText = 'Cerrada.';
+    const d4 = CASA.doors.h4; d4.locked = false; d4.ajar(); if (P2.room4) P2.room4.visible = true; if (P2.chairCol) P2.chairCol.on = true;
+    if (P2.lighterGot) setTimeout(() => sub('(F: encender el mechero)', 3), 700);
+    checkpoint();
+  }, 17200);
+}
+
+/* ---------------- 5. la habitación 4 de noche: el agujero, y la procesión por la ventana ---------------- */
+function p2HoleUI(on) {
+  let el = $('p2peep');
+  if (!el) { el = document.createElement('div'); el.id = 'p2peep'; el.style.cssText = 'position:fixed;inset:0;pointer-events:none;z-index:3;display:none;background:radial-gradient(circle at 50% 50%, rgba(0,0,0,0) 0, rgba(0,0,0,0) 27vmin, rgba(0,0,0,.85) 33vmin, #000 37vmin)'; document.body.appendChild(el); }
+  el.style.display = on ? 'block' : 'none';
+}
+function p2PeepHole() {
+  if (P2.peeped) { sub('Tu cama, vacía. Las sábanas revueltas.', 2.4); return; }
+  P2.peeped = true; MODE = 'cine'; UI.prompt.innerHTML = ''; const sv = { pos: P.pos.clone(), yaw: P.yaw, pitch: P.pitch, eye: P.eyeH }, lit = P2.lighter;
+  if (lit) p2LighterOn(false);
+  P.pos.set(-106.47, 3, -18.67); P.eyeH = 1.0; P.yaw = -1.3; P.pitch = -0.42;   // al otro lado de la pared: tu almohada a un palmo y la cama entera
+  UI.hud.classList.add('cine'); p2HoleUI(true); SFX.heartbeat(0.4); const mi = CASA.lights.moon.i; CASA.lights.moon.i = 1.7;
+  p2Seq([
+    [700, () => sub('Por el agujero se ve tu almohada. A un palmo.', 3)],
+    [3300, () => sub('NICO: (pensando) Desde aquí me han estado mirando dormir.', 3)],
+    [3400, () => { CASA.lights.moon.i = mi; p2HoleUI(false); UI.hud.classList.remove('cine'); P.pos.copy(sv.pos); P.yaw = sv.yaw; P.pitch = sv.pitch; P.eyeH = sv.eye; MODE = 'play'; if (lit) p2LighterOn(true); }],
+    [1800, () => p2OutsideNoise()],
+  ]);
+}
+function p2OutsideNoise() {
+  if (P2.noiseDone) return; P2.noiseDone = true;
+  if (SND.ctx) { for (let i = 0; i < 5; i++) setTimeout(() => mumble(new V3(-118 + i * 1.2, 1.4, -12), 2.6, 150 + i * 22), i * 650); dogFar(new V3(-60, 1, -120), 0.9); }
+  sub('Fuera se oyen voces. Mucha gente hablando bajito, como en un velatorio.', 3.2);
+  setTimeout(() => { setObjective('Mira por la ventana.'); P2.stage = 'night_win'; }, 2400);
+}
+function p2Procession() {
+  if (P2.procDone) return; P2.procDone = true; MODE = 'cine'; UI.prompt.innerHTML = ''; P2.stage = 'proc';
+  if (P2.lighter) p2LighterOn(false);
+  setFog(8, 80, 0x0b1019);
+  P2.procSave = { yaw: P.yaw };
+  P.pos.set(-109.7, 3, -18.14); P.eyeH = 1.6; P.yaw = Math.PI - 0.65; P.pitch = -0.36; P2.procCam = true;
+  // rodean el hostal por delante, con faroles, hacia la parte de atrás
+  const route = (dz) => [new V3(-97.2, 0, -11.2 + dz), new V3(-95.6, 0, -14.5), new V3(-95.4, 0, -27), new V3(-94.4, 0, -34)];
+  const people = [['ros', -124.6, 0], ['julian', -126.1, 0.35], ['manolo', -127.5, -0.3], ['marisa', -128.9, 0.25], ['ernesto', -130.3, -0.2]];
+  P2.procPeople = [];
+  for (const [k, x, dz] of people) {
+    if (k === 'ros') { rosarioShow(new V3(x, 0, -11.2 + dz), Math.PI / 2); p2Lantern('ros').off.set(0.24, 0.74, 0.12); p2RosWalk([new V3(x, 0, -11.2 + dz), ...route(dz)], 1.1, () => p2RosHide()); continue; }
+    const n = p2Npc(k, new V3(x, 0, -11.2 + dz), Math.PI / 2); if (!n) continue;
+    if (k === 'julian' || k === 'ernesto') p2Lantern(n);
+    walkTo(n, route(dz), () => p2Hide(k), 1.1); P2.procPeople.push(n);
+  }
+  P2.procFocus = null;
+  P2.chant = setInterval(() => { const a = P2.procPeople.find(n => n.g.visible); if (a && SND.ctx) mumble(a.g.position.clone().add(new V3(0, 1.5, 0)), 2.2, 145 + Math.random() * 70); else clearInterval(P2.chant); }, 1500);
+  p2Seq([
+    [2000, () => sub('Faroles. Vienen de detrás del restaurante, en fila, despacio.', 3.2)],
+    [4300, () => sub('NICO: (susurrando) ...Rosario. Julián. Y esa es... Marisa.', 3)],
+    [200, () => { P2.procFocus = NPC.marisa; }],
+    [3500, () => sub('NICO: (pensando) Va con ellos. ¿A dónde la llevan a estas horas?', 3)],
+    [4400, () => { P2.procCam = false; setFog(2.0, 17, 0x060504); P.pos.set(-109.7, 3, -19.1); P.pitch = 0; P.eyeH = 1.62; MODE = 'play'; P2.stage = 'night_follow'; setObjective('Síguelos sin que te vean. Sal por el balcón de tu habitación.'); }],
+  ]);
+}
+function p2ProcCamTick(dt) {   // asomado a la ventana: la vista sigue a la procesión (sin salirse del marco)
+  if (!P2.procCam) return;
+  let tx = 0, tz = 0, k = 0;
+  const f = P2.procFocus && P2.procFocus.g.visible ? [P2.procFocus.g.position] : P2.procPeople.filter(n => n.g.visible).map(n => n.g.position).concat(S.g.visible ? [S.pos] : []);
+  for (const p of f) { tx += p.x; tz += p.z; k++; } if (!k) return; tx /= k; tz /= k;
+  const dx = tx - P.pos.x, dz = tz - P.pos.z;
+  let yw = Math.atan2(-dx, -dz); while (yw < 0) yw += Math.PI * 2; yw = clamp(yw, Math.PI - 0.95, Math.PI + 0.95);
+  P.yaw = angLerp(P.yaw, yw, Math.min(1, dt * 1.4)); P.pitch += (Math.atan2(0.9 - (P.pos.y + P.eyeH), Math.hypot(dx, dz)) - P.pitch) * Math.min(1, dt * 1.4);
+}
+
+/* ---------------- 6. fuera: el balcón, rodear el hostal, la cancela y el camino ---------------- */
+function p2GoOut() {
+  P2.stage = 'out'; MODE = 'cine'; UI.prompt.innerHTML = ''; UI.fade.style.transition = 'opacity .8s'; UI.fade.style.opacity = 1;
+  const lit = P2.lighter; if (lit) p2LighterOn(false);
+  setTimeout(() => creakish(0.6), 500); setTimeout(() => creakish(0.4), 1300);
+  setTimeout(() => {
+    for (const k of ['julian', 'manolo', 'marisa', 'ernesto']) p2Hide(k); p2RosHide(); clearInterval(P2.chant);
+    goScene('sat_out'); HS.outside = true; p2Env('out'); nightAmbienceSet(0.42); if (SND.loops.amb) SND.loops.amb.out.gain.gain.setTargetAtTime(0.12, now(), 1);
+    P.pos.set(-103.8, 0, -16.1); P.eyeH = 1.62; P.yaw = -Math.PI / 2 - 0.5; P.pitch = 0;
+    SFX.thump(null, 0.6, 85);
+    if (P2.gateL) { P2.gateL.rotation.y = 1.35; P2.gateR.rotation.y = -1.25; } if (HW.gateCol) HW.gateCol.on = false;
+    if (P2.ermitaLit) P2.ermitaLit.visible = true; for (const k of ['ermDoor', 'ermSide', 'ermWin', 'candle']) P2.lights[k].on = true; if (P2.candle) P2.candle.visible = true;
+    p2GuideStart();
+    UI.fade.style.transition = 'opacity 1.2s'; UI.fade.style.opacity = 0;
+  }, 1700);
+  setTimeout(() => { MODE = 'play'; if (lit) p2LighterOn(true); sub('NICO: (pensando) Se han ido por detrás del hostal.', 3); setObjective('Síguelos.'); checkpoint(); }, 2900);
+}
+function creakish(v) { if (!SND.ctx) return; if (!playSnd('floor_creak', camera.position.clone().add(new V3(0, -0.5, 0)), v)) SFX.thump(null, 0.3, 120); }
+function mudStep(pos, vol, run) {   // pisadas en barro (grabación de pasos en tierra) o, si no está, un chapoteo sintético
+  if (!SND.ctx) return;
+  if (hasSnd('step_mud')) { playSnd('step_mud', pos, vol * (pos ? 1.25 : 0.95), { rate: (run ? 1.08 : 0.96) * (0.94 + Math.random() * 0.1), rev: 0.12 }); return; }
+  const t = now() + 0.02, out = pos ? spatial(pos, { vol: vol * 1.2, rev: 0.15 }) : flat(vol * 1.1, 0.05);
+  const s = nsrc('brown'), lp = filt('lowpass', 700, 1.2), g = gainNode(0); envAD(g, t, 0.006, 0.09, 0.9); s.connect(lp); lp.connect(g); g.connect(out.input); s.start(t, Math.random(), 0.2);
+}
+// uno se ha quedado atrás con su farol y sube por el camino a la ermita: síguelo, pero que no te vea
+function p2GuideStart() {
+  const g = p2Npc('manolo', new V3(-94.6, 0.006, -31.5), Math.PI); if (!g) { P2.guide = null; return; }
+  if (!P2.lan.some(l => l.who === g)) p2Lantern(g);
+  P2.guide = { n: g, pts: [new V3(-94.1, 0, -36), new V3(-94, 0, -52), new V3(-94.3, 0, -66), new V3(-96.6, 0, -76.5), new V3(-100.6, 0, -80.2), new V3(-102.6, 0, -80.9), new V3(-102.6, 0, -82.6)], speed: 1.05, alert: 0, cool: 0, looked: false };
+}
+function p2GuideTick(dt) {
+  const G = P2.guide; if (!G || !G.n.g.visible || P2.stage !== 'out') return;
+  const n = G.n, p = n.g.position, q = G.pts[0];
+  if (!q) { p2Hide('manolo'); P2.guide = null; return; }
+  const dpl = Math.hypot(P.pos.x - p.x, P.pos.z - p.z);
+  if (MODE !== 'play') return;
+  // se para y se da la vuelta: si estás demasiado cerca (o con el mechero encendido), te ve
+  if (G.alert > 0) {
+    G.alert -= dt; n.g.rotation.y = angLerp(n.g.rotation.y, Math.atan2(P.pos.x - p.x, P.pos.z - p.z), Math.min(1, dt * 2.5));
+    if (dpl < (P2.lighter ? 7 : 4)) { p2Seen(n); return; }
+    if (G.alert <= 0) { G.cool = 5; sub('...Sigue andando.', 1.8); }
+    return;
+  }
+  G.cool = Math.max(0, G.cool - dt);
+  const turn = (why) => { G.alert = 2.6; SFX.heartbeat(0.6); sub(why, 2.6); setTimeout(() => { if (P2.guide === G && G.alert > 0) sub('MANOLO: ...¿Hay alguien ahí?', 2.2); }, 900); };
+  if (dpl < 3.2) { p2Seen(n); return; }
+  if (!G.cool && (dpl < 6.5 || (P2.lighter && dpl < 11))) { turn(P2.lighter ? 'NICO: (pensando) El mechero... ¡Apágalo!' : 'Se ha parado. Se está dando la vuelta.'); return; }
+  if (!G.looked && G.pts.length === 4) { G.looked = true; if (dpl < 22) { turn('Se ha parado. Mira hacia atrás.'); return; } }   // a medio camino mira atrás una vez
+  const sp = dpl < 9 ? G.speed * 1.5 : dpl < 20 ? G.speed : 0;   // espera si te quedas atrás; si te acercas, aprieta el paso
+  if (sp <= 0) return;
+  const dx = q.x - p.x, dz = q.z - p.z, d = Math.hypot(dx, dz), st = sp * dt;
+  n.g.rotation.y = angLerp(n.g.rotation.y, Math.atan2(dx, dz), Math.min(1, dt * 5));
+  if (d <= st) { p.x = q.x; p.z = q.z; G.pts.shift(); } else { p.x += dx / d * st; p.z += dz / d * st; }
+  p.y = p2Gy(p.x, p.z, p.y);
+  G.step = (G.step || 0) + st; if (G.step > 0.75) { G.step = 0; SFX.step(p.clone().add(new V3(0, 0.1, 0)), p.z < -36 ? 'mud' : 'stone', 0.55, false, 0.9); }
+}
+function p2Seen(n) {
+  if (P2.stage !== 'out') return; P2.stage = 'seen'; MODE = 'cine'; const p = n.g.position;
+  P.yaw = p2Yaw(P.pos, p); P.pitch = 0.05; n.g.rotation.y = Math.atan2(P.pos.x - p.x, P.pos.z - p.z);
+  SFX.sting(1.0); P.shake = 0.6; sub('MANOLO: ¡EH! ¡AQUÍ! ¡ESTÁ AQUÍ FUERA!', 2.6);
+  setTimeout(() => { UI.fade.style.transition = 'opacity .5s'; UI.fade.style.opacity = 1; }, 1600);
+  setTimeout(() => {
+    UI.deadTxt.textContent = 'TE HAN VISTO'; UI.deadSub.textContent = 'Síguelos de lejos. Y con el mechero apagado.';
+    UI.dead.classList.add('on'); MODE = 'dead'; if (isLocked()) { ST.ignoreUnlock = true; document.exitPointerLock(); }
+    P2.retry = () => { if (P2.lighter) p2LighterOn(false); P.pos.set(-103.8, 0, -16.1); P.yaw = -Math.PI / 2 - 0.5; P.pitch = 0; P2.stage = 'out'; p2GuideStart(); MODE = 'play'; setObjective('Síguelos.'); };
+  }, 2400);
+}
+// lo que va pasando fuera según dónde estés
+function p2OutTick(dt) {
+  if (SCN.name !== 'sat_out') return;
+  if (P2.chantOn) { P2.chT = (P2.chT || 0) - dt; if (P2.chT <= 0) { P2.chT = 0.9 + Math.random() * 0.8; if (SND.ctx) mumble(new V3(-97 + (Math.random() - 0.5) * 8, 1.6, -88 + (Math.random() - 0.5) * 6), 2.4, 135 + Math.random() * 95); } }
+  if (MODE !== 'play') return;
+  const p = P.pos;
+  if (!P2.passGate && p.z < -37) { P2.passGate = true; sub('NICO: (pensando) La cancela, abierta. El camino sube a la ermita.', 3); dogFar(new V3(-70, 1, -110), 0.9); }
+  if (!P2.nearErm && p.z < -62) { P2.nearErm = true; P2.chantOn = true; sub('Dentro de la ermita rezan. Muchas voces, todas a la vez, en voz baja.', 3.2); setObjective('Que no te vean. Rodea la ermita.'); }
+  if (P2.nearErm && !P2.doorWarn && Math.hypot(p.x + 102.6, p.z + 81.0) < 4.2) { P2.doorWarn = true; sub('NICO: (pensando) Si me ven aquí, estoy muerto.', 2.6); }
+  if (!P2.atCem && p.z < -79 && p.x < -105) { P2.atCem = true; setObjective('El cementerio. Mira las tumbas.'); }
+  if (!P2.inCem && p.z < -84.4 && p.x < -104 && p.x > -124) { P2.inCem = true; sub('NICO: (pensando) Hay tumbas recientes. La tierra todavía está blanda.', 3); }
+}
+
+/* ---------------- 7. el cementerio: tu cruz, y Marisa detrás de ti ---------------- */
+function p2ReadGrave(gv) {
+  if (gv.kind === 'old') { sub(gv.name + '.', 2.2); return; }
+  if (gv.name === 'ANDRÉS MOLINA') { sub('«ANDRÉS MOLINA. 12-09-2006.»', 2.6); setTimeout(() => sub('NICO: (pensando) El chico desaparecido. El de los mensajes de Dani.', 3.2), 2800); return; }
+  if (gv.name === 'R. FERRER') { sub('«R. FERRER. 27-09-2006.»', 2.4); setTimeout(() => sub('NICO: (pensando) Ferrer... estaba en el libro de registro. «Viaja solo».', 3), 2600); return; }
+  if (gv.name === 'N. N.') { sub('«N. N. 30-09-2006.» Sin nombre. Solo la fecha.', 3); setTimeout(() => sub('NICO: (pensando) El 30 de septiembre. La página arrancada del libro.', 3), 3200); return; }
+  sub(`«${gv.name}. ${gv.date}.»`, 2.4);
+}
+function p2MyCross() {
+  if (P2.crossDone) return; P2.crossDone = true; P2.stage = 'cross'; MODE = 'cine'; UI.prompt.innerHTML = ''; P2.chantOn = false;
+  if (P2.guide) { p2Hide('manolo'); P2.guide = null; }
+  const c = P2.myCross;
+  P2.look = { to: new V3(c.x, 0.72, c.z - 0.1), k: 2.4 };
+  P2.approach = { t: 0, from: P.pos.clone(), to: new V3(c.x + 0.05, P.pos.y, c.z + 0.95) };
+  sub('«NICOLÁS ARRANZ. 15-10-2006.»', 3.2);
+  setTimeout(() => sub('NICO: (pensando) ...Es mañana.', 2.4), 3600);
+  setTimeout(() => SFX.heartbeat(0.55), 4300); setTimeout(() => SFX.heartbeat(0.62), 5150); setTimeout(() => SFX.heartbeat(0.7), 5950);
+  setTimeout(() => duckWorld(true, 0.5), 5600);
+  setTimeout(() => p2MarisaScare(), 7000);
+}
+const T_P2_MARISA2 = {
+  start: { line: 'Te dije que no bebieras. (Sonríe) Así venías tú solito.', opts: [['...¿Marisa?', 'x1'], ['(Echar a correr)', 'x2']] },
+  x1: { line: '¿Te creías que me llevaban a mí? Yo soy de aquí, cariño. De toda la vida. (Levanta el farol y grita) ¡ESTÁ AQUÍ!', end: 'run' },
+  x2: { line: '(Levanta el farol y grita) ¡ESTÁ AQUÍ! ¡EN EL CEMENTERIO!', end: 'run', fast: true },
+};
+function p2MarisaScare() {
+  const back = new V3(Math.sin(P.yaw), 0, Math.cos(P.yaw));   // detrás de la cámara
+  const mp = new V3(P.pos.x + back.x * 0.8, 0, P.pos.z + back.z * 0.8); mp.y = p2Gy(mp.x, mp.z, 0);
+  const m = p2Npc('marisa', mp, Math.atan2(P.pos.x - mp.x, P.pos.z - mp.z)); if (!m) { duckWorld(false); p2Chase(); return; }
+  m.home = m.g.position.clone(); const l = p2Lantern(m, new V3(0.1, 0.95, 0.3)); P2.marisaLan = l;
+  duckWorld(false, 0.03); SFX.sting(1.0); P.shake = 0.8; flash(0x000000, 0.3); P2.look = null;
+  npcStart(m, { tree: T_P2_MARISA2, wait: 0.75, onEnd: () => { m.watch = true; p2Chase(); } });
+  m.anim = { kind: 'lunge', t: 0, from: m.g.position.clone(), to: m.g.position.clone().lerp(P.pos.clone().setY(m.g.position.y), 0.2), dur: 0.12 };
+}
+
+/* ---------------- 8. ¡corre! Julián y Ernesto salen de la ermita a por ti ---------------- */
+function p2Chase(retry) {
+  P2.stage = 'chase'; MODE = 'play'; setObjective('¡Corre! Vuelve al hostal y sube por el balcón.');
+  if (retry) { P.pos.set(-115, 0, -82.0); P.yaw = 0.35; P.pitch = 0; P.fl = false; }
+  const mk = (k, p) => { const n = p2Npc(k, p, 0); if (n) { n.g.position.y = p2Gy(p.x, p.z, 0); p2Lantern(n); } return n; };
+  const a = mk('julian', new V3(-102.6, 0, -80.9)), b = mk('ernesto', new V3(-101.8, 0, -80.3));
+  // el rastro: primero lo que tienen que rodear para llegar a ti, luego tus pasos
+  P2.trail = [new V3(-104.5, 0, -81.6), new V3(-115, 0, -82.6), new V3(-115, 0, -85.4), P.pos.clone()];
+  if (retry) P2.trail = [P.pos.clone()];
+  P2.chase = { list: [a, b].filter(Boolean).map((n, i) => ({ n, i: 0, speed: 3.3 - i * 0.1, delay: retry ? 1.6 + i * 0.6 : 3.8 + i * 0.7 })), t: 0 };
+  setTension(1, true);
+  setTimeout(() => { SFX.thump(new V3(-102.6, 1.5, -81.2), 1.0, 60); DOORSND.close(new V3(-102.6, 1.4, -81.4), 1.0); }, 1700);
+  setTimeout(() => sub('JULIÁN: ¡Por el campo! ¡Que no llegue a la carretera!', 2.6), 2300);
+  checkpoint();
+}
+function p2ChaseTick(dt) {
+  const C = P2.chase; if (!C || P2.stage !== 'chase' || MODE !== 'play') return;
+  C.t += dt;
+  const last = P2.trail[P2.trail.length - 1]; if (Math.hypot(P.pos.x - last.x, P.pos.z - last.z) > 0.6) P2.trail.push(P.pos.clone());
+  for (const c of C.list) {
+    if (C.t < c.delay) continue; const n = c.n, p = n.g.position;
+    const direct = !segBlocked(new V3(p.x, 1.0, p.z), new V3(P.pos.x, 1.0, P.pos.z));
+    let tgt;
+    if (direct) { tgt = P.pos; c.i = Math.max(c.i, P2.trail.length - 1); }
+    else { tgt = P2.trail[Math.min(c.i, P2.trail.length - 1)]; if (Math.hypot(tgt.x - p.x, tgt.z - p.z) < 0.5 && c.i < P2.trail.length - 1) { c.i++; tgt = P2.trail[c.i]; } }
+    const dx = tgt.x - p.x, dz = tgt.z - p.z, d = Math.hypot(dx, dz), st = Math.min(3.75, c.speed + C.t * 0.008) * dt;
+    if (d > 0.01) { const m = Math.min(st, d); p.x += dx / d * m; p.z += dz / d * m; n.g.rotation.y = angLerp(n.g.rotation.y, Math.atan2(dx, dz), Math.min(1, dt * 8)); }
+    p.y = p2Gy(p.x, p.z, p.y);
+    c.step = (c.step || 0) + st; if (c.step > 1.0) { c.step = 0; SFX.step(p.clone().add(new V3(0, 0.1, 0)), p.z < -36 ? 'mud' : 'stone', 0.7, true, 1.0); }
+    if (Math.hypot(P.pos.x - p.x, P.pos.z - p.z) < 1.0) { p2Caught(n); return; }
+  }
+  C.hb = (C.hb || 0) - dt; if (C.hb <= 0) { C.hb = 0.5; SFX.heartbeat(0.4); }
+  C.sh = (C.sh || 6) - dt; if (C.sh <= 0) { C.sh = 7 + Math.random() * 5; const n = C.list[Math.floor(Math.random() * C.list.length)].n; mumble(n.g.position.clone().add(new V3(0, 1.6, 0)), 0.9, 120); }
+}
+function p2Caught(n) {
+  if (P2.stage !== 'chase') return; P2.stage = 'caught'; MODE = 'cine'; setTension(0);
+  const p = n.g.position; P.yaw = p2Yaw(P.pos, p); P.pitch = 0.12; n.g.rotation.y = Math.atan2(P.pos.x - p.x, P.pos.z - p.z);
+  jumpscare(1); P.shake = 1; flash(0xffffff, 0.3);
+  setTimeout(() => { UI.fade.style.transition = 'opacity .15s'; UI.fade.style.opacity = 1; }, 450);
+  setTimeout(() => {
+    UI.deadTxt.textContent = 'TE HAN COGIDO'; UI.deadSub.textContent = 'La fosa ya estaba cavada.';
+    UI.dead.classList.add('on'); MODE = 'dead'; if (isLocked()) { ST.ignoreUnlock = true; document.exitPointerLock(); }
+    P2.retry = () => {
+      for (const c of (P2.chase ? P2.chase.list : [])) p2Hide(c.n.key); P2.chase = null;
+      UI.fade.style.transition = 'opacity .8s'; UI.fade.style.opacity = 0; p2Chase(true);
+    };
+  }, 1500);
+}
+$('retryBtn').addEventListener('click', () => {
+  if (!P2.on || !P2.retry) { location.reload(); return; }
+  UI.dead.classList.remove('on'); const f = P2.retry; P2.retry = null; UI.fade.style.transition = 'opacity .8s'; UI.fade.style.opacity = 0; lockPointer(); f();
+});
+// trepar al balcón: a salvo... en principio
+function p2ClimbBack() {
+  if (P2.stage !== 'chase') return; P2.stage = 'climb'; MODE = 'cine'; UI.prompt.innerHTML = ''; setTension(0);
+  UI.fade.style.transition = 'opacity .45s'; UI.fade.style.opacity = 1; creakish(0.7); if (P2.lighter) p2LighterOn(false);
+  setTimeout(() => {
+    for (const k of ['julian', 'ernesto', 'marisa', 'manolo']) p2Hide(k); P2.chase = null; P2.guide = null;
+    goScene('sat_end'); HS.outside = false; p2Env('night'); nightAmbienceSet(0.05); if (SND.loops.amb) SND.loops.amb.out.gain.gain.setTargetAtTime(0.4, now(), 1);
+    if (P2.ermitaLit) P2.ermitaLit.visible = false; for (const k of ['ermDoor', 'ermSide', 'ermWin', 'candle']) P2.lights[k].on = false; if (P2.candle) P2.candle.visible = false;
+    if (P2.lights.moon4) P2.lights.moon4.on = false; if (P2.lights.park4) P2.lights.park4.on = false;
+    const d = CASA.doors.h3; d.setOpen(false, true); d.angle = 0; d.g.rotation.y = d.base; d.locked = true;
+    P.pos.set(-103.8, 3, -18.85); P.eyeH = 1.25; P.yaw = 0.08; P.pitch = -0.12;   // de rodillas, recién entrado por la ventana
+    // Rosario ya está aquí: sentada en tu cama, a oscuras
+    const sp = new V3(-105.05, 3 - 0.16, -20.45); rosarioShow(sp, Math.atan2(-103.8 - sp.x, -19.35 - sp.z)); S.sitK = 1; p2SitDress(true); rosarioNPC().home = S.pos.clone();
+    CASA.lights.parkGlow.on = false; CASA.lights.moon.i = 0.32;   // casi a oscuras: solo un poco de luna
+    if (P2.prints) P2.prints.visible = true; p2Mud(true);
+    UI.fade.style.transition = 'opacity 1s'; UI.fade.style.opacity = 0;
+  }, 800);
+  setTimeout(() => sub('NICO: (jadeando) ...Ya está. Ya está...', 2.6), 2200);
+  setTimeout(() => { P2.standUp = { t: 0 }; }, 3500);
+  setTimeout(() => {   // clic: se enciende la luz
+    SFX.click(new V3(-104, 4.8, -21), 0.6); CASA.lights.h3.on = true; CASA.lights.h3.i = 1.15; CASA.lights.moon.i = 0.8;
+    SFX.sting(1.0); P.shake = 0.6;
+    P2.look = { to: new V3(-105.0, 3 + 1.12, -20.4), k: 9 };
+    setTimeout(() => { P2.look = null; talk(rosarioNPC(), T_P2_ROS_END, () => p2End(), 0.7); }, 900);
+  }, 6200);
+}
+const T_P2_ROS_END = { start: { line: '(Tiene los zapatos llenos de barro. Se mira las manos, despacio) ¿Dónde estabas, hijo?', end: 'end' } };
+function p2Mud(on) {   // barro en los zapatos de Rosario
+  if (!S.proc) return; const B = S.proc.B;
+  if (!P2.mudM) {
+    P2.mudM = []; const m = new THREE.MeshBasicMaterial({ color: 0x22160c });
+    for (const side of ['L', 'R']) {
+      const shin = B['shin' + side]; if (!shin) continue;
+      const foot = shin.children.find(c => c.isBone) || null, at = foot || shin;
+      S.g.updateMatrixWorld(true);
+      const ws = new V3(); at.getWorldScale(ws);
+      const mesh = new THREE.Mesh(new THREE.BoxGeometry(0.12 / ws.x, 0.07 / ws.y, 0.2 / ws.z), m); mesh.frustumCulled = false;
+      if (!foot) { const tip = new V3(0, 0, 0); shin.localToWorld(tip); mesh.position.set(0, 0.42 / ws.y, 0); }
+      at.add(mesh); P2.mudM.push(mesh);
+    }
+  }
+  for (const m of P2.mudM) m.visible = on;
+}
+// la falda larga y el delantal (cilindros sueltos) se inclinan hacia delante, sobre los muslos
+function p2SitDress(on) {
+  if (!P2.dress) { P2.dress = []; S.g.traverse(o => { if (o.isMesh && o.geometry && o.geometry.type === 'CylinderGeometry' && o.geometry.parameters.openEnded) P2.dress.push({ o, p: o.position.clone(), r: o.rotation.clone(), s: o.scale.clone(), h: o.geometry.parameters.height }); }); }
+  for (const d of P2.dress) {
+    const o = d.o; if (!on) { o.position.copy(d.p); o.rotation.copy(d.r); o.scale.copy(d.s); continue; }
+    const th = -1.22, k = 0.8, h2 = d.h / 2 * k, top = d.p.y + d.h / 2;
+    o.rotation.set(th, d.r.y, d.r.z); o.scale.set(d.s.x, d.s.y * k, d.s.z);
+    o.position.set(d.p.x, top - h2 * Math.cos(th) - 0.03, d.p.z - h2 * Math.sin(th));
+  }
+}
+// sentada: muslos hacia delante, rodillas dobladas, un poco encorvada y las manos en el regazo
+function p2Sit(rot, right, B) {
+  const k = S.sitK;
+  rot(B.thighL, right, 1.45 * k); rot(B.thighR, right, 1.45 * k);
+  rot(B.shinL, right, -1.45 * k); rot(B.shinR, right, -1.45 * k);
+  rot(B.spine, right, 0.1 * k); rot(B.upper_armL, right, 0.35 * k); rot(B.upper_armR, right, 0.35 * k); rot(B.forearmL, right, 0.75 * k); rot(B.forearmR, right, 0.75 * k);
+}
+function p2End() {
+  MODE = 'cine'; UI.fade.style.transition = 'opacity 2s'; UI.fade.style.opacity = 1; setTension(0);
+  setTimeout(() => {
+    $('endTitle').textContent = 'SÁBADO';
+    UI.endTxt.innerHTML = `<p>Nico no contesta. Rosario se levanta, le da dos palmaditas en la mejilla y sale.</p><p>Esta vez sí echa la llave.</p><p>Mañana es domingo. En la cruz ya pone su nombre.</p><p style="color:#8a8378;font-size:20px">Parte 2 de 4 · Tiempo: ${Math.max(1, Math.round(ST.playT / 60))} min</p><p style="color:#a3121b;font-size:24px;letter-spacing:3px">Continuará: DOMINGO</p>`;
+    UI.end.classList.add('on'); MODE = 'end'; UI.hud.classList.remove('on'); $('p2Next').style.display = 'none';
+    if (isLocked()) { ST.ignoreUnlock = true; document.exitPointerLock(); }
+  }, 2200);
+}
+
+/* ---------------- mejoras para las dos partes ---------------- */
+// la chimenea de la salita suena con su grabación en bucle: más o menos fuerte según la hora, y nada fuera del hostal
+const FIRE = { src: null, out: null, pos: new V3(-111.4, 0.6, -21.3) };
+function fireLoop() {
+  if (!SND.ctx) return false; if (FIRE.src) return true;
+  if (!hasSnd('fire')) { if (!FIRE.wait) FIRE.wait = setTimeout(() => { FIRE.wait = null; fireLoop(); }, 1000); return false; }
+  const b = SNDF.bufs.fire[0], s = SND.ctx.createBufferSource(); s.buffer = b; s.loop = true; s.loopStart = 0.06; s.loopEnd = b.duration - 0.06;
+  FIRE.out = spatial(FIRE.pos, { vol: 0, rev: 0.22, ref: 1.6 }); s.connect(FIRE.out.input); s.start(now(), 0.06 + Math.random() * 10); FIRE.src = s; HSND.fireRec = true;
+  const upd = () => {
+    const sc = SCN.name, v = (sc === 'casa' || sc === 'room' || sc === 'sat_eve') ? 0.85 : sc === 'sat_am' ? 0.75 : (sc === 'night' || sc === 'sat_night' || sc === 'sat_end') ? 0.26 : 0;
+    FIRE.out.gain.gain.setTargetAtTime(v, now(), 0.8); FIRE.out.occ.frequency.setTargetAtTime(occlusionFreq(FIRE.pos), now(), 0.3); setTimeout(upd, 500);
+  };
+  upd(); return true;
+}
+
+/* ---------------- interacciones de la parte 2 ---------------- */
+function setupPart2() {
+  const is = (st) => P2.on && P2.stage === st, sc = (n) => P2.on && SCN.name === n;
+  // desayuno, la servilleta, el libro y el teléfono
+  interact(new V3(-109.3, 0.85, -25.6), 1.8, () => is('am_down') ? 'Sentarte a desayunar' : null, () => p2Breakfast());
+  interact(new V3(-109.36, 0.8, -25.29), 1.5, () => is('am_napkin') ? 'Coger la servilleta' : null, () => {
+    if (P2.napkin) P2.napkin.visible = false; GAME.openNote('servilleta'); P2.lighterGot = true; P2.stage = 'am_room4';
+    setTimeout(() => setObjective('Ve a la habitación 4.'), 600);
+  });
+  interact(CASA.spots.book.clone().add(new V3(0, 0.05, 0)), 1.8, () => sc('sat_am') ? 'Leer el libro de registro' : null, () => {
+    NOTES.libro2 = NOTES.libro2.replace('{solo}', HS.flags.saidSolo ? 'viaja solo' : 'le espera un amigo'); GAME.openNote('libro2');
+  });
+  interact(CASA.spots.phone.clone(), 1.5, () => sc('sat_am') ? 'Descolgar el teléfono' : null, () => { SFX.click(CASA.spots.phone.clone(), 0.4); sub('Nada. Ni tono. Alguien ha cortado el cable a ras de la pared.', 3); });
+  // la 4 por la mañana: llamar, y luego la cerradura
+  const d4 = CASA.doors.h4;
+  d4.verbFn = () => !P2.on ? 'Abrir' : (P2.stage === 'am_room4' ? (P2.knocked4 ? 'Mirar por la cerradura' : 'Llamar') : 'Abrir');
+  d4.onTry = (d) => {
+    if (!P2.on || P2.stage !== 'am_room4') return false;
+    if (!P2.knocked4) { P2.knocked4 = true; DOORSND.knock(d.pos.clone(), 0.9, [0, 0.3, 0.6]); P2.scrape = true; setTimeout(() => sub('Nadie contesta. Pero dentro se oye algo: alguien rascando la pared.', 3.2), 1800); setTimeout(() => { if (P2.stage === 'am_room4') P2.scrape = false; }, 7000); return true; }
+    p2Keyhole(); return true;
+  };
+  // Ramiro y la puerta de la calle
+  const T_P2_RAMIRO = {
+    start: { line: '¿Vas a algún sitio?', opts: [['A la calle. A tomar el aire.', 'r1'], ['¿Dónde está mi coche?', 'r2'], ['(No contestar)', 'r3']] },
+    r1: { line: 'Con esta lluvia no. Y con los perros sueltos, menos. La puerta está cerrada. Por tu bien.', end: 'ok' },
+    r2: { line: 'Donde tiene que estar. (Se ríe sin ruido) Siéntate, chaval. Aquí no se le hace daño a nadie que se porta bien.', end: 'ok' },
+    r3: { line: '...Rosario dice que eres buen chico. Ojalá.', end: 'ok' },
+  };
+  const ramiroTalk = () => { P2.ramiroTalk = true; talk(NPC.ramiro, T_P2_RAMIRO, () => { if (NPC.ramiro) NPC.ramiro.watch = true; }, 0.2); };
+  CASA.doors.front.onTry = ((orig) => (d) => {
+    if (P2.on && SCN.name === 'sat_am') { if (!P2.ramiroTalk && NPC.ramiro && NPC.ramiro.g.visible) { ramiroTalk(); return true; } sub('Cerrada con llave. Y la llave no está puesta.', 2.4); return true; }
+    if (P2.on) { sub('Cerrada con llave.', 2); return true; }
+    return orig ? orig(d) : false;
+  })(CASA.doors.front.onTry);
+  interact(CASA.spots.ramiro.clone().add(new V3(0, 1.5, 0)), 2.0, () => (sc('sat_am') && NPC.ramiro && NPC.ramiro.g.visible && !P2.ramiroTalk) ? 'Hablar con el viejo' : null, () => ramiroTalk());
+  // tu habitación: descansar, la tila, dormir, el balcón
+  interact(CASA.spots.bed.clone().add(new V3(0, 0.6, 0)), 1.8, () => !P2.on ? null : is('am_back') ? 'Tumbarte un rato' : is('eve_poured') ? 'Hacerte el dormido' : is('eve_tray') ? 'Acostarte' : null, () => {
+    if (P2.stage === 'am_back') p2Evening(); else if (P2.stage === 'eve_poured') p2Night(); else sub('NICO: (pensando) Antes, la tila. Que no se note que no me la he tomado.', 3);
+  });
+  interact(new V3(-104.3, 3.66, -18.85), 1.5, () => is('eve_tray') && P2.hasTray ? (P2.drinkWarned ? 'Bebértela de todas formas' : 'Beber la tila') : null, () => {
+    if (!P2.drinkWarned) { P2.drinkWarned = true; sub('NICO: (pensando) «No bebas nada de lo que te suban.»', 3); return; }
+    p2DrinkBad();
+  });
+  interact(CASA.spots.window3.clone().add(new V3(0, 1.5, 0.2)), 1.7, () => !P2.on ? null : is('eve_tray') ? 'Tirar la tila por la ventana' : is('night_follow') ? 'Salir al balcón' : (sc('sat_am') ? 'Mirar por la ventana' : sc('sat_night') && !is('night_follow') ? 'Mirar por la ventana' : null), () => {
+    if (P2.stage === 'night_follow') { p2GoOut(); return; }
+    if (P2.stage === 'eve_tray') { p2PourTila(); return; }
+    if (SCN.name === 'sat_am') sub('Llueve sobre el aparcamiento. Los camiones siguen ahí. De tu coche, ni rastro.', 3); else sub('El aparcamiento, a oscuras. La farola naranja. Nada más.', 2.6);
+  });
+  // la habitación 4 de noche
+  const r4 = () => sc('sat_night') && P2.room4 && P2.room4.visible;
+  interact(new V3(-106.72, 3.89, -18.67), 1.5, () => r4() && P2.stage !== 'proc' ? 'Mirar por el agujero' : null, () => p2PeepHole());
+  interact(new V3(-106.97, 3.45, -18.67), 1.3, () => r4() && !P2.chairSeen ? 'Mirar la silla' : null, () => { P2.chairSeen = true; sub('Una silla pegada a la pared, de cara a ella. En el suelo, un cenicero lleno de colillas.', 3.4); });
+  interact(new V3(-111.0, 3.6, -19.4), 1.7, () => r4() && !P2.strapsSeen ? 'Mirar la cama' : null, () => { P2.strapsSeen = true; sub('Correas de cuero atadas al cabecero y a los pies de la cama. Recién apretadas.', 3.2); });
+  interact(new V3(-109.93, 3.08, -20.57), 1.4, () => r4() && !P2.shoeSeen ? 'Mirar el zapato' : null, () => { P2.shoeSeen = true; sub('Un zapato de mujer, granate. Marisa lo llevaba esta mañana.', 2.8); });
+  interact(new V3(-109.7, 4.5, -18.15), 1.7, () => r4() && (is('night_win') || is('night_go4')) ? 'Mirar por la ventana' : null, () => { if (P2.stage === 'night_win') p2Procession(); else sub('El aparcamiento, a oscuras. No se mueve nada.', 2.4); });
+  // fuera: las tumbas, tu cruz, la puerta de la ermita y el balcón de vuelta
+  for (const gv of (P2.graves || [])) interact(gv.p.clone(), 1.6, () => sc('sat_out') && P2.stage === 'out' ? (gv.kind === 'old' ? 'Mirar la lápida' : 'Leer la cruz') : null, () => p2ReadGrave(gv));
+  if (P2.myCross) interact(P2.myCross.clone(), 1.7, () => sc('sat_out') && P2.stage === 'out' ? 'Leer la cruz nueva' : null, () => p2MyCross());
+  interact(new V3(-102.6, 1.3, -81.6), 2.0, () => sc('sat_out') && P2.stage === 'out' ? 'Asomarte a la puerta' : null, () => sub('NICO: (pensando) Ni de coña. Están todos ahí dentro.', 2.6));
+  interact(new V3(-103.8, 1.3, -16.5), 2.0, () => P2.on && P2.stage === 'chase' ? 'Trepar al balcón' : (sc('sat_out') && P2.stage === 'out' ? 'Volver por el balcón' : null), () => { if (P2.stage === 'chase') p2ClimbBack(); else sub('NICO: (pensando) No. Tengo que saber a dónde se la llevan.', 2.4); });
+}
+
+/* ---------------- por fotograma ---------------- */
+function p2Tick(dt) {
+  if (!P2.on) return;
+  p2RosTick(dt); p2Rise(dt); p2RainTick(dt); p2LanternTick(); p2FlameTick(dt); p2ProcCamTick(dt); p2GuideTick(dt); p2OutTick(dt); p2ChaseTick(dt);
+  // un diálogo que acaba en escena (o en el móvil) no llega a soltarse solo: se suelta aquí
+  if (MODE !== 'dlg' && DLG.npc && DLG.npc.anim && DLG.npc.anim.kind === 'release') { if (NPC_FILL) NPC_FILL.on = false; DLG.npc.anim = null; DLG.npc = null; }
+  if (P2.seat) { const s = P2.seat; s.t = Math.min(1, s.t + dt / 1.2); const k = smooth(s.t); P.pos.lerpVectors(s.from, s.to, k); P.eyeH = lerp(s.y0, s.y1, k); P.yaw = angLerp(s.yaw0, s.yaw1, k); if (MODE === 'cine') P.pitch = lerp(s.p0, s.p1, k); if (s.t >= 1) P2.seat = null; }
+  if (P2.approach) { const a = P2.approach; a.t = Math.min(1, a.t + dt / 1.6); P.pos.lerpVectors(a.from, a.to, smooth(a.t)); P.pos.y = p2Gy(P.pos.x, P.pos.z, P.pos.y); if (a.t >= 1) P2.approach = null; }
+  if (P2.khTrack && P2.khTrack.g.visible) { const q = P2.khTrack.g.position; P2.look = { to: new V3(q.x, q.y + 1.3, q.z), k: 5 }; }
+  if (P2.candleFlame && P2.candle.visible) { const tt = performance.now() / 1000; P2.candleFlame.scale.set(0.05 + 0.006 * Math.sin(tt * 13), 0.1 + 0.012 * Math.sin(tt * 9.1) * Math.sin(tt * 4.3), 1); }
+  if (P2.standUp) { const s = P2.standUp; s.t = Math.min(1, s.t + dt / 1.4); const k = smooth(s.t); P.eyeH = lerp(1.25, 1.62, k); P.pos.z = lerp(-18.85, -19.35, k); if (s.t >= 1) P2.standUp = null; }
+  if (P2.look && MODE === 'cine') { const L = P2.look, dx = L.to.x - P.pos.x, dz = L.to.z - P.pos.z, dy = L.to.y - (P.pos.y + P.eyeH); P.yaw = angLerp(P.yaw, Math.atan2(-dx, -dz), Math.min(1, dt * L.k)); P.pitch += (Math.atan2(dy, Math.hypot(dx, dz)) - P.pitch) * Math.min(1, dt * L.k); }
+  if (P2.scrape && SND.ctx) { P2.scT = (P2.scT || 0) - dt; if (P2.scT <= 0) { P2.scT = 0.3 + Math.random() * 0.25; const t = now(), o = spatial(new V3(-107.0, 3.9, -19.0), { vol: 0.5, rev: 0.2 }), s = nsrc('white'), bp = filt('bandpass', 1500 + Math.random() * 900, 2.5), g = gainNode(0); envAD(g, t, 0.03, 0.17, 0.5); s.connect(bp); bp.connect(g); g.connect(o.input); s.start(t, Math.random(), 0.3); } }
+  // en la 4 de noche: si no te asomas al agujero, al rato se oyen igual las voces de fuera
+  if (P2.stage === 'night_go4' && MODE === 'play' && P.pos.x < -106.7 && P.pos.y > 2) { P2.t4 = (P2.t4 || 0) + dt; if (P2.t4 > 25) p2OutsideNoise(); }
+}
+
+/* =====================================================================
    BLOQUE 13 — controles táctiles (móvil, en vertical o apaisado):
    joystick a la izquierda, arrastrar a la derecha para mirar y botones.
    ===================================================================== */
@@ -7265,7 +8314,7 @@ window.TOUCH = TOUCH;
     if (!play && sid !== null) { sid = null; homeStick(); }
     if (!play) lid = null;
     $t('tcUse').classList.toggle('ready', play && !!(ST.best || P.hidden));
-    $t('tcFl').classList.toggle('lit', !!(ST.hasFL && P.fl)); $t('tcFl').style.display = ST.hasFL ? '' : 'none';
+    const p2l = typeof P2 !== 'undefined' && P2.on && P2.lighterGot; $t('tcFl').classList.toggle('lit', !!((ST.hasFL && P.fl) || (p2l && P2.lighter))); $t('tcFl').style.display = (ST.hasFL || p2l) ? '' : 'none';
     $t('tcCr').classList.toggle('lit', !!P.crouch); $t('tcRun').classList.toggle('lit', TOUCH.run);
     requestAnimationFrame(tick);
   })();

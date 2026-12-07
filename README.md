@@ -6,13 +6,14 @@
 
 Eres Nico. Vas a pasar el fin de semana con tu amigo Dani, pero el coche te deja tirado de noche en mitad de la sierra. El único sitio para dormir es el Hostal-Restaurante El Cruce. La dueña es muy amable. Demasiado.
 
-Terror en primera persona al estilo Fears to Fathom. Sin fantasmas: aquí lo que da miedo son las personas. El juego sale por partes y esta es la **Parte 1 de 4: VIERNES**.
+Terror en primera persona al estilo Fears to Fathom. Sin fantasmas: aquí lo que da miedo son las personas. El juego sale por partes. Ya están la **Parte 1: VIERNES** y la **Parte 2: SÁBADO** (de 4).
 
 ## Cómo jugar
 
 1. Pulsa **Code → Download ZIP** y descomprímelo.
 2. Abre `index.html` con Chrome, Edge o Firefox. Deja `snd_data.js` en la misma carpeta, que son los sonidos. No hace falta instalar nada ni tener internet.
 3. Ponte cascos.
+4. En el menú elige **PARTE 1 · VIERNES** o **PARTE 2 · SÁBADO**. Al acabar la primera sale el botón para seguir con la segunda.
 
 | Tecla | Acción |
 |---|---|
@@ -20,13 +21,25 @@ Terror en primera persona al estilo Fears to Fathom. Sin fantasmas: aquí lo que
 | Ratón | Mirar |
 | Shift | Correr |
 | C | Agacharse |
-| F | Linterna |
+| F | Luz (linterna o mechero) |
 | E | Usar / hablar |
 | M | Mirar el móvil |
 | 1 2 3 | Elegir respuesta |
 | Esc | Pausa |
 
-## Capturas
+## Parte 2: SÁBADO
+
+*Llueve. La puerta sigue cerrada con llave desde fuera. Rosario te ha preparado el desayuno y tiene tu móvil. Esta noche hay algo en la ermita.*
+
+![El sábado por la mañana, en la salita](capturas/sabado_salita.jpg)
+
+![Llueve sobre el aparcamiento](capturas/sabado_lluvia.jpg) ![La habitación 4](capturas/sabado_cerradura.jpg)
+
+![El pasillo de noche, con el mechero](capturas/sabado_pasillo.jpg) ![Faroles por la ventana](capturas/sabado_procesion.jpg)
+
+![La ermita](capturas/sabado_ermita.jpg)
+
+## Capturas de la parte 1
 
 ![Recepción](capturas/recepcion.jpg)
 

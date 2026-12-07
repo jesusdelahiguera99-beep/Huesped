@@ -10,7 +10,10 @@ HUÉSPED usa recursos de otras personas con licencias libres que piden nombrarla
 ## Sonidos
 
 - Freesound.org: cuerdas «orchestral horror swarm chaotic string jumpscare» de tommasomotteran, y puertas, pestillo, llave, perros, suelo, capó y mordiscos de varios autores.
-- Pasos: Veloren (GPL-3.0).
+- Del juego libre [Veloren](https://veloren.net):
+  - Pasos en piedra y madera (alfy, GPL-3.0) y en tierra (Pfau, GPL-3.0).
+  - Lluvia y trueno (Zesterer, GPL-3.0) y el fuego de la chimenea (Ellinia, GPL-3.0).
+  - Grillos y agua (DaforLynx, CC BY 4.0) y el búho (CC BY 4.0).
 - Puertas: CGEffex y bennstir; armario: Percy Duke (CC BY 3.0, vía Minetest Game).
 - Mueble arrastrado: SCP: Containment Breach (Regalis11 y colaboradores, CC BY-SA 3.0).
 
