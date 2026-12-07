@@ -7955,9 +7955,17 @@ function p2Seen(n) {
     P2.retry = () => { if (P2.lighter) p2LighterOn(false); P.pos.set(-103.8, 0, -16.1); P.yaw = -Math.PI / 2 - 0.5; P.pitch = 0; P2.stage = 'out'; p2GuideStart(); MODE = 'play'; setObjective('Síguelos.'); };
   }, 2400);
 }
+// fuera no se puede uno escapar por la carretera ni perderse en el monte (la historia sigue el domingo)
+function p2Bounds() {
+  const p = P.pos; let hit = '';
+  if (p.z > -36) { if (p.z > -5.6) { p.z = -5.6; hit = 'road'; } if (p.x < -150) { p.x = -150; hit = 'monte'; } if (p.x > -62) { p.x = -62; hit = 'monte'; } }
+  else { if (p.x < -138) { p.x = -138; hit = 'monte'; } if (p.x > -72) { p.x = -72; hit = 'monte'; } if (p.z < -104) { p.z = -104; hit = 'monte'; } }
+  if (hit && performance.now() - (P2.bT || 0) > 6000) { P2.bT = performance.now(); sub(hit === 'road' ? 'NICO: (pensando) ¿Andando por la carretera, de noche? Con los perros sueltos no llego ni a la primera curva.' : 'NICO: (pensando) Por ahí solo hay monte. Me perdería.', 3.2); }
+}
 // lo que va pasando fuera según dónde estés
 function p2OutTick(dt) {
   if (SCN.name !== 'sat_out') return;
+  if (MODE === 'play') p2Bounds();
   if (P2.chantOn) { P2.chT = (P2.chT || 0) - dt; if (P2.chT <= 0) { P2.chT = 0.9 + Math.random() * 0.8; if (SND.ctx) mumble(new V3(-97 + (Math.random() - 0.5) * 8, 1.6, -88 + (Math.random() - 0.5) * 6), 2.4, 135 + Math.random() * 95); } }
   if (MODE !== 'play') return;
   const p = P.pos;
