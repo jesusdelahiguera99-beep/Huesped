@@ -58,7 +58,7 @@ Los números: abajo de la 1 a la 6, arriba de la 7 a la 12. Nico duerme en la 9 
 ## Fases
 
 1. **Coches nuevos** (hecho): cinco modelos distintos en la carretera, el escarabajo de Rosario en el aparcamiento y el coche del dependiente en la gasolinera.
-2. **Versión de prueba para pasear:** el motel y la recepción puestos en su sitio, con luces de noche, para recorrerlo andando y ver si gusta antes de tocar la historia. Va en un enlace aparte.
+2. **Versión de prueba para pasear** (hecho): el motel, la recepción y el parque infantil puestos en su sitio, con luces de noche, para recorrerlo andando y ver si gusta antes de tocar la historia. Va en un enlace aparte.
 3. **Parte 1 con el motel:** llegar, registrarse, subir a la 9, la cena y la noche.
 4. **Parte 2 con el motel:** el desayuno en recepción, el despacho, la 10 con el agujero, la ventana del baño y la vuelta.
 5. **Pruebas completas** (parte 1, parte 2 con sus tres finales, móvil) y se publica en el enlace de siempre.
