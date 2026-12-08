@@ -13,7 +13,7 @@ Terror en primera persona al estilo Fears to Fathom. Sin fantasmas: aquí lo que
 1. Pulsa **Code → Download ZIP** y descomprímelo.
 2. Abre `index.html` con Chrome, Edge o Firefox. Deja `snd_data.js` en la misma carpeta, que son los sonidos. No hace falta instalar nada ni tener internet.
 3. Ponte cascos.
-4. En el menú elige **PARTE 1 · VIERNES** o **PARTE 2 · SÁBADO**. Al acabar la primera sale el botón para seguir con la segunda.
+4. Pulsa **EMPEZAR**. Al acabar el viernes, el sábado empieza solo. Si ya lo terminaste alguna vez, en el menú sale **CONTINUAR** para empezar en el sábado.
 
 | Tecla | Acción |
 |---|---|
@@ -29,7 +29,7 @@ Terror en primera persona al estilo Fears to Fathom. Sin fantasmas: aquí lo que
 
 ## Parte 2: SÁBADO
 
-*Llueve. La puerta sigue cerrada con llave desde fuera. Rosario te ha preparado el desayuno y tiene tu móvil. Esta noche hay algo en la ermita.*
+*Llueve. La puerta sigue cerrada con llave desde fuera. Rosario te ha preparado el desayuno y dice que no sabe dónde está tu móvil. Esta noche hay algo en la ermita.*
 
 ![El sábado por la mañana, en la salita](capturas/sabado_salita.jpg)
 

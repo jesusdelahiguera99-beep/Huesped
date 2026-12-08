@@ -37,7 +37,7 @@ canvas#c{position:fixed;inset:0;width:100%;height:100%;display:block;image-rende
 #hud.cine::before,#hud.cine::after{content:'';position:absolute;left:0;right:0;height:11vh;background:#000}
 #hud.cine::before{top:0}#hud.cine::after{bottom:0}
 #hud.cine #subs{bottom:2.2vh;z-index:1;font-size:26px}
-#phone{position:fixed;right:6vw;bottom:-480px;width:250px;transition:bottom .35s ease;z-index:6;pointer-events:auto}
+#phone{position:fixed;right:6vw;bottom:-110vh;width:250px;transition:bottom .35s ease;z-index:6;pointer-events:auto}
 #phone.on{bottom:3vh}
 .ph-body{background:linear-gradient(#3a3d42,#1e2024);border-radius:26px 26px 18px 18px;padding:18px 16px 24px;box-shadow:0 10px 30px #000a,inset 0 2px 0 #5a5e64}
 .ph-brand{text-align:center;color:#8a8e94;font-size:13px;letter-spacing:3px;margin-bottom:6px}
@@ -166,7 +166,7 @@ body.touch #lock .dial i{font-size:30px;height:40px;line-height:40px}
 <div id="menu" class="screen on">
   <div class="title">HUÉSPED</div>
   <div class="sub">LA SIERRA · OCTUBRE DE 2006</div>
-  <div class="parts"><button class="btn" id="startBtn">PARTE 1 · VIERNES</button><button class="btn" id="p2Btn">PARTE 2 · SÁBADO</button></div>
+  <div class="parts"><button class="btn" id="startBtn">EMPEZAR</button><button class="btn" id="p2Btn" style="display:none">CONTINUAR</button></div>
   <div class="panel">
     <label for="sens">Sensibilidad del ratón</label><input id="sens" type="range" min="0.3" max="2.5" step="0.05" value="1">
     <label for="bright">Brillo</label><input id="bright" type="range" min="0.7" max="1.8" step="0.05" value="1">
@@ -193,7 +193,6 @@ body.touch #lock .dial i{font-size:30px;height:40px;line-height:40px}
 <div id="end" class="screen">
   <div class="title" id="endTitle" style="font-size:clamp(48px,9vw,96px)">VIERNES</div>
   <div id="endTxt"></div>
-  <button class="btn" id="p2Next" style="display:none">CONTINUAR: PARTE 2</button>
   <button class="btn small" id="againBtn">JUGAR OTRA VEZ</button>
 </div>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
@@ -6862,7 +6861,8 @@ function finalSleep(scared) {
   MODE = 'cine'; UI.fade.style.transition = 'opacity 2s'; UI.fade.style.opacity = 1;
   setTimeout(() => {
     UI.endTxt.innerHTML = (scared ? `<p>Por la mañana, la puerta sigue cerrada con llave. Desde fuera.</p><p>El móvil ya no está. Nadie sabe que Nico está aquí.</p>` : `<p>Nico no vuelve a dormirse. Escucha cada crujido de la casa hasta que la ventana se pone gris.</p><p>En el móvil, el último mensaje sigue sin enviar.</p>`) + `<p style="color:#8a8378;font-size:20px">Parte 1 de 4 · Tiempo: ${Math.floor(ST.playT / 60)} min</p><p style="color:#a3121b">Continuará: SÁBADO</p>`;
-    UI.end.classList.add('on'); MODE = 'end'; UI.hud.classList.remove('on'); if (typeof p1Done === 'function') p1Done(scared);
+    if (typeof p1Done === 'function' && p1Done(scared)) return;   // el sábado empieza seguido, sin pantalla de fin
+    UI.end.classList.add('on'); MODE = 'end'; UI.hud.classList.remove('on');
     if (isLocked()) { ST.ignoreUnlock = true; document.exitPointerLock(); }
   }, 2200);
 }
@@ -7178,24 +7178,26 @@ function finTick(dt) {
   if (S.g.visible && F.t > 13) { F.hb = (F.hb || 0) - dt; if (F.hb <= 0) { F.hb = Math.max(0.55, 1.3 - (F.t - 13) * 0.03); SFX.heartbeat(0.35 + Math.min(0.35, (F.t - 13) * 0.015)); } }
 }
 /* =====================================================================
-   HUÉSPED — PARTE 2: SÁBADO
-   Mañana de lluvia en el hostal. Rosario te enseña tus mensajes (los ha
-   escrito ella), Marisa te deja una servilleta, el ojo en la cerradura de la 4.
-   Por la noche: la tila, los golpes en la pared, el agujero, la procesión de
-   faroles, el cementerio y tu nombre en una cruz. Al volver, Rosario te espera
-   sentada en tu cama.
+   HUÉSPED — PARTE 2: SÁBADO (empieza sola al acabar el viernes)
+   Mañana de lluvia en el hostal. Rosario te miente con el móvil y sube a hacer
+   las camas; Marisa te dice dónde está. En el despacho de Rosario descubres que
+   ha estado escribiendo a Dani haciéndose pasar por ti. El ojo en la cerradura
+   de la 4. Por la noche: la tila, los golpes en la pared, el agujero, la
+   procesión de faroles, el cementerio y tu nombre en una cruz. Al volver,
+   Rosario te espera sentada en tu cama.
    ===================================================================== */
 const P2 = { on: false, stage: '', lights: {}, glows: null, rain: null, lan: [], chase: null, flags: {}, prev: {}, guide: null };
 function p2Load() { try { return JSON.parse(localStorage.getItem('huesped_p1') || '{}') || {}; } catch (e) { return {}; } }
-// al acabar la parte 1: se guarda lo que importa y se ofrece seguir
+function p2HasSave() { try { return !!localStorage.getItem('huesped_p1'); } catch (e) { return false; } }
+// al acabar la parte 1: se guarda la partida y el sábado empieza ya, sin volver al menú
 function p1Done(scared) {
   try { localStorage.setItem('huesped_p1', JSON.stringify({ flags: HS.flags, sawPoso: !!HS.sawPoso, sawPoster: !!HS.sawPoster, drugged: !!HS.drugged, scared: !!scared })); } catch (e) { }
-  const b = $('p2Next'); if (b && !P2.on) b.style.display = '';
+  setTimeout(() => startPart2(true), 0);
+  return true;
 }
-$('p2Next').addEventListener('click', () => { try { location.hash = 'parte2'; } catch (e) { } location.reload(); });
+// menú: CONTINUAR (empieza en el sábado) solo si ya terminaste el viernes alguna vez
 $('p2Btn').addEventListener('click', () => { if (window.TOUCH && TOUCH.on) { try { const de = document.documentElement; (de.requestFullscreen || de.webkitRequestFullscreen || (() => { })).call(de); } catch (e) { } } startPart2(); });
-// si vienes de acabar la parte 1, el botón de la parte 2 va primero
-if (/parte2/.test(location.hash)) { const a = $('startBtn'), b = $('p2Btn'); if (a && b) { a.classList.add('small'); b.parentNode.insertBefore(b, a); } }
+if (p2HasSave()) { const a = $('startBtn'), b = $('p2Btn'); if (a && b) { b.style.display = ''; b.parentNode.insertBefore(b, a); } }
 
 /* ---------------- utilidades ---------------- */
 function p2Wait(ms) { return new Promise(r => setTimeout(r, ms)); }
@@ -7244,7 +7246,7 @@ function p2Env(kind) {
   p2Glows(!day);
   if (kind === 'am') {   // mañana gris de lluvia: dentro las lámparas encendidas; fuera, gris, y a lo lejos se pierde todo
     U.ambient.value.setRGB(0.13, 0.13, 0.14); setFog(10, 95, 0x6c7279);
-    for (const k of ['winSal1', 'winSal2', 'winRec', 'win3', 'win4', 'winStair']) if (P2.lights[k]) P2.lights[k].on = true;
+    for (const k of ['winSal1', 'winSal2', 'winRec', 'win3', 'win4', 'winStair', 'kitchen', 'desk']) if (P2.lights[k]) P2.lights[k].on = true;
     p2Rain(1);
   } else if (kind === 'eve') {   // ya de noche: dentro encendido, fuera oscuro y llovizna
     U.ambient.value.setRGB(0.038, 0.037, 0.046); setFog(2.0, 17, 0x060504); p2Rain(0.4);
@@ -7308,6 +7310,7 @@ function p2Text(w, h, lines, o = {}) {
   t.userData.ftfLim = 256; return t;
 }
 function buildPart2World() {
+  p2BuildOffice();
   // --- luz gris de día por las ventanas (solo el sábado por la mañana)
   const day = 0xaebac6;
   P2.lights.winSal1 = addLight(-110.0, 1.7, -18.7, day, 5.2, { i: 0.7, band: [-0.1, 2.9], group: 'p2', on: false });
@@ -7449,6 +7452,78 @@ function buildPart2World() {
     P2.prints = p2Group(fp); }
 }
 
+// la cocina (hasta ahora vacía) y el despacho de Rosario, con el cajón donde guarda tu móvil
+function p2BuildOffice() {
+  const tileT = makeTex(64, 64, (g, w, h) => { g.fillStyle = '#d8d6cc'; g.fillRect(0, 0, w, h); g.fillStyle = '#9a988e'; for (let i = 0; i <= 4; i++) { g.fillRect(0, i * 16 - 1, w, 2); g.fillRect(i * 16 - 1, 0, 2, h); } });
+  const wood = p2Mat(0x6a4a2e, 0x18120c, { map: T.woodPlain, tile: 0.6 }), white = p2Mat(0xe6e4da, 0x34322c), steel = p2Mat(0x9aa0a4, 0x22262a, { map: T.metal }), dark = p2Mat(0x262626, 0x080808);
+  // --- cocina (x -106..-101, z -30..-24): azulejos, fregadero, hornillo, bombona, cacerolas, mesa, nevera y estantes
+  box(ps1Mat(tileT, { tile: 1.2, emissive: 0x2a2a26 }), -105.9, -101.2, 0.9, 1.65, -29.995, -29.985, { faces: '+z' });
+  box(dark, -104.35, -103.65, 0.9, 0.905, -29.85, -29.42, { faces: '+y' });   // fregadero
+  box(steel, -104.04, -103.96, 0.9, 1.16, -29.86, -29.8); box(steel, -104.04, -103.96, 1.1, 1.16, -29.86, -29.62);
+  box(white, -102.75, -101.85, 0.9, 0.98, -29.85, -29.35);   // hornillo
+  for (const x of [-102.5, -102.1]) geoInto(dark, new THREE.CylinderGeometry(0.09, 0.09, 0.012, 14), new THREE.Matrix4().makeTranslation(x, 0.986, -29.6));   // fuegos
+  { const m = new THREE.Matrix4().makeTranslation(-102.5, 1.06, -29.6); geoInto(steel, new THREE.CylinderGeometry(0.13, 0.12, 0.15, 14), m); geoInto(dark, new THREE.CylinderGeometry(0.135, 0.135, 0.012, 14), new THREE.Matrix4().makeTranslation(-102.5, 1.14, -29.6)); }
+  geoInto(p2Mat(0xd86a1c, 0x3a1606), new THREE.CylinderGeometry(0.15, 0.15, 0.55, 14), new THREE.Matrix4().makeTranslation(-102.3, 0.275, -29.08));   // bombona de butano
+  geoInto(p2Mat(0x6a6a6a, 0x1a1a1a), new THREE.CylinderGeometry(0.04, 0.05, 0.07, 10), new THREE.Matrix4().makeTranslation(-102.3, 0.585, -29.08));
+  box(steel, -105.6, -104.2, 1.86, 1.88, -29.97, -29.93);   // barra con cacerolas colgadas
+  for (const [x, r, h] of [[-105.35, 0.11, 0.13], [-104.95, 0.09, 0.11], [-104.55, 0.13, 0.15]]) geoInto(steel, new THREE.CylinderGeometry(r, r * 0.92, h, 12), new THREE.Matrix4().makeTranslation(x, 1.75 - h / 2, -29.8));
+  // mesa de cocina con la tabla, un cuchillo y unas cebollas; dos sillas
+  box(wood, -104.6, -103.2, 0.74, 0.78, -27.5, -26.4);
+  for (const [x, z] of [[-104.55, -27.45], [-103.25, -27.45], [-104.55, -26.45], [-103.25, -26.45]]) box(wood, x - 0.03, x + 0.03, 0, 0.74, z - 0.03, z + 0.03);
+  collider(-104.62, -103.18, 0, 0.8, -27.52, -26.38);
+  box(p2Mat(0xb08a5a, 0x2a2014), -104.2, -103.75, 0.78, 0.8, -27.15, -26.8);
+  box(steel, -103.95, -103.62, 0.8, 0.806, -27.02, -26.99); box(dark, -103.62, -103.5, 0.8, 0.81, -27.025, -26.985);
+  for (const [x, z] of [[-104.4, -26.7], [-104.3, -26.62], [-103.4, -27.2]]) geoInto(p2Mat(0xc8b080, 0x2a2414), new THREE.SphereGeometry(0.04, 8, 6), new THREE.Matrix4().makeTranslation(x, 0.82, z));
+  for (const x of [-104.95, -102.85]) { box(wood, x - 0.2, x + 0.2, 0.43, 0.46, -27.15, -26.75); for (const [dx, dz] of [[-0.17, -0.17], [0.17, -0.17], [-0.17, 0.17], [0.17, 0.17]]) box(wood, x + dx - 0.02, x + dx + 0.02, 0, 0.43, -26.95 + dz - 0.02, -26.95 + dz + 0.02); const bx = x < -104 ? x - 0.2 : x + 0.16; box(wood, bx, bx + 0.04, 0.46, 0.92, -27.15, -26.75); }
+  // nevera vieja
+  box(white, -101.8, -101.15, 0, 1.55, -24.8, -24.15); box(steel, -101.83, -101.8, 0.95, 1.35, -24.3, -24.22); box(p2Mat(0xb8b6ac, 0x2a2824), -101.81, -101.8, 1.0, 1.01, -24.8, -24.15);
+  collider(-101.82, -101.13, 0, 1.6, -24.82, -24.13);
+  // estantes con tarros
+  for (const y of [1.25, 1.65]) { box(wood, -105.93, -105.68, y, y + 0.03, -29.2, -28.0); for (let i = 0; i < 5; i++) geoInto(i % 2 ? p2Mat(0xb87830, 0x2a1806) : p2Mat(0x8a3020, 0x200806), new THREE.CylinderGeometry(0.045, 0.045, 0.14, 10), new THREE.Matrix4().makeTranslation(-105.8, y + 0.1, -29.05 + i * 0.25)); }
+  // fluorescente del techo
+  box(p2Mat(0xf4f8ff, 0xd8e4f0), -104.2, -102.8, 2.54, 2.58, -27.06, -26.94);
+  P2.lights.kitchen = addLight(-103.5, 2.35, -27.0, 0xe4ecf4, 5.6, { i: 0.95, band: [-0.1, 2.9], group: 'p2', on: false });
+  // --- despacho (x -101..-98, z -27..-24): mesa con flexo y cajón, silla, archivador, calendario y corcho
+  box(wood, -98.8, -98.06, 0.74, 0.78, -26.35, -24.95);
+  for (const [x, z] of [[-98.76, -26.31], [-98.1, -26.31], [-98.76, -24.99], [-98.1, -24.99]]) box(wood, x - 0.025, x + 0.025, 0, 0.74, z - 0.025, z + 0.025);
+  box(wood, -98.76, -98.1, 0.58, 0.6, -25.92, -25.28);   // fondo del hueco del cajón
+  collider(-98.82, -98.05, 0, 0.8, -26.37, -24.93);
+  { const g = new THREE.Group();   // el cajón (se abre hacia el que se sienta), con tu móvil dentro, enchufado
+    g.add(boxMesh(wood, 0, 0.56, 0.6, 0.62, -0.29, 0.29)); g.add(boxMesh(wood, 0, 0.56, 0.6, 0.72, -0.3, -0.28)); g.add(boxMesh(wood, 0, 0.56, 0.6, 0.72, 0.28, 0.3));
+    g.add(boxMesh(p2Mat(0x7a5434, 0x1e140c, { map: T.woodPlain, tile: 0.4 }), -0.02, 0.0, 0.59, 0.73, -0.3, 0.3)); g.add(boxMesh(steel, -0.04, -0.02, 0.645, 0.665, -0.06, 0.06));
+    g.add(boxMesh(p2Mat(0x1a1a1c, 0x050505), 0.08, 0.18, 0.62, 0.635, -0.03, 0.03));   // el móvil
+    g.add(boxMesh(new THREE.MeshBasicMaterial({ color: 0x5f8f68 }), 0.093, 0.15, 0.636, 0.637, -0.022, 0.022));   // su pantalla encendida
+    g.add(boxMesh(dark, 0.18, 0.55, 0.621, 0.627, -0.004, 0.004));   // el cable del cargador
+    g.position.set(-98.8, 0, -25.6); scene.add(g); g.traverse(o => { o.frustumCulled = false; }); P2.drawer = g; }
+  { const mm = new THREE.Matrix4();   // flexo verde
+    geoInto(steel, new THREE.CylinderGeometry(0.07, 0.08, 0.02, 12), mm.clone().makeTranslation(-98.35, 0.79, -26.08));
+    box(steel, -98.36, -98.34, 0.8, 1.08, -26.09, -26.07);
+    geoInto(p2Mat(0x2a5a32, 0x0a1a0c), new THREE.CylinderGeometry(0.06, 0.11, 0.1, 12, 1, true), mm.clone().makeTranslation(-98.42, 1.08, -26.0));
+    box(p2Mat(0xffe0a0, 0xffc060), -98.45, -98.39, 1.02, 1.06, -26.03, -25.97); }
+  P2.lights.desk = addLight(-98.5, 1.0, -25.95, 0xffc878, 3.4, { i: 0.95, band: [-0.1, 2.9], group: 'p2', on: false });
+  for (let i = 0; i < 5; i++) box(white, -98.7 + i * 0.03, -98.42 + i * 0.03, 0.78 + i * 0.003, 0.783 + i * 0.003, -25.15 - i * 0.02, -24.98 - i * 0.02);   // papeles
+  box(wood, -99.55, -99.15, 0.43, 0.46, -25.8, -25.4); for (const [dx, dz] of [[-0.17, -0.17], [0.17, -0.17], [-0.17, 0.17], [0.17, 0.17]]) box(wood, -99.35 + dx - 0.02, -99.35 + dx + 0.02, 0, 0.43, -25.6 + dz - 0.02, -25.6 + dz + 0.02);
+  box(wood, -99.59, -99.55, 0.46, 0.94, -25.8, -25.4);   // silla
+  box(p2Mat(0x6c7074, 0x1a1c1e, { map: T.metal }), -98.55, -98.06, 0, 1.3, -26.97, -26.47); collider(-98.57, -98.04, 0, 1.32, -26.99, -26.45);   // archivador
+  for (const y of [0.42, 0.85, 1.22]) box(dark, -98.56, -98.55, y - 0.01, y, -26.9, -26.54);
+  // calendario de octubre de 2006 con el domingo 15 marcado en rojo
+  const calT = makeTex(96, 128, (g, w, h) => {
+    g.fillStyle = '#f2ecdc'; g.fillRect(0, 0, w, h); g.fillStyle = '#7a1a1a'; g.fillRect(0, 0, w, 40); g.fillStyle = '#f2ecdc'; g.font = 'bold 12px serif'; g.textAlign = 'center'; g.fillText('OCTUBRE 2006', w / 2, 26);
+    g.fillStyle = '#2a2420'; g.font = '9px monospace';
+    for (let d = 1; d <= 31; d++) { const c = (d + 5) % 7, r = Math.floor((d + 5) / 7); g.fillText(String(d), 8 + c * 13, 54 + r * 14); }
+    const d = 15, c = (d + 5) % 7, r = Math.floor((d + 5) / 7); g.strokeStyle = '#c01818'; g.lineWidth = 2; for (let k = 0; k < 3; k++) { g.beginPath(); g.ellipse(8 + c * 13, 51 + r * 14, 7 + k * 0.6, 6 - k * 0.4, k * 0.3, 0, 7); g.stroke(); }
+  }, false); calT.userData.ftfLim = 256;
+  box(fitMat(calT, { emissive: 0x3a362e }), -100.2, -99.6, 1.15, 1.85, -24.09, -24.08, { faces: '-z', fit: [0, 0, 1, 1] });
+  // el corcho: fotos de huéspedes con su fecha, la de Marisa entre ellas, y un hueco con «HAB. 3»
+  const corkT = makeTex(128, 80, (g, w, h) => {
+    g.fillStyle = '#9a6e40'; g.fillRect(0, 0, w, h); for (let i = 0; i < 500; i++) { g.fillStyle = `rgba(${60 + Math.random() * 60},${40 + Math.random() * 30},20,.35)`; g.fillRect(Math.random() * w, Math.random() * h, 1, 1); }
+    const ph = [[8, 8, '12-09'], [36, 12, '27-09'], [64, 7, '30-09'], [92, 11, '04-10']];
+    ph.forEach(([x, y, t], i) => { g.fillStyle = '#ece6d6'; g.fillRect(x, y, 26, 32); g.fillStyle = ['#4a4038', '#3a3430', '#2a2624', '#5a4636'][i]; g.fillRect(x + 3, y + 3, 20, 20); g.fillStyle = '#c8a888'; g.beginPath(); g.arc(x + 13, y + 11, 4.5, 0, 7); g.fill(); g.fillRect(x + 7, y + 16, 12, 7); if (i === 3) { g.fillStyle = '#3a2216'; g.fillRect(x + 7, y + 5, 12, 5); } g.fillStyle = '#2a2420'; g.font = '7px monospace'; g.textAlign = 'center'; g.fillText(t, x + 13, y + 30); g.fillStyle = '#c01818'; g.fillRect(x + 12, y - 1, 3, 3); });
+    g.fillStyle = '#f2ecdc'; g.fillRect(50, 50, 30, 14); g.fillStyle = '#2a2420'; g.font = 'bold 8px monospace'; g.textAlign = 'center'; g.fillText('HAB. 3', 65, 60); g.fillStyle = '#c01818'; g.fillRect(63, 47, 3, 3);
+  }, false); corkT.userData.ftfLim = 256;
+  box(p2Mat(0x4a3420, 0x100a06), -100.55, -99.45, 1.0, 1.7, -26.93, -26.9); box(fitMat(corkT, { emissive: 0x2a2014 }), -100.5, -99.5, 1.04, 1.66, -26.9, -26.895, { faces: '+z', fit: [0, 0, 1, 1] });
+}
+
 /* ---------------- faroles (los lleva la gente de la procesión) ---------------- */
 function p2Lantern(who, off) {
   const g = new THREE.Group(), frame = p2Mat(0x1e1c1a, 0x080706), glass = p2Mat(0xffe0a0, 0xffc060);
@@ -7509,15 +7584,16 @@ addEventListener('keydown', (e) => {
 }, true);
 
 /* ---------------- arranque de la parte 2 ---------------- */
-async function startPart2() {
-  if (P2.on) return; P2.on = true; P2.prev = p2Load(); Object.assign(HS.flags, P2.prev.flags || {});
+async function startPart2(fromP1) {
+  if (P2.on) return; P2.on = true; P2.prev = p2Load(); Object.assign(HS.flags, P2.prev.flags || {}); P2.t0 = ST.playT || 0;
   audioInit(); readSettings(); startAmbience(); loadSoundFiles(); nightAmbience(); nightAmbienceSet(0);
   if (SND.loops.amb) { SND.loops.amb.hum.gain.value = 0; SND.loops.amb.out.gain.gain.value = 0.15; }
-  UI.menu.classList.remove('on'); MODE = 'intro'; lockPointer();
+  UI.menu.classList.remove('on'); UI.end.classList.remove('on'); UI.hud.classList.remove('on', 'cine'); MODE = 'intro';
+  if (fromP1) p2CleanP1(); else lockPointer();
   $('endTitle').textContent = 'SÁBADO';
   goScene('sat_am'); p2Env('am');
   p2MakeFlame(); P2.flame.holder.visible = true; setTimeout(() => { if (!P2.lighter) P2.flame.holder.visible = false; }, 700);
-  const lines = ['Sábado, 14 de octubre de 2006.', '09:40. Llueve.', 'La puerta sigue cerrada con llave.<br>Desde fuera.'];
+  const lines = (fromP1 ? ['<span style="font-size:1.9em;letter-spacing:.3em;color:#a3121b">SÁBADO</span>'] : []).concat(['Sábado, 14 de octubre de 2006.', '09:40. Llueve.', 'La puerta sigue cerrada con llave.<br>Desde fuera.']);
   UI.card.innerHTML = lines.map(l => `<p>${l}</p>`).join(''); UI.card.classList.add('on');
   const ps = UI.card.querySelectorAll('p');
   for (let i = 0; i < ps.length; i++) { await p2Wait(400); ps[i].classList.add('on'); await p2Wait(1700); }
@@ -7527,6 +7603,15 @@ async function startPart2() {
   for (const p of ps) p.classList.remove('on'); await p2Wait(900);
   UI.card.classList.remove('on');
   p2Wake();
+}
+// lo que queda de la noche del viernes cuando el sábado empieza seguido (sin recargar la página)
+function p2CleanP1() {
+  setTension(0); duckWorld(false, 0.1); DRZ.v = 0; drowsy(0, 0); eyelids(false);
+  if (HS.trayMesh) HS.trayMesh.visible = false; if (HS.trayGlass) HS.trayGlass.visible = false; HS.tray = false;
+  if (TEN.phone) TEN.phone.visible = false; TEN.phoneHeld = false; TEN.fin = null; TEN.lookAt = null;
+  PHONE.opts = null; PHONE.onClose = null; PHONE.onPick = null; $('phone').classList.remove('on');
+  if (CASA.lights.h3) CASA.lights.h3.i = 0.8;
+  setObjective('');
 }
 // el hostal el sábado por la mañana
 function p2SetupWorld() {
@@ -7597,24 +7682,21 @@ function p2KnockRosario() {
   }, 9000);
 }
 
-/* ---------------- 2. el desayuno: Rosario te enseña tus mensajes ---------------- */
-const T_P2_ROS_PHONE = { start: { line: '(Saca un móvil del bolsillo del delantal. Es el tuyo) Mira, te ha escrito tu amigo. Dani, ¿no? Qué majo.', end: 'phone' } };
-const T_P2_ROS_PHONE2 = {
-  start: { line: '¿Ves? Ya está tranquilo. Nadie se preocupa por ti, hijo.', opts: [['Eso no lo he escrito yo.', 'p1'], ['Dijiste que no sabías dónde estaba.', 'p0', () => P2.flags.askedPhone], ['Devuélveme el móvil.', 'p2'], ['Quiero irme. Hoy.', 'p3']] },
-  p0: { line: '¿Yo? Ay, hijo, con la edad una dice cada cosa... Estaba en el suelo del pasillo.', opts: [['...', 'pfin'], ['Devuélvemelo.', 'p2']] },
-  p1: { line: 'Pues alguien tenía que contestarle al pobre chico. Estaba muy nervioso.', opts: [['...', 'pfin'], ['Devuélvemelo.', 'p2']] },
-  p2: { line: 'Luego. Aquí no hay cobertura y se te gasta la batería. Yo te lo guardo.', opts: [['...', 'pfin']] },
-  p3: { line: '¿Irte? ¿Sin coche, con esta lluvia? Ay, hijo... Tú desayuna.', opts: [['...', 'pfin']] },
-  pfin: { line: '(Se lo vuelve a guardar en el delantal) Desayuna tranquilo. Yo estoy en la cocina.', end: 'ok' },
+/* ---------------- 2. el desayuno: Rosario miente y sube a hacer las camas; Marisa te dice dónde está tu móvil ---------------- */
+const T_P2_ROS_BKF = {
+  start: { line: '¿Qué tal el café, hijo? Lo hago de puchero, como mi madre.', opts: [['¿Has visto mi móvil?', 'b1'], ['¿Cuándo arreglan mi coche?', 'b2'], ['Muy bueno, gracias.', 'bfin']] },
+  b1: { line: '¿Tu móvil? Ni idea, hijo. Lo tendrías en el coche, y el coche está en el taller.', opts: [['...', 'bfin'], ['¿Cuándo arreglan mi coche?', 'b2']] },
+  b2: { line: 'El lunes, hijo, el lunes. Aquí las cosas van despacio.', opts: [['...', 'bfin']] },
+  bfin: { line: 'Voy arriba a hacer las camas. Tú desayuna tranquilo, que no hay prisa.', end: 'ok' },
 };
 const T_P2_MARISA = {
   start: { line: '(Se para junto a tu mesa, con la taza en las manos, sin mirarte) ¿A ti también se te ha roto el coche?', opts: [['Sí. ¿Y a ti?', 'mm1'], ['¿Quién eres?', 'mm0']] },
   mm0: { line: 'Marisa. Estoy en la habitación de al lado de la tuya. (Baja la voz) No hables tan alto.', opts: [['¿Cuánto llevas aquí?', 'mm1']] },
   mm1: { line: 'Nueve días. La pieza llega mañana. Siempre llega mañana.', opts: [['¿Por qué no te vas?', 'mm2'], ['...', 'mm2']] },
-  mm2: { line: '(Mira hacia la puerta de la cocina) Aquí todo el mundo es muy amable contigo. Muchísimo.', opts: [['¿Qué quieres decir?', 'mm3'], ['...', 'mm3']] },
+  mm2: { line: '(Mira al techo: arriba se oyen los pasos de Rosario) Aquí todo el mundo es muy amable contigo. Muchísimo.', opts: [['¿Qué quieres decir?', 'mm3'], ['...', 'mm3']] },
   mm3: { line: 'Nada. Que te comas la tostada. (Deja algo junto a tu taza y se va sin despedirse)', end: 'napkin' },
 };
-NOTES.servilleta = `<p style="font-size:26px;line-height:1.3;font-style:italic">No bebas nada de lo que te suban.<br>Estoy en la 4.<br>Esta noche te lo cuento todo.</p><p style="font-size:18px;color:#6b5f4b">Dentro de la servilleta, envuelto, hay un mechero rojo. <b>[F]</b> para encenderlo.</p>`;
+NOTES.servilleta = `<p style="font-size:26px;line-height:1.3;font-style:italic">No bebas nada de lo que te suban.<br>Tu móvil lo tiene ella: en su despacho. Se entra por la cocina.<br>Estoy en la 4.</p><p style="font-size:18px;color:#6b5f4b">Dentro de la servilleta, envuelto, hay un mechero rojo. <b>[F]</b> para encenderlo.</p>`;
 NOTES.libro2 = `<p><b>LIBRO DE REGISTRO</b></p><p style="font-size:17px;line-height:1.5">12-09 · Andrés Molina · Toledo · hab. 3 · <i>viaja solo</i> ✝<br>27-09 · R. Ferrer · Lleida · <i>viaja solo</i> ✝<br>30-09 · (página arrancada)<br>04-10 · Marisa Lozano · Madrid · <i>sola</i><br>13-10 · <b>Nicolás Arranz · Madrid</b> · <i>{solo}</i></p><p style="font-size:15px;color:#6a5a40">Al lado de tu nombre alguien ha dibujado a lápiz una cruz pequeña. Y una fecha: <b>15-10</b>.</p>`;
 function p2Breakfast() {
   P2.stage = 'breakfast'; MODE = 'cine'; UI.prompt.innerHTML = '';
@@ -7624,43 +7706,117 @@ function p2Breakfast() {
   p2Seq([
     [2200, () => sub('NICO: (pensando) Café de puchero. Si no fuera por lo de anoche...', 3)],
     [3400, () => { kd.locked = false; kd.setOpen(true); rosarioShow(new V3(-104.8, 0, -27.15), -Math.PI / 2); p2RosWalk([new V3(-106.7, 0, -27.15), new V3(-107.7, 0, -26.7), new V3(-108.62, 0, -26.32)], 0.95); }],
-    [4400, () => { kd.setOpen(false); kd.locked = true; }],
-    [1300, () => { rosarioNPC().home = S.pos.clone(); talk(rosarioNPC(), T_P2_ROS_PHONE, () => p2ShowPhone(), 0.3); }],
+    [4400, () => { kd.setOpen(false); }],   // la deja cerrada, pero sin llave
+    [1300, () => {
+      if (P2.flags.askedPhone) T_P2_ROS_BKF.b1.line = '¿Otra vez con el móvil? Que no lo sé, hijo. Lo tendrías en el coche, y el coche está en el taller.';
+      rosarioNPC().home = S.pos.clone(); talk(rosarioNPC(), T_P2_ROS_BKF, () => p2RosUpstairs(), 0.3);
+    }],
   ]);
 }
-function p2ShowPhone() {
-  PHONE.time = '09:52'; PHONE.noSignal = true; PHONE.opts = null;
-  PHONE.msgs = [
-    { t: 'Lo último que se sabe de él es que durmió en ESE hostal', from: 'Dani' },
-    { t: 'Tío, no me hace ninguna gracia. Sal de ahí. Llámame cuando puedas', from: 'Dani' },
-    { t: 'Mensaje no enviado', from: '!' },
-  ];
-  const push = (t, me, from) => () => { PHONE.msgs.push({ t, me, from }); phoneRender(); };
-  phoneOpen('cine');
-  phoneScript([
-    { wait: 1200, fn: () => { } },
-    { fn: push('Perdona tío, anoche me rayé con lo del coche. Estoy bien', true), wait: 2300 },
-    { fn: push('La dueña es muy maja. Me quedo el finde hasta que llegue la pieza', true), wait: 2600 },
-    { fn: push('Joder, qué susto me has dado. Vale', false, 'Dani'), wait: 2000 },
-    { fn: push('Disfruta del pueblo jaja. Llámame el lunes', false, 'Dani'), wait: 2000 },
-    { fn: () => { dreadSilence(7); setTimeout(() => sub('NICO: (pensando) Yo no he escrito eso.', 3), 1200); }, wait: 2600 },
-  ], () => { });
-  PHONE.endHint = '[E] apartar la vista';
-  const w = () => { if (MODE === 'phone') return setTimeout(w, 300); talk(rosarioNPC(), T_P2_ROS_PHONE2, () => p2RosLeaves(), 0.2); };
-  setTimeout(w, 2000);
-}
-function p2RosLeaves() {
-  MODE = 'cine'; const kd = CASA.doors.comedorCocina;
-  p2RosWalk([new V3(-107.7, 0, -26.7), new V3(-106.7, 0, -27.15)], 1.0, () => { kd.locked = false; kd.setOpen(true); p2RosWalk([new V3(-104.8, 0, -27.15)], 1.0, () => { p2RosHide(); kd.setOpen(false); kd.locked = true; }); });
+// Rosario sube a hacer las camas: cruza la salita y la recepción y sube la escalera; luego se la oye arriba
+function p2RosUpstairs() {
+  MODE = 'cine';
+  p2RosWalk([new V3(-109.3, 0, -24.9), new V3(-109.3, 0, -23.2), new V3(-107.6, 0, -21.2), new V3(-105.6, 0, -20.7), new V3(-101.6, 0, -19.6), new V3(-99.5, 0, -18.7), new V3(-99.5, 3, -23.6), new V3(-101.2, 3, -24.6)], 1.05, () => { p2RosHide(); P2.upstairs = true; });
   setTimeout(() => {   // Marisa viene desde la ventana de la salita
     const m = NPC.marisa; if (!m) { p2Napkin(); return; } m.faceT = null;
     walkTo(m, [new V3(-108.0, 0, -21.0), new V3(-109.5, 0, -23.3), new V3(-109.42, 0, -24.62)], () => { m.home = m.g.position.clone(); talk(m, T_P2_MARISA, () => p2Napkin(), 0.2); }, 0.9);
-  }, 3600);
+  }, 7000);
 }
 function p2Napkin() {
   if (P2.napkin) P2.napkin.visible = true;
   const m = NPC.marisa; if (m) walkTo(m, [new V3(-109.4, 0, -23.2), new V3(-106.8, 0, -20.6), new V3(-101.6, 0, -19.6), new V3(-99.6, 0, -19.1)], () => p2Hide('marisa'), 0.95);
   setTimeout(() => { MODE = 'play'; P2.stage = 'am_napkin'; setObjective('Mira lo que te ha dejado Marisa.'); }, 1400);
+}
+
+/* ---------------- 2b. el despacho de Rosario: tu móvil en un cajón, y lo que «tú» le has escrito a Dani ---------------- */
+function p2OfficeOpen() {   // tras leer la servilleta: la cocina sin llave y el despacho entornado
+  P2.stage = 'am_office'; setObjective('Busca tu móvil en el despacho. Se entra por la cocina.');
+  const kd = CASA.doors.comedorCocina; kd.locked = false; kd.lockedText = 'Cerrada.';
+  const dd = CASA.doors.despacho; dd.locked = false; dd.lockedText = 'PRIVADO.'; dd.ajar();
+}
+function p2Drawer() {
+  if (P2.drawerOpen) return; P2.drawerOpen = true; P2.drawerK = 0;
+  if (SND.ctx) { const t = now(), o = spatial(new V3(-98.9, 0.66, -25.6), { vol: 0.5, rev: 0.15 }), s = nsrc('brown'), bp = filt('bandpass', 420, 1.2), g = gainNode(0); envAD(g, t, 0.05, 0.35, 0.6); s.connect(bp); bp.connect(g); g.connect(o.input); s.start(t, Math.random(), 0.5); }
+  setTimeout(() => sub('Tu móvil. Enchufado a un cargador, con la pantalla encendida.', 3), 700);
+}
+function p2OfficePhone() {
+  if (P2.phoneRead) return; P2.phoneRead = true; MODE = 'cine'; UI.prompt.innerHTML = '';
+  PHONE.time = '10:12'; PHONE.noSignal = true; PHONE.opts = null; PHONE.hint = ''; PHONE.canClose = false;
+  PHONE.msgs = [
+    { t: 'Lo último que se sabe de él es que durmió en ESE hostal', from: 'Dani' },
+    { t: 'Tío, no me hace ninguna gracia. Sal de ahí. Llámame cuando puedas', from: 'Dani' },
+    { t: 'Estoy en la habitación 3. Su habitación.', me: true },
+    { t: 'Mensaje no enviado', from: '!' },
+  ];
+  const push = (t, me, from) => () => { PHONE.msgs.push({ t, me, from }); phoneRender(); SFX.click(null, 0.08); };
+  phoneOpen('play');
+  p2Seq([
+    [1600, push('Perdona tío, anoche me rayé con lo del coche. Estoy bien', true)],
+    [2400, push('La dueña es muy maja. Me quedo el finde hasta que llegue la pieza', true)],
+    [2600, push('Joder, qué susto me has dado. Vale', false, 'Dani')],
+    [2100, push('Disfruta del pueblo jaja. Llámame el lunes', false, 'Dani')],
+    [1800, () => { dreadSilence(6); sub('NICO: (pensando) Yo no he escrito eso. Anoche yo estaba dormido.', 3.4); }],
+    [3600, () => phoneAsk([['No soy yo. Ayuda. Hostal El Cruce'], ['Llama a la Guardia Civil. Me tienen encerrado']], () => {
+      PHONE.hint = 'Enviando...'; phoneRender();
+      setTimeout(() => { PHONE.msgs.push({ t: 'Mensaje no enviado. Sin cobertura', from: '!' }); PHONE.hint = ''; phoneRender(); sub('Sin cobertura. 9% de batería.', 2.6); }, 1500);
+      setTimeout(() => {   // ¡alguien baja la escalera!
+        sub('Pasos en la escalera. Alguien baja.', 3); SFX.heartbeat(0.55);
+        PHONE.hint = '[E] dejarlo como estaba y salir'; PHONE.canClose = true; phoneRender();
+        PHONE.onClose = () => p2OfficeLeave();
+        p2RosComesDown();
+      }, 3600);
+    })],
+  ]);
+}
+function p2OfficeLeave() {
+  P2.drawerOpen = false; P2.drawerK = 1; MODE = 'play';
+  if (P2.stage === 'am_office' || P2.stage === 'am_escape') { P2.stage = 'am_escape'; setObjective('¡Sal de la cocina antes de que te vea!'); }
+  sub('Lo dejas en el cajón, enchufado, como estaba.', 2.2);
+}
+// Rosario baja, cruza la recepción y entra en la cocina por su puerta; si sigues dentro, te pilla
+function p2RosComesDown() {
+  if (P2.stage === 'am_office') P2.stage = 'am_escape';
+  rosarioShow(new V3(-101.2, 3, -24.6), Math.PI / 2);
+  const kd = CASA.doors.kitchen;
+  p2RosWalk([new V3(-99.5, 3, -24.2), new V3(-99.5, 3, -23.6), new V3(-99.5, 0, -18.7), new V3(-101.3, 0, -20.4), new V3(-102.55, 0, -23.25)], 0.95, () => {
+    const p = P.pos, inside = p.y < 2 && p.x > -106.05 && p.x < -98 && p.z > -30 && p.z < -24.05;
+    kd.locked = false; kd.setOpen(true);
+    if (inside) { p2OfficeCaught(); return; }
+    p2RosWalk([new V3(-102.55, 0, -24.9), new V3(-101.6, 0, -25.5), new V3(-99.7, 0, -25.6)], 0.95, () => {
+      p2RosHide(); kd.setOpen(false); kd.locked = true;
+      if (SND.ctx) { const t = now(), o = spatial(new V3(-98.9, 0.66, -25.6), { vol: 0.35, rev: 0.2 }), s = nsrc('brown'), bp = filt('bandpass', 420, 1.2), g = gainNode(0); envAD(g, t + 0.6, 0.05, 0.35, 0.6); s.connect(bp); bp.connect(g); g.connect(o.input); s.start(t + 0.6, Math.random(), 0.5); }
+      if (MODE === 'phone') phoneClose();
+      P2.stage = 'am_room4'; setObjective('Ve a la habitación 4.');
+      setTimeout(() => sub('NICO: (pensando) Ha ido directa al despacho. Por los pelos.', 3), 1200);
+    });
+  });
+}
+const T_P2_ROS_CAUGHT = {
+  start: { line: '¿Buscabas algo, hijo?', opts: [['Un vaso de agua.', 'c1'], ['Mi móvil.', 'c2'], ['(No contestar)', 'c3']] },
+  c1: { line: 'El agua está en la jarra del comedor. Aquí dentro solo hay cuchillos.', opts: [['...', 'cfin']] },
+  c2: { line: '(Sonríe sin enseñar los dientes) Tu móvil está bien guardado. No te preocupes por él.', opts: [['...', 'cfin']] },
+  c3: { line: '(Te mira un buen rato, sin decir nada)', opts: [['...', 'cfin']] },
+  cfin: { line: 'La cocina y el despacho son míos, ¿eh? Anda, sube a descansar un rato.', end: 'ok' },
+};
+function p2OfficeCaught() {
+  P2.flags.caughtOffice = true; P2.drawerOpen = false; P2.drawerK = 1;
+  if (MODE === 'phone') { PHONE.onClose = null; PHONE.canClose = false; phoneClose(); }
+  SFX.sting(0.9); P.shake = 0.6; flash(0x000000, 0.25);
+  rosarioNPC().home = S.pos.clone();
+  talk(rosarioNPC(), T_P2_ROS_CAUGHT, () => {
+    P2.stage = 'am_room4'; setObjective('Ve a la habitación 4.');
+    p2RosWalk([new V3(-102.55, 0, -24.9), new V3(-103.6, 0, -28.6)], 0.9, () => { p2RosHide(); CASA.doors.kitchen.setOpen(false); });
+  }, 0.4);
+}
+// Rosario arriba, haciendo las camas: se la oye andar por encima de tu cabeza
+function p2UpstairsTick(dt) {
+  if (!P2.upstairs || SCN.name !== 'sat_am' || S.g.visible) return;
+  if (P2.stage !== 'breakfast' && P2.stage !== 'am_napkin' && P2.stage !== 'am_office') return;
+  P2.upT = (P2.upT || 0) - dt; if (P2.upT > 0) return;
+  P2.upT = 0.75 + Math.random() * 1.4;
+  const room = Math.random() < 0.6 ? [-106 + Math.random() * 5, -27 - Math.random() * 2.6] : [-110.5 + Math.random() * 3.5, -27.2 - Math.random() * 2.4];
+  SFX.step(new V3(room[0], 3.12, room[1]), 'wood', 0.65, false, 0.88);
+  if (Math.random() < 0.12) playSnd('floor_creak', new V3(room[0], 3.1, room[1]), 0.45);
 }
 
 /* ---------------- 3. la habitación 4: el ojo en la cerradura ---------------- */
@@ -7737,9 +7893,11 @@ function p2Burst() {
 
 /* ---------------- 4. la tarde: descansar, y por la noche la tila ---------------- */
 const T_P2_ROS_EVE = {
-  start: { line: 'Te he hecho sopa de cocido. Y una tila bien calentita, para que duermas del tirón.', opts: [['No tengo hambre.', 'v1'], ['Gracias.', 'vfin']] },
-  v1: { line: 'La tila por lo menos tómatela. Que anoche dormiste fatal, ¿a que sí? Se te oía dar vueltas.', opts: [['...', 'vfin']] },
-  vfin: { line: 'Mañana es domingo. Mañana va a ser un día muy especial. Buenas noches, hijo.', end: 'tray' },
+  start: { line: 'Te he hecho sopa de cocido. Y una tila bien calentita, para que duermas del tirón.', opts: [['No tengo hambre.', 'v1'], ['Gracias.', 'v2']] },
+  v1: { line: 'La tila por lo menos tómatela. Que anoche dormiste fatal, ¿a que sí? Se te oía dar vueltas.', opts: [['...', 'v2']] },
+  v2: { line: 'Mañana es domingo. Mañana va a ser un día muy especial.', opts: [['...', 'vfin']] },
+  vc: { line: 'Y en mi despacho no se entra, ¿eh? Que ahí guardo mis cosas.', opts: [['...', 'vfin']] },
+  vfin: { line: '(Ya en la puerta, se vuelve) Ah, por cierto: tu amigo Dani dice que lo pases muy bien. Buenas noches, hijo.', end: 'tray' },
 };
 function p2Evening() {
   P2.stage = 'eve'; MODE = 'cine'; UI.prompt.innerHTML = ''; UI.fade.style.transition = 'opacity 1.4s'; UI.fade.style.opacity = 1;
@@ -7757,6 +7915,7 @@ function p2TrayDelivery() {
   const d = CASA.doors.h3; if (d.open) d.setOpen(false); DOORSND.knock(d.pos.clone(), 0.9, [0, 0.3, 0.6]);
   setTimeout(() => {
     d.locked = false; d.setOpen(true); rosarioShow(new V3(-103.75, 3, -24.3), 0); rosarioNPC().home = S.pos.clone();
+    T_P2_ROS_EVE.v2.opts = [['...', P2.flags.caughtOffice ? 'vc' : 'vfin']];
     talk(rosarioNPC(), T_P2_ROS_EVE, () => {
       if (P2.tray) P2.tray.visible = true; if (P2.tila) P2.tila.visible = true; P2.hasTray = true; P2.poured = false;
       setTimeout(() => { d.onShut = () => p2RosHide(); d.setOpen(false); }, 800);
@@ -8127,8 +8286,10 @@ function p2End() {
   MODE = 'cine'; UI.fade.style.transition = 'opacity 2s'; UI.fade.style.opacity = 1; setTension(0);
   setTimeout(() => {
     $('endTitle').textContent = 'SÁBADO';
-    UI.endTxt.innerHTML = `<p>Nico no contesta. Rosario se levanta, le da dos palmaditas en la mejilla y sale.</p><p>Esta vez sí echa la llave.</p><p>Mañana es domingo. En la cruz ya pone su nombre.</p><p style="color:#8a8378;font-size:20px">Parte 2 de 4 · Tiempo: ${Math.max(1, Math.round(ST.playT / 60))} min</p><p style="color:#a3121b;font-size:24px;letter-spacing:3px">Continuará: DOMINGO</p>`;
-    UI.end.classList.add('on'); MODE = 'end'; UI.hud.classList.remove('on'); $('p2Next').style.display = 'none';
+    try { localStorage.setItem('huesped_p2', JSON.stringify({ flags: P2.flags, caughtOffice: !!P2.flags.caughtOffice })); } catch (e) { }
+    UI.endTxt.innerHTML = `<p>Nico no contesta. Rosario se levanta, le da dos palmaditas en la mejilla y sale.</p><p>Esta vez sí echa la llave.</p><p>Mañana es domingo. En la cruz ya pone su nombre.</p><p style="color:#8a8378;font-size:20px">Parte 2 de 4 · Tiempo del sábado: ${Math.max(1, Math.round((ST.playT - (P2.t0 || 0)) / 60))} min</p><p style="color:#a3121b;font-size:24px;letter-spacing:3px">Continuará: DOMINGO</p>`;
+    $('againBtn').textContent = 'VOLVER AL MENÚ';
+    UI.end.classList.add('on'); MODE = 'end'; UI.hud.classList.remove('on');
     if (isLocked()) { ST.ignoreUnlock = true; document.exitPointerLock(); }
   }, 2200);
 }
@@ -8154,13 +8315,17 @@ function setupPart2() {
   // desayuno, la servilleta, el libro y el teléfono
   interact(new V3(-109.3, 0.85, -25.6), 1.8, () => is('am_down') ? 'Sentarte a desayunar' : null, () => p2Breakfast());
   interact(new V3(-109.36, 0.8, -25.29), 1.5, () => is('am_napkin') ? 'Coger la servilleta' : null, () => {
-    if (P2.napkin) P2.napkin.visible = false; GAME.openNote('servilleta'); P2.lighterGot = true; P2.stage = 'am_room4';
-    setTimeout(() => setObjective('Ve a la habitación 4.'), 600);
+    if (P2.napkin) P2.napkin.visible = false; GAME.openNote('servilleta'); P2.lighterGot = true; p2OfficeOpen();
   });
   interact(CASA.spots.book.clone().add(new V3(0, 0.05, 0)), 1.8, () => sc('sat_am') ? 'Leer el libro de registro' : null, () => {
     NOTES.libro2 = NOTES.libro2.replace('{solo}', HS.flags.saidSolo ? 'viaja solo' : 'le espera un amigo'); GAME.openNote('libro2');
   });
   interact(CASA.spots.phone.clone(), 1.5, () => sc('sat_am') ? 'Descolgar el teléfono' : null, () => { SFX.click(CASA.spots.phone.clone(), 0.4); sub('Nada. Ni tono. Alguien ha cortado el cable a ras de la pared.', 3); });
+  // el despacho de Rosario: el cajón con tu móvil, el calendario y el corcho
+  interact(new V3(-98.86, 0.7, -25.6), 1.5, () => is('am_office') && !P2.drawerOpen && !P2.phoneRead ? 'Abrir el cajón' : null, () => p2Drawer());
+  interact(new V3(-99.02, 0.68, -25.6), 1.5, () => is('am_office') && P2.drawerOpen && !P2.phoneRead ? 'Mirar el móvil' : null, () => p2OfficePhone());
+  interact(new V3(-99.9, 1.5, -24.12), 1.6, () => sc('sat_am') && !P2.calSeen ? 'Mirar el calendario' : null, () => { P2.calSeen = true; sub('Octubre de 2006. El domingo 15 está rodeado en rojo. Varias veces, apretando el rotulador.', 3.4); });
+  interact(new V3(-100.0, 1.35, -26.88), 1.6, () => sc('sat_am') && !P2.corkSeen ? 'Mirar el corcho' : null, () => { P2.corkSeen = true; sub('Fotos de gente de frente, como de carnet. Debajo de cada una, una fecha. Entre ellas, la de Marisa.', 3.6); setTimeout(() => sub('Hay un hueco con una chincheta y un papel que pone «HAB. 3». Todavía sin foto.', 3.6), 3800); });
   // la 4 por la mañana: llamar, y luego la cerradura
   const d4 = CASA.doors.h4;
   d4.verbFn = () => !P2.on ? 'Abrir' : (P2.stage === 'am_room4' ? (P2.knocked4 ? 'Mirar por la cerradura' : 'Llamar') : 'Abrir');
@@ -8213,7 +8378,8 @@ function setupPart2() {
 /* ---------------- por fotograma ---------------- */
 function p2Tick(dt) {
   if (!P2.on) return;
-  p2RosTick(dt); p2Rise(dt); p2RainTick(dt); p2LanternTick(); p2FlameTick(dt); p2ProcCamTick(dt); p2GuideTick(dt); p2OutTick(dt); p2ChaseTick(dt);
+  p2RosTick(dt); p2Rise(dt); p2UpstairsTick(dt);
+  if (P2.drawer) { const k = P2.drawerOpen ? 1 : 0; P2.drawerK = (P2.drawerK || 0) + (k - (P2.drawerK || 0)) * Math.min(1, dt * 7); P2.drawer.position.x = -98.8 - 0.32 * P2.drawerK; } p2RainTick(dt); p2LanternTick(); p2FlameTick(dt); p2ProcCamTick(dt); p2GuideTick(dt); p2OutTick(dt); p2ChaseTick(dt);
   // un diálogo que acaba en escena (o en el móvil) no llega a soltarse solo: se suelta aquí
   if (MODE !== 'dlg' && DLG.npc && DLG.npc.anim && DLG.npc.anim.kind === 'release') { if (NPC_FILL) NPC_FILL.on = false; DLG.npc.anim = null; DLG.npc = null; }
   if (P2.seat) { const s = P2.seat; s.t = Math.min(1, s.t + dt / 1.2); const k = smooth(s.t); P.pos.lerpVectors(s.from, s.to, k); P.eyeH = lerp(s.y0, s.y1, k); P.yaw = angLerp(s.yaw0, s.yaw1, k); if (MODE === 'cine') P.pitch = lerp(s.p0, s.p1, k); if (s.t >= 1) P2.seat = null; }
