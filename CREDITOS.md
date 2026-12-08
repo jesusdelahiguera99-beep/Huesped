@@ -7,6 +7,10 @@ HUÉSPED usa recursos de otras personas con licencias libres que piden nombrarla
 - Personajes: Jim Wing («90s Survival Horror Protagonist (PSX Style)» y «Major Sergey Nechaev (P-3) Demake»), jonniemadeit («PSX Base Male»), vinrax («Female Secretary Character PSX»), murilo.kleine («PSX GRAPHICS | Low Poly Woman») y Wardster («PSX prop - Male Character 01»).
 - Coche: DanielZhabotinsky («Murphy '92 Cop Cruiser»), repintado.
 
+## Objetos 3D (CC0)
+
+- La cocina, el panteón, las lápidas, los farolillos, las velas, el ataúd, los cipreses y los árboles secos: packs KayKit (Furniture Bits, Restaurant Bits y Halloween Bits) de [Kay Lousberg](https://www.kaylousberg.com), repintados con las texturas del juego.
+
 ## Sonidos
 
 - Freesound.org: cuerdas «orchestral horror swarm chaotic string jumpscare» de tommasomotteran, y puertas, pestillo, llave, perros, suelo, capó y mordiscos de varios autores.
