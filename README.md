@@ -56,3 +56,13 @@ Terror en primera persona al estilo Fears to Fathom. Sin fantasmas: aquí lo que
 Hecho con JavaScript y [Three.js](https://threejs.org). Los créditos de modelos y sonidos están en [CREDITOS.md](CREDITOS.md).
 
 El juego anterior, Bloque 13, sigue guardado en la rama `bloque-13`.
+
+## Novedades: modelos realistas
+
+- La gasolinera del principio ahora es un modelo realista, con tienda, neveras, mostrador y surtidores. La marca **SIERRA** es inventada.
+- Alrededor del hostal hay contenedores, papeleras, una marquesina de autobús, farolas, macetas en la puerta, obras en el arcén y un muro de piedra en el campo.
+- Al fondo del campo está la boca de una mina vieja, cerrada con una reja. Hay un farol encendido.
+- La procesión del sábado lleva más vecinos del pueblo.
+- En la carpeta [`personajes`](personajes/) hay 127 personajes de reserva por si la historia cambia.
+
+![La mina vieja](capturas/sabado_mina.jpg) ![Obras en el arcén](capturas/obras.jpg)
