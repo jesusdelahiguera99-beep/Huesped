@@ -41,6 +41,8 @@ Terror en primera persona al estilo Fears to Fathom. Sin fantasmas: aquí lo que
 
 ![La cocina del hostal](capturas/sabado_cocina.jpg) ![El cementerio, de noche](capturas/sabado_cementerio.jpg)
 
+![El aparcamiento del hostal](capturas/aparcamiento.jpg) ![El campo de detrás](capturas/sabado_campo.jpg)
+
 ## Capturas de la parte 1
 
 ![Recepción](capturas/recepcion.jpg)

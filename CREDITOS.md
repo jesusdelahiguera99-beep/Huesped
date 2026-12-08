@@ -9,7 +9,9 @@ HUÉSPED usa recursos de otras personas con licencias libres que piden nombrarla
 
 ## Objetos 3D (CC0)
 
-- La cocina, el panteón, las lápidas, los farolillos, las velas, el ataúd, los cipreses y los árboles secos: packs KayKit (Furniture Bits, Restaurant Bits y Halloween Bits) de [Kay Lousberg](https://www.kaylousberg.com), repintados con las texturas del juego.
+- La cocina, el panteón, las lápidas, los farolillos, las velas, el ataúd, los cipreses, los árboles secos, los coches, las farolas, los contenedores y el banco: packs KayKit (Furniture Bits, Restaurant Bits, Halloween Bits y City Builder Bits) de [Kay Lousberg](https://www.kaylousberg.com).
+- Los árboles del pueblo y del monte, las piedras, los matorrales, la leña, el tractor y la furgoneta: Nature Kit y Car Kit de [Kenney](https://www.kenney.nl).
+- Todos repintados con las texturas del juego.
 
 ## Sonidos
 
