@@ -4,6 +4,21 @@ El hostal (casa de campo de dos plantas con restaurante) se cambia por el motel 
 
 Mientras se hace, el enlace del juego sigue con el hostal. El motel se publica cuando las partes 1 y 2 estén enteras y probadas con él.
 
+## En qué se inspira
+
+- **Fears to Fathom: Norwood Hitchhike:** el coche que se queda tirado, la gasolinera y la noche en un motel donde alguien intenta entrar en tu habitación.
+- **Fears to Fathom: Scratch Creek:** el coche que te estropean a propósito en la gasolinera, un pueblo donde todos son de la secta y el libro de registro.
+- **El cementerio de detrás del motel:** la procesión, la ermita, las cruces con nombres y los ataúdes.
+
+## La gente del motel (ya en la versión de prueba, con diálogos)
+
+- **Carmen**, en el mostrador de recepción: ya sabe que llegas, te da la 9 «porque Rosario quiere» y te pide que pongas en el libro si viajas solo.
+- **Paco**, apoyado en la barandilla de arriba: «llegó en el ochenta y nueve» y todavía espera la pieza del coche. Habla del domingo.
+- **Antonio**, junto a los camiones parados: los que los conducían «se quedaron».
+- **Dolores**, quieta en el parque: toda su familia está en el cementerio de atrás y «todavía queda sitio».
+- **Tomás**, en la parada del autobús: espera el de las once todas las noches. A él Julián también le dijo «que era el aceite».
+- **Amparo**, la limpiadora: tiene las doce habitaciones listas «para los que vienen». En la 10 está Marisa, que no quiere comer.
+
 ## Dónde va
 
 - El motel queda en el mismo sitio que el hostal: paralelo a la carretera, con el aparcamiento delante (las plazas pintadas y los camiones se quedan).
