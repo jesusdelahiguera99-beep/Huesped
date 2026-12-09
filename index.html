@@ -3766,14 +3766,14 @@ document.addEventListener('pointerlockchange', () => {
   if (isLocked()) { ST.lockAt = tNow; return; }
   // soltado solo, al poco de cogerlo (por segunda vez): este visor no deja bloquear el ratón. Se mira arrastrando y no se pausa
   if (tNow - (ST.lockAt || 0) < 1500) { ST.lockBad = (ST.lockBad || 0) + 1; if (ST.lockBad >= 2) { ST.noLock = true; ST.ignoreUnlock = false; if (!ST.noLockMsg) { ST.noLockMsg = true; sub('Para mirar, mantén pulsado el ratón y arrástralo.', 3.5); } return; } }
-  if ((MODE === 'play' || MODE === 'drive') && !ST.ignoreUnlock) pauseGame(); ST.ignoreUnlock = false;
+  if (!ST.ignoreUnlock) pauseGame(); ST.ignoreUnlock = false;   // pauseGame ya mira si se puede pausar en ese momento
 });
 document.addEventListener('pointerlockerror', () => { ST.lockErr = (ST.lockErr || 0) + 1; if (ST.lockErr >= 2) ST.noLock = true; });
 document.addEventListener('keydown', (e) => {
   KEYS[e.code] = true;
   if (MODE === 'lock') { lockKey(e); return; }
-  if (MODE === 'dlg') { if (e.code === 'Escape') return; dlgKey(e); return; }
-  if (e.code === 'Escape') { if ((MODE === 'play' || MODE === 'drive') && !isLocked()) pauseGame(); else if (MODE === 'pause') resumeGame(); else if (MODE === 'note') closeNote(); return; }
+  if (MODE === 'dlg') { if (e.code === 'Escape') { pauseGame(); return; } dlgKey(e); return; }
+  if (e.code === 'Escape') { if (MODE === 'pause') { if (!pauseBack()) resumeGame(); } else if (MODE === 'note') closeNote(); else if (!isLocked()) pauseGame(); return; }
   if (e.repeat) return;
   if (e.code === 'KeyE' || e.code === 'Enter') {
     if (MODE === 'note') { closeNote(); return; }
@@ -6963,7 +6963,7 @@ async function init() {
   try { await loadPhotos(); } catch (e) { console.warn('fotos', e); }   // texturas de foto (ambientCG)
   if (PHOTO.wood) T.woodPlain = PHOTO.wood;
   buildMaterials(); applyTileOverrides(); buildWorldMaterials();
-  buildOutside(); buildCasa(); if (typeof buildPart2World === 'function') { try { buildPart2World(); } catch (e) { console.error('parte 2', e); } } if (typeof kitScenery === 'function') { try { kitScenery(); } catch (e) { console.error('paisaje', e); } } if (typeof packsScenery === 'function') { try { packsScenery(); } catch (e) { console.error('paquetes', e); } } if (typeof packsParked === 'function') { try { packsParked(); } catch (e) { console.error('aparcados', e); } }
+  buildOutside(); buildCasa(); if (typeof buildPart2World === 'function') { try { buildPart2World(); } catch (e) { console.error('parte 2', e); } } if (typeof kitScenery === 'function') { try { kitScenery(); } catch (e) { console.error('paisaje', e); } } if (typeof packsScenery === 'function') { try { packsScenery(); } catch (e) { console.error('paquetes', e); } } if (typeof packsParked === 'function') { try { packsParked(); } catch (e) { console.error('aparcados', e); } } if (typeof motelBuild === 'function') { try { motelBuild(); } catch (e) { console.error('motel', e); } }
   const tris = flushBatches(scene);
   buildPortera(); initNPCs().then(() => { if (typeof initVillagers === 'function') return initVillagers(); }).catch(e => console.warn('vecinos', e));
   if (typeof CAR_GLB !== 'undefined') await new Promise(res => new THREE.GLTFLoader().parse(b64ToBuf(CAR_GLB), '', (gl) => { buildNicoCar(gl); rigHood(); res(); }, (e) => { console.warn('coche', e); res(); }));
@@ -7379,7 +7379,7 @@ function kitScenery() {
     kit('C_trash_A', Object.assign({ at: [-101.6, 0, -17.7], s: 4.2 }, E)); collider(-101.9, -101.3, 0, 0.5, -18.0, -17.4, { los: false });
   }
   // leña apilada contra la pared de atrás del hostal
-  kit('K_log_stackLarge', Object.assign({ at: [-109.6, 0, -30.45], s: 2.0, yaw: Math.PI / 2 }, E)); collider(-110.4, -108.8, 0, 0.8, -31.3, -30.0, { los: false });
+  if (!(typeof motelOn === 'function' && motelOn())) kit('K_log_stackLarge', Object.assign({ at: [-109.6, 0, -30.45], s: 2.0, yaw: Math.PI / 2 }, E)); if (!(typeof motelOn === 'function' && motelOn())) collider(-110.4, -108.8, 0, 0.8, -31.3, -30.0, { los: false });
   // en el campo: piedras, matorrales y un tocón
   for (const [n, x, z, s, yaw] of [['K_rock_largeA', -118, -58, 1.6, 0.4], ['K_rock_largeC', -103, -75.5, 1.3, 2.1], ['K_rock_largeD', -86, -66, 1.5, 1.0], ['K_rock_largeA', -129, -71, 1.8, 2.8], ['K_rock_largeC', -82, -86, 1.4, 0.6]]) {
     if (REAL) { const rn = { K_rock_largeA: 'm_rock', K_rock_largeC: 'm_rock2', K_rock_largeD: 'm_rock7' }[n], rs = { K_rock_largeA: 1.15, K_rock_largeC: 1.0, K_rock_largeD: 0.75 }[n] * s / 1.5;
@@ -7389,6 +7389,92 @@ function kitScenery() {
   for (const [x, z, s] of [[-120.5, -37.4, 3.2], [-131, -40, 3.6], [-75, -37.6, 3.0], [-99.5, -78.6, 3.4], [-89.6, -79.2, 3.0], [-125.8, -84.5, 3.4]]) kit(kitHash(x, z) < 0.5 ? 'K_plant_bushDetailed' : 'K_plant_bushLarge', Object.assign({ at: [x, -0.1, z], s, yaw: x * 3 }, E));
   kit('K_stump_old', Object.assign({ at: [-114.5, -0.1, -66.5], s: 2.2, yaw: 1 }, E));
 }
+
+/* =====================================================================
+   HUÉSPED — menú de pausa (ESC): CONTINUAR, AJUSTES y SALIR AL MENÚ.
+   La pausa es de verdad: se para todo (la gente, los coches, las escenas y los tiempos de la historia)
+   y sigue justo donde estaba al continuar. Se puede pausar en cualquier momento de la partida,
+   también en el texto del principio, conduciendo, en las escenas y hablando.
+   ===================================================================== */
+// los tiempos de la historia (setTimeout) van con un reloj que se para en la pausa
+const GAMECLK = (() => {
+  const st = window.setTimeout.bind(window), ct = window.clearTimeout.bind(window), T = new Map();
+  let id = 1e6, paused = false;
+  const now = () => performance.now();
+  window.setTimeout = function (fn, ms, ...a) {
+    if (typeof fn !== 'function') return st(fn, ms, ...a);
+    const my = id++, d = Math.max(0, +ms || 0), r = { due: now() + d, left: d, h: null };
+    r.fire = () => { T.delete(my); fn(...a); };
+    if (!paused) r.h = st(r.fire, d);
+    T.set(my, r); return my;
+  };
+  window.clearTimeout = function (h) { const r = T.get(h); if (r) { if (r.h != null) ct(r.h); T.delete(h); return; } ct(h); };
+  return {
+    pause() { if (paused) return; paused = true; const t = now(); for (const r of T.values()) { if (r.h != null) { ct(r.h); r.h = null; } r.left = Math.max(0, r.due - t); } },
+    resume() { if (!paused) return; paused = false; const t = now(); for (const r of T.values()) { r.due = t + r.left; r.h = st(r.fire, r.left); } },
+    get paused() { return paused; }
+  };
+})();
+// en pausa no se mueve nada: el fotograma se queda quieto
+{ const _loop = loop; loop = function (nowT) { if (MODE === 'pause') { requestAnimationFrame(loop); last = nowT; return; } _loop(nowT); }; }
+
+const PAUSABLE = new Set(['play', 'drive', 'cine', 'intro', 'eat', 'dlg']);
+pauseGame = function () {
+  if (!PAUSABLE.has(MODE)) return;
+  ST.pauseFrom = MODE; MODE = 'pause'; pauseView('main'); UI.pause.classList.add('on');
+  for (const k in KEYS) KEYS[k] = false;
+  if (SND.ctx) SND.ctx.suspend();
+  GAMECLK.pause();
+  if (isLocked()) { ST.ignoreUnlock = true; document.exitPointerLock(); }
+};
+resumeGame = function () {
+  if (MODE !== 'pause') return;
+  pauseView('main'); UI.pause.classList.remove('on'); MODE = ST.pauseFrom || 'play';
+  GAMECLK.resume();
+  if (SND.ctx) SND.ctx.resume();
+  if (MODE !== 'dlg') lockPointer();
+};
+
+// ---- el menú: tres vistas (principal, ajustes, confirmar la salida)
+const PMENU = {};
+(function buildPauseMenu() {
+  const ps = UI.pause, title = ps.querySelector('.title'), volPanel = ps.querySelector('.panel'), old = $('restartBtn');
+  // el botón CONTINUAR se rehace: el de antes llamaba a la reanudación vieja (la que no volvía a poner en marcha el reloj)
+  const resume = $('resumeBtn').cloneNode(true); $('resumeBtn').replaceWith(resume); resume.addEventListener('click', () => resumeGame());
+  if (old) old.style.display = 'none';
+  const mk = (tag, css, html) => { const e = document.createElement(tag); if (css) e.style.cssText = css; if (html != null) e.innerHTML = html; return e; };
+  const col = 'display:flex;flex-direction:column;align-items:center';
+  const btn = (txt, cls, fn) => { const b = mk('button', '', txt); b.className = cls; b.addEventListener('click', fn); return b; };
+  // principal
+  const main = mk('div', col); main.appendChild(resume);
+  main.appendChild(btn('AJUSTES', 'btn small', () => pauseView('set')));
+  main.appendChild(btn('SALIR AL MENÚ', 'btn small', () => pauseView('exit')));
+  main.appendChild(mk('div', 'font-size:18px;color:#8a8378;margin-top:14px;letter-spacing:1px', 'ESC para seguir jugando'));
+  // ajustes: el ratón y el brillo del menú del principio se traen aquí mientras está abierto, con el volumen
+  const set = mk('div', col + ';display:none');
+  set.appendChild(mk('div', 'font-size:30px;letter-spacing:3px;color:#d8cfbe;margin-bottom:4px', 'AJUSTES'));
+  if (volPanel) set.appendChild(volPanel);
+  set.appendChild(btn('VOLVER', 'btn small', () => pauseView('main')));
+  // salir
+  const exit = mk('div', col + ';display:none');
+  exit.appendChild(mk('div', 'font-size:26px;color:#d8cfbe;max-width:560px;line-height:1.3;margin-bottom:10px', '¿Salir al menú del principio?<br><span style="font-size:20px;color:#8a8378">Lo que lleves de esta parte se pierde.</span>'));
+  const row = mk('div', 'display:flex;gap:6px;flex-wrap:wrap;justify-content:center');
+  row.appendChild(btn('SÍ, SALIR', 'btn', () => { exit.innerHTML = '<div style="font-size:26px;color:#d8cfbe">Volviendo al menú…</div>'; location.reload(); }));
+  row.appendChild(btn('NO', 'btn small', () => pauseView('main')));
+  exit.appendChild(row);
+  title.after(main, set, exit);
+  Object.assign(PMENU, { main, set, exit, volPanel, menuPanel: UI.menu.querySelector('.panel'), view: 'main' });
+})();
+function pauseView(v) {
+  const M = PMENU; if (!M.main) return;
+  const rows = ['sens', 'bright'].flatMap(id => { const inp = $(id); return inp ? [inp.previousElementSibling, inp] : []; });   // etiqueta y deslizador
+  if (v === 'set' && M.volPanel) { const first = M.volPanel.firstChild; for (const r of rows) M.volPanel.insertBefore(r, first); }
+  else if (M.view === 'set' && M.menuPanel) { for (const r of rows) M.menuPanel.appendChild(r); }
+  M.main.style.display = v === 'main' ? 'flex' : 'none'; M.set.style.display = v === 'set' ? 'flex' : 'none'; M.exit.style.display = v === 'exit' ? 'flex' : 'none';
+  M.view = v;
+}
+// ESC estando en ajustes o en la pregunta de salir: vuelve a la vista principal en vez de seguir jugando
+function pauseBack() { if (PMENU.view && PMENU.view !== 'main') { pauseView('main'); return true; } return false; }
 
 /* =====================================================================
    HUÉSPED — modelos con su propia textura ("tkit"): la gasolinera de Elbolilloduro y
@@ -7732,6 +7818,7 @@ function pkPot(pot, plant, x, z, ps = 1.5, ls = 1.25, yaw = 0, y = 0) {
 function packsScenery() {
   if (!packsOn()) return;
   PACKS.on = true;
+  const MO = typeof motelOn === 'function' && motelOn();   // con el motel puesto, lo que iba pegado al hostal no se pone
   // ---- junto a la carretera, delante del aparcamiento: contenedor, bolsas y papelera rebosando
   pk('u_dumpster', -94.4, 0, -6.95, 0, 1, true);
   pk('u_trashbag', -91.9, 0, -6.45, 0.6, 0.9); pk('u_trashbag_b', -91.5, 0, -7.35, 2.1, 0.85); pk('u_trashbag', -96.95, 0, -6.35, 1.2, 0.8);
@@ -7740,6 +7827,7 @@ function packsScenery() {
   // ---- marquesina del autobús, al borde de la carretera (abierta hacia el asfalto)
   { const bb = pk('u_busstop', -80.6, 0, -6.15, Math.PI); if (bb) collider(bb.min.x, bb.max.x, 0, 2.6, bb.min.z - 0.02, bb.min.z + 0.12); }
   // ---- delante del hostal: banco de madera, papelera y macetas en la puerta y en la terraza
+  if (!MO) {
   pk('u_bench', -108.4, 0, -17.55, 0, 1, true);
   pk('u_trashcan', -101.6, 0, -17.6, 0.3, 0.9, true);
   pkPot('p_pot3', 'p_sanseveria', -105.4, -17.55, 1.6, 1.15, 0.2);
@@ -7754,6 +7842,7 @@ function packsScenery() {
   pk('s_bag', -100.75, 0, -31.25, 1.6, 0.95); pk('v_bags', -101.35, 0, -31.55, 0.7, 1.1);
   pk('s_bin', -116.6, 0, -31.35, Math.PI / 2, 1, true);
   pk('u_dumpster_open', -131.6, 0, -27.6, Math.PI / 2, 1, true);
+  }
   // ---- en el campo, a la derecha: un muro de piedra seca medio caído
   { const segs = [[-41.2, 'u_drywall'], [-43.2, 'u_drywall_cap'], [-45.1, 'u_drywall_half'], [-48.6, 'u_drywall'], [-50.6, 'u_drywall'], [-52.4, 'u_drycol'], [-55.6, 'u_drywall_half'],
       [-57.2, 'u_drywall'], [-59.2, 'u_drywall_cap'], [-62.3, 'u_drywall'], [-64.3, 'u_drywall_half'], [-66.1, 'u_drycol']];
@@ -7789,6 +7878,7 @@ function packsScenery() {
     pk('m_gravel', -58.6, 0, 7.3, 0.4, 1.9); pk('m_gravel', -61.4, 0, 7.6, 1.8, 1.5);
   }
   // ---- dentro: radio sobre la nevera, teléfono antiguo en recepción, flexo de banco y un disquete en el despacho, cuadro en el comedor
+  if (MO) return;
   pk('v_radio', -101.47, 1.78, -24.45, -Math.PI / 2, 1);
   pk('v_paint1', -109.0, 1.38, -29.96, 0, 0.82);
   pk('v_paint3', -111.94, 1.5, -25.6, Math.PI / 2, 0.68);
@@ -7830,7 +7920,8 @@ function packsScenery() {
 // coches aparcados (faros apagados): el escarabajo viejo de Rosario junto al hostal y el del dependiente al lado de la tienda de la gasolinera
 function packsParked() {
   if (!(typeof tkHas === 'function' && tkHas('car_01'))) return;
-  tk('car_01', { raw: true, at: [-94.7, 0, -15.9], yaw: Math.PI, lit: false, col: true, colOpts: { los: false } });
+  const MO = typeof motelOn === 'function' && motelOn();
+  tk('car_01', { raw: true, at: MO ? [-114.9, 0, -13.6] : [-94.7, 0, -15.9], yaw: Math.PI, lit: false, col: true, colOpts: { los: false } });
   tk('car_03', { raw: true, at: [-1231.15, 0, 40.4], yaw: 0.04, lit: false, col: true, colOpts: { los: false } });
 }
 
@@ -9202,7 +9293,7 @@ window.TOUCH = TOUCH;
   btn('tcFl', () => key('KeyF'));
   btn('tcCr', () => { key('KeyC'); });
   btn('tcRun', () => { TOUCH.run = !TOUCH.run; if (TOUCH.run && P.crouch) P.crouch = false; });
-  btn('tcPause', () => { if (MODE === 'play') pauseGame(); });
+  btn('tcPause', () => { pauseGame(); });
 
   // fuera de la partida: tocar cierra notas y completa el texto de las conversaciones
   document.addEventListener('touchend', (e) => {
