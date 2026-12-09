@@ -12,12 +12,14 @@ Mientras se hace, el enlace del juego sigue con el hostal. El motel se publica c
 
 ## La gente del motel (ya en la versión de prueba, con diálogos)
 
-- **Carmen**, en el mostrador de recepción: ya sabe que llegas, te da la 9 «porque Rosario quiere» y te pide que pongas en el libro si viajas solo.
-- **Paco**, apoyado en la barandilla de arriba: «llegó en el ochenta y nueve» y todavía espera la pieza del coche. Habla del domingo.
-- **Antonio**, junto a los camiones parados: los que los conducían «se quedaron».
-- **Dolores**, quieta en el parque: toda su familia está en el cementerio de atrás y «todavía queda sitio».
-- **Tomás**, en la parada del autobús: espera el de las once todas las noches. A él Julián también le dijo «que era el aceite».
-- **Amparo**, la limpiadora: tiene las doce habitaciones listas «para los que vienen». En la 10 está Marisa, que no quiere comer.
+Hablan como gente normal de pueblo: amables, cotillas, con sus historias. Lo raro está en los detalles, no en frases de malo.
+
+- **Carmen**, la sobrina de Rosario, en recepción: Julián ya ha llamado para avisar de que llegabas. Te da la 9, «la más calentita», y al firmar el libro lee tu nombre despacio, como si se lo quisiera aprender.
+- **Paco**, fumando en la barandilla de arriba: vino de paso hace años y se quedó a vivir en la 11. Te habla de la misa del domingo en la ermita.
+- **Antonio**, el camionero: los camiones de la cooperativa llevan parados desde el verano y él ya ni se acuerda de cuándo salió de la sierra.
+- **Dolores**, en el parque: sus nietos jugaban en esos columpios y ahora están en el cementerio de la ermita. Esa noche hay rezo.
+- **Tomás**, en la parada: espera un autobús que ya no pasa, el mismo en el que se fue su hija hace once años.
+- **Amparo**, la limpiadora: tiene las doce habitaciones siempre listas «por si viene alguien». En la 10 está Marisa, que no quiere comer.
 
 ## Dónde va
 

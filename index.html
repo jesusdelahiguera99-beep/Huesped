@@ -6455,20 +6455,22 @@ function talk(n, tree, onEnd, wait = 0.4) { if (!n) { if (onEnd) onEnd(); return
 
 /* ---------------- diálogos ---------------- */
 const T_JULIAN = {
-  start: { line: 'Ya está, lleno hasta arriba. Cuarenta y dos euros. ¿Va lejos a estas horas?', opts: [['A Valverde. A ver a un amigo.', 'j1'], ['Un poco. ¿Falta mucho para la autovía?', 'j2'], ['Bastante. ¿Se paga dentro?', 'j3']] },
-  j1: { line: '¿A Valverde? Por esta carretera, de noche... Una hora larga, con las curvas. ¿Y viaja usted solo?', opts: [['Sí, solo.', 'jsolo', null, () => { HS.flags.toldJulianSolo = true; }], ['No, me espera un amigo allí.', 'jamigo']] },
-  j2: { line: 'Cuarenta kilómetros de curvas. Y sin un pueblo con gasolinera hasta allí, ¿eh? Usted es el último que paso esta noche. ¿Viaja solo?', opts: [['Sí, solo.', 'jsolo', null, () => { HS.flags.toldJulianSolo = true; }], ['¿Por qué lo pregunta?', 'jpq']] },
-  j3: { line: 'Dentro, sí, en el mostrador. Oiga, ¿viaja usted solo?', opts: [['Sí, solo.', 'jsolo', null, () => { HS.flags.toldJulianSolo = true; }], ['¿Por qué lo pregunta?', 'jpq']] },
-  jpq: { line: 'Por nada, hombre. Es que de noche por aquí no pasa nadie. Y si le pasa algo, ¿quién le va a echar de menos?', opts: [['...Me espera un amigo.', 'jamigo'], ['Prefiero no pensarlo.', 'jsolo']] },
-  jamigo: { line: 'Ah, bien, bien. Un amigo. Este modelo se calienta mucho en las cuestas. Le miro el aceite mientras paga, que esta carretera es muy mala.', opts: [['Vale, gracias.', 'jok']] },
-  jsolo: { line: 'Solo. Bien. Este modelo se calienta mucho en las cuestas. Le miro el aceite mientras paga, que esta carretera es muy mala.', opts: [['Vale, gracias.', 'jok']] },
-  jok: { line: 'Pase, pase. Deje el dinero en el mostrador, que no hay nadie.', end: 'ok' },
+  start: { line: '(Cuelga la manguera) Ya está, lleno hasta arriba. Cuarenta y dos euros justos. Menuda noche se ha quedado, ¿eh? Esta tarde caía agua que daba miedo.', opts: [['Sí, me ha pillado la tormenta en el puerto.', 'j_tormenta'], ['¿Se paga aquí o dentro?', 'j_pago'], ['¿Falta mucho para Valverde?', 'j_valverde']] },
+  j_tormenta: { line: 'En el puerto es lo peor, con la niebla que se mete. Yo llevo treinta años aquí y todavía me da respeto. ¿Y para dónde va usted, si no es mucho preguntar?', opts: [['A Valverde, a ver a un amigo.', 'j_amigo'], ['Para el otro lado de la sierra.', 'j_lado']] },
+  j_valverde: { line: 'Una hora, con suerte. Es todo curvas y a estas horas no se cruza uno con nadie. ¿Va a ver a alguien?', opts: [['A un amigo. Me espera esta noche.', 'j_amigo'], ['Algo así.', 'j_lado']] },
+  j_pago: { line: 'Dentro, en el mostrador. Mi mujer ya se ha ido para casa, así que deje el dinero en la caja, que yo me fío. ¿Va usted muy lejos?', opts: [['A Valverde, a ver a un amigo.', 'j_amigo'], ['Para el otro lado de la sierra.', 'j_lado']] },
+  j_amigo: { line: 'Pues que no le espere despierto, que con esta carretera... (Echa un vistazo al asiento de al lado) ¿Y se ha venido usted solo? Con lo que cansa conducir de noche.', opts: [['Sí, yo solo.', 'jsolo', null, () => { HS.flags.toldJulianSolo = true; }], ['Mi amigo sabe que vengo.', 'j_sabe']] },
+  j_lado: { line: 'Bueno, bueno, no pregunto más, que uno es muy cotilla. Es que aquí de noche se ve poca gente y se agradece hablar con alguien. Viene solo, ¿no?', opts: [['Sí, yo solo.', 'jsolo', null, () => { HS.flags.toldJulianSolo = true; }], ['Me esperan al otro lado.', 'j_sabe']] },
+  jsolo: { line: 'Pues tenga cuidado, que a estas horas, si le pasa algo, no le encuentra nadie hasta la mañana. (Le da dos golpes al capó) Oiga, ¿cuánto hace que no le miran el aceite? Estos motores se calientan mucho en las cuestas.', opts: [['Pues no sabría decirle.', 'j_aceite'], ['Creo que está bien, gracias.', 'j_insiste']] },
+  j_sabe: { line: 'Eso está bien, que alguien sepa por dónde anda uno. (Le da dos golpes al capó) Oiga, ¿cuánto hace que no le miran el aceite? Estos motores se calientan mucho en las cuestas.', opts: [['Pues no sabría decirle.', 'j_aceite'], ['Creo que está bien, gracias.', 'j_insiste']] },
+  j_insiste: { line: 'Si es un momento, hombre, y no le cobro nada. Prefiero mirárselo yo aquí que tener que ir a sacarle de la cuneta a las tres de la mañana.', opts: [['Bueno, vale. Gracias.', 'j_aceite']] },
+  j_aceite: { line: 'Usted vaya pagando tranquilo, que yo se lo miro. Abro el capó y en un minuto está.', end: 'ok' },
 };
 const T_JULIAN2 = {
-  start: { line: 'Ya está. Le he mirado el aceite. (Se limpia las manos con un trapo negro de grasa) Todo en orden.', opts: [['¿Qué se ha guardado en el bolsillo?', 'b3', () => HS.sawPocket], ['Gracias. Buenas noches.', 'b'], ['¿Seguro que está bien? Ha tardado mucho.', 'b2']] },
-  b3: { line: '¿Yo? (Se mete la mano en el bolsillo y no la saca) El trapo, hombre. Venga, que se le hace tarde. Por la sierra, con cuidado.', end: 'ok' },
-  b: { line: 'Buenas noches.', end: 'ok' },
-  b2: { line: 'Seguro. Si le pasa algo, no se preocupe. Por aquí siempre hay alguien que ayuda. Buenas noches.', end: 'ok' },
+  start: { line: '(Cierra el capó y se limpia las manos con un trapo negro de grasa) Listo. Lo tenía un poco bajo, pero ya está. Usted tranquilo.', opts: [['¿Qué se ha guardado en el bolsillo?', 'b3', () => HS.sawPocket], ['Gracias. ¿Le debo algo?', 'b'], ['Ha tardado un buen rato, ¿no?', 'b2']] },
+  b3: { line: '(Se lleva la mano al bolsillo, despacio, y la deja ahí) ¿Esto? Un tapón viejo, de otro coche. Aquí se acumula de todo. (Sonríe) Venga, que se le hace tarde.', end: 'ok' },
+  b: { line: 'Nada, hombre, faltaría más. Vaya con Dios. Y si le pasa algo por el camino, no se apure, que por aquí al final siempre aparece alguien.', end: 'ok' },
+  b2: { line: 'Es que estos motores son muy delicados y hay que hacerlo bien. Si le pasa algo por el camino, más adelante tiene El Cruce, el de Rosario. Buena gente. Vaya con Dios.', end: 'ok' },
 };
 const T_ROS_DOOR = {
   start: { line: '...¿Sí? Son casi las doce, hijo.', opts: [['Perdone. Se me ha averiado el coche en la carretera.', 'r1'], ['¿Es aquí el hostal? ¿Tienen habitación?', 'r2']] },
