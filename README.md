@@ -2,16 +2,16 @@
 
 *Carretera de la sierra, octubre de 2006. Una avería. Un hostal donde nadie pregunta por curiosidad.*
 
-![La gasolinera](capturas/gasolinera.jpg)
+![Julián, en la gasolinera](capturas/gasolinera.jpg)
 
 Eres Nico. Vas a pasar el fin de semana con tu amigo Dani, pero el coche te deja tirado de noche en mitad de la sierra. El único sitio para dormir es el hostal El Cruce. La dueña es muy amable. Demasiado.
 
 Terror en primera persona al estilo Fears to Fathom. Sin fantasmas: aquí lo que da miedo son las personas. Ya están la **Parte 1: VIERNES** y la **Parte 2: SÁBADO** (de 4).
 
 <p align="center">
-  <img src="capturas/carretera.jpg" width="32%" alt="La carretera de noche">
-  <img src="capturas/hostal.jpg" width="32%" alt="El hostal El Cruce">
-  <img src="capturas/recepcion.jpg" width="32%" alt="El libro de registro">
+  <img src="capturas/procesion.jpg" width="32%" alt="Faroles en la carretera">
+  <img src="capturas/vecino.jpg" width="32%" alt="¿Qué miras?">
+  <img src="capturas/agujero.jpg" width="32%" alt="Al otro lado de la pared">
 </p>
 
 ## Cómo jugar
