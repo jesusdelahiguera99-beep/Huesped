@@ -4,9 +4,15 @@
 
 ![La gasolinera](capturas/gasolinera.jpg)
 
-Eres Nico. Vas a pasar el fin de semana con tu amigo Dani, pero el coche te deja tirado de noche en mitad de la sierra. El único sitio para dormir es el Hostal-Restaurante El Cruce. La dueña es muy amable. Demasiado.
+Eres Nico. Vas a pasar el fin de semana con tu amigo Dani, pero el coche te deja tirado de noche en mitad de la sierra. El único sitio para dormir es el hostal El Cruce. La dueña es muy amable. Demasiado.
 
-Terror en primera persona al estilo Fears to Fathom. Sin fantasmas: aquí lo que da miedo son las personas. El juego sale por partes. Ya están la **Parte 1: VIERNES** y la **Parte 2: SÁBADO** (de 4).
+Terror en primera persona al estilo Fears to Fathom. Sin fantasmas: aquí lo que da miedo son las personas. Ya están la **Parte 1: VIERNES** y la **Parte 2: SÁBADO** (de 4).
+
+<p align="center">
+  <img src="capturas/carretera.jpg" width="32%" alt="La carretera de noche">
+  <img src="capturas/hostal.jpg" width="32%" alt="El hostal El Cruce">
+  <img src="capturas/recepcion.jpg" width="32%" alt="El libro de registro">
+</p>
 
 ## Cómo jugar
 
@@ -27,42 +33,8 @@ Terror en primera persona al estilo Fears to Fathom. Sin fantasmas: aquí lo que
 | 1 2 3 | Elegir respuesta |
 | Esc | Pausa |
 
-## Parte 2: SÁBADO
-
-*Llueve. La puerta sigue cerrada con llave desde fuera. Rosario te ha preparado el desayuno y dice que no sabe dónde está tu móvil. Esta noche hay algo en la ermita.*
-
-![El sábado por la mañana, en la salita](capturas/sabado_salita.jpg)
-
-![Llueve sobre el aparcamiento](capturas/sabado_lluvia.jpg) ![La habitación 4](capturas/sabado_cerradura.jpg)
-
-![El pasillo de noche, con el mechero](capturas/sabado_pasillo.jpg) ![Faroles por la ventana](capturas/sabado_procesion.jpg)
-
-![La ermita](capturas/sabado_ermita.jpg)
-
-![La cocina del hostal](capturas/sabado_cocina.jpg) ![El cementerio, de noche](capturas/sabado_cementerio.jpg)
-
-![El aparcamiento del hostal](capturas/aparcamiento.jpg) ![El campo de detrás](capturas/sabado_campo.jpg)
-
-## Capturas de la parte 1
-
-![Recepción](capturas/recepcion.jpg)
-
-![Llegando al hostal](capturas/hostal.jpg) ![La carretera de noche](capturas/carretera.jpg)
-
-![La escalera del hostal](capturas/escalera.jpg) ![El pasillo de las habitaciones](capturas/pasillo.jpg)
-
 ---
 
 Hecho con JavaScript y [Three.js](https://threejs.org). Los créditos de modelos y sonidos están en [CREDITOS.md](CREDITOS.md).
 
 El juego anterior, Bloque 13, sigue guardado en la rama `bloque-13`.
-
-## Novedades: modelos realistas
-
-- La gasolinera del principio ahora es un modelo realista, con tienda, neveras, mostrador y surtidores. La marca **SIERRA** es inventada.
-- Alrededor del hostal hay contenedores, papeleras, una marquesina de autobús, farolas, macetas en la puerta, obras en el arcén y un muro de piedra en el campo.
-- Al fondo del campo está la boca de una mina vieja, cerrada con una reja. Hay un farol encendido.
-- La procesión del sábado lleva más vecinos del pueblo.
-- En la carpeta [`personajes`](personajes/) hay 127 personajes de reserva por si la historia cambia.
-
-![La mina vieja](capturas/sabado_mina.jpg) ![Obras en el arcén](capturas/obras.jpg)
