@@ -2,7 +2,7 @@
 
 El hostal (casa de campo de dos plantas con restaurante) se cambia por el motel del «Paquete de modelos psx 3» de Elbolilloduro: un edificio largo de dos plantas con 12 habitaciones (6 abajo y 6 arriba), pasarela exterior con barandilla, escaleras de fuera en los dos extremos, y una casita aparte que hace de recepción.
 
-Mientras se hace, el enlace del juego sigue con el hostal. El motel se publica cuando las partes 1 y 2 estén enteras y probadas con él.
+**Hecho (10 de diciembre de 2026):** el hostal ya no está. Las partes 1 y 2 enteras pasan en el motel (la recepción, la 9, la 10, el cuartito de Rosario, la pasarela, la escalerilla de atrás) y están jugadas y probadas de principio a fin. Algún cambio sobre el plan: la tila se tira al váter, y para salir y volver de noche se usa el ventanuco del baño de la 9 y una escalerilla de hierro de la pared de atrás.
 
 ## En qué se inspira
 
