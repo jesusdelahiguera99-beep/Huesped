@@ -6,7 +6,7 @@ Tienen el esqueleto de Mixamo, así que andan y respiran con las mismas animacio
 
 ![Catálogo](catalogo.jpg)
 
-- Seis ya salen en el juego: van en la procesión del sábado por la noche (Carmen, Dolores, Amparo, Paco, Antonio y Tomás).
+- Dieciséis ya salen en el juego: van en la procesión del sábado por la noche (Carmen, Dolores, Amparo, Paco, Antonio, Tomás, Anselmo, Rocío, Fermín, Eusebio, Angustias, Benito, Encarna, Maribel, Pura y Ginés). En la prueba del motel, doce de ellos están por allí y se puede hablar con ellos.
 - Los demás no se cargan en el juego, para que no pese más. Solo están aquí guardados.
 - No están los monstruos del paquete, porque en HUÉSPED no hay nada sobrenatural.
 

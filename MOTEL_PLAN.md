@@ -20,6 +20,11 @@ Hablan como gente normal de pueblo: amables, cotillas, con sus historias. Lo rar
 - **Dolores**, en el parque: sus nietos jugaban en esos columpios y ahora están en el cementerio de la ermita. Esa noche hay rezo.
 - **Tomás**, en la parada: espera un autobús que ya no pasa, el mismo en el que se fue su hija hace once años.
 - **Amparo**, la limpiadora: tiene las doce habitaciones siempre listas «por si viene alguien». En la 10 está Marisa, que no quiere comer.
+- **Anselmo**, el del traje, en la puerta de recepción: el hermano mayor de la cofradía. Viene a preparar «lo de todos los años» en la ermita.
+- **Rocío y Fermín**, una pareja en la puerta de la 2: se quedaron tirados el martes y la pieza no llega. Él tiene los nudillos arañados y te dice que te vayas mañana temprano, andando si hace falta.
+- **Eusebio**, sacando bolsas al contenedor de noche, «que no huele tanto». Cambiaron el colchón de la 9 «cuando se fue el último».
+- **Angustias**, arriba junto a la 12, busca a su gato, que se escapa hacia la ermita.
+- **Benito**, con Antonio junto a los camiones: echan la partida todas las noches, «cuando no hay que subir a la ermita».
 
 ## Dónde va
 
