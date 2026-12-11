@@ -2,7 +2,7 @@
 
 *Carretera de la sierra, octubre de 2006. Una avería. Un motel donde nadie pregunta por curiosidad.*
 
-![Julián, en la gasolinera](capturas/gasolinera.jpg)
+![La gasolinera SIERRA, de noche](capturas/gasolinera_entera.jpg)
 
 Eres Nico. Vas a pasar el fin de semana con tu amigo Dani, pero el coche te deja tirado de noche en mitad de la sierra. El único sitio para dormir es el motel El Cruce. La dueña es muy amable. Demasiado.
 
