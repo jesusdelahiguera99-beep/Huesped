@@ -9,9 +9,9 @@ Eres Nico. Vas a pasar el fin de semana con tu amigo Dani, pero el coche te deja
 Terror en primera persona al estilo Fears to Fathom. Sin fantasmas: aquí lo que da miedo son las personas. Ya están la **Parte 1: VIERNES** y la **Parte 2: SÁBADO** (de 4).
 
 <p align="center">
-  <img src="capturas/motel.jpg" width="32%" alt="El motel El Cruce">
-  <img src="capturas/vecino.jpg" width="32%" alt="¿Qué miras?">
-  <img src="capturas/agujero.jpg" width="32%" alt="Al otro lado de la pared">
+  <img src="capturas/motel_lluvia.jpg" width="32%" alt="El motel El Cruce">
+  <img src="capturas/ernesto_hab10.jpg" width="32%" alt="¿Qué miras?">
+  <img src="capturas/agujero_hab9.jpg" width="32%" alt="Al otro lado de la pared">
 </p>
 
 ## Cómo jugar
